@@ -639,18 +639,21 @@ def rozbor_prikazu(prikaz):
 def rozbor_v_podprocesu(prikaz):
     """Rozbor s časovým limitem. Nestihnutý nebo selhaný rozbor je zákaz: s .env v textu bez možnosti potvrzení."""
     # Bajty, ne text: textový režim by převedl konce řádků (\r) a podproces by viděl jiný příkaz než shell.
+    duvod = f"příkaz, který pojistka nestihla rozebrat ({len(prikaz)} znaků); příkaz zjednoduš, dlouhý text zapiš do souboru nástrojem Write"
     try:
         vysledek = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "--rozbor"],
                                   input=prikaz.encode("utf-8", "surrogatepass"), capture_output=True,
                                   timeout=CAS_ROZBORU_S)
         if vysledek.returncode == 0:
             return json.loads(vysledek.stdout)["vysledek"]
-    except (subprocess.TimeoutExpired, OSError, ValueError, KeyError, TypeError):
+        duvod = "příkaz, jehož rozbor selhal (chyba pojistky)"
+    except OSError:
+        duvod = "příkaz, který pojistka nemohla rozebrat (nejde spustit podproces rozboru)"
+    except (subprocess.TimeoutExpired, ValueError, KeyError, TypeError):
         pass
-    if re.search(r"\.env", prikaz, re.I):
+    if re.search(ENV_SOUBOR, prikaz, re.I):
         return ENV
-    return (f"příkaz, který pojistka nestihla rozebrat ({len(prikaz)} znaků); "
-            "příkaz zjednoduš, dlouhý text zapiš do souboru nástrojem Write")
+    return duvod
 
 
 def main():
