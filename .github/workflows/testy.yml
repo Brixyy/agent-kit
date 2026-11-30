@@ -58,7 +58,7 @@ jobs:
       # Chybějící značka jen způsobí plný běh na main, proto nesmí shodit kontrolu.
       - if: github.event_name == 'pull_request'
         continue-on-error: true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           overwrite: true
           name: otestovano-${{ steps.strom.outputs.strom }}
