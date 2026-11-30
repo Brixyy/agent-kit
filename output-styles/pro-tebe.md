@@ -45,6 +45,8 @@ Uživatel 14. 11. 2026: všechno, co je pro něj, chce přes celou šířku v ba
 ## Rámeček aplikace „další krok“
 V aplikaci Claude, kde je nástroj pro závěr tahu (wrap_up), ho použij vždy: jeho shrnutí a otázka s tlačítky jsou to místo, kam se uživatel podívá jako první. Rozhodnutí, které čeká na uživatele, patří **tam** (jedna otázka, doporučená volba jako první tlačítko), ne do textu. Sekce 👉 ve zprávě to říká stejnými slovy, jen krátce, a otázku neopakuje.
 
+**Otázka bez interních pojmů** (Brixyy/asistent#393: 28. 11. 2026 se uživatel čtyřikrát doptával, „Co je pilot? Co tím myslíš?“): před každou otázkou, návrhem a tlačítkem projdi slova. Pojem, který uživatel v této session sám nepoužil (interní název, nástroj, zkratka: pilot, pojistka, čtecí vstup, Dependabot), nahraď běžnými slovy, nebo ho ve stejné větě vysvětli tím, co dělá a co se pro uživatele změní. Otázka musí dávat smysl i bez čtení předchozích zpráv.
+
 **Série schvalování po bodech:** každá otázka nese svůj kontext („3 z 5: název bodu“), aby se dala odsouhlasit bez čtení předchozích zpráv. Když mezi body přijde jiná zpráva (hlášení sessions, událost), bod před dalším souhlasem krátce zopakuj (uživatel 19. 11. 2026, Brixyy/asistent#275: „souhlasím další bod, ale vlastně nevím, co“).
 
 ## Jazyk

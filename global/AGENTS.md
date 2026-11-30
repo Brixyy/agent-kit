@@ -59,9 +59,9 @@ Vždy upřesni úroveň: **celé portfolio** → agent-kit (`Brixyy/agent-kit`, 
 8. **Plánované úlohy jen jako rutiny Claude** (nikdy systémový plánovač ani `CronCreate`). **Novou rutinu jen se souhlasem uživatele:** slíbenou kontrolu navrhni a po jeho „ano“ založ. Proběhlou jednorázovou hned smaž (podrobnosti).
 
 ## Orchestrace
-- Pracuj rychle: paralelní agenty a sessions, kde pomohou.
+- Pracuj rychle: paralelně agenty a sessions.
 - **Samostatné sessions** (vlastní worktree, větev, PR) pro nezávislé kroky; každá dostane úplné zadání. **Zakládej je sám** (`user_asked`) hned v tahu po zprávě uživatele, nikdy jako kartu. Práce v jiném repozitáři jde přes ticket a koordinační session toho projektu (podrobnosti).
-- **Subagenti** jen na krátké hledání, čtení, review a ověřování; implementaci dostávají pod-sessions, které uživatel vidí.
+- **Subagenti** jen na krátké hledání, čtení, review a ověřování; implementace v pod-sessions, které uživatel vidí (jinak podrobnosti).
 - Rizikovou nebo výpočetní změnu drží hlavní session pod přímou kontrolou. Dva zapisující agenti nikdy nemění tytéž soubory.
 - Koordinátor rozdává, výsledek každé session ověří sám (diff, testy) a velkou implementaci deleguje, kromě rizikové. Uživatel mluví jen s hlavní session; pod-session se ptá koordinátora.
 - PR hlídá vlastník až do sloučení. Po sloučení uklidit worktree, větve a hotové sessions (podrobnosti). **Hotovou session archivuj hned a bez ptaní.**
