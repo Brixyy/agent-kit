@@ -481,6 +481,10 @@ PRIPADY = [
     ("ps\\ql -h db.example.com -c 'drop table x'", "deny"),
     ("echo C:\\Users\\x\\" + SSH + ".exe", "PROJDE"),
     ("grep -rn 'x\\" + SSH + "' hooks", "PROJDE"),
+    # Cesta se závorkami a příliš dlouhý příkaz (Brixyy/agent-kit#117).
+    ('& "C:\\Program Files (x86)\\OpenSSH\\' + SSH + '.exe" vps \'sudo reboot\'', "deny"),
+    ("echo " + "x" * 20_001, "deny"),
+    ("echo " + "x" * 19_990, "PROJDE"),
 ]
 
 
@@ -575,6 +579,16 @@ for nazev, obsah, prikazy, ocekavano, stari in [
     skutecne, _ = s_potvrzenim(obsah, prikazy, stari)
     chyby += skutecne != ocekavano
     print(("OK    " if skutecne == ocekavano else "CHYBA ") + nazev + " " + str(skutecne))
+
+# Výkon: hook má 10 s; úmyslně sestavený vstup těsně pod mezí délky musí doběhnout rychle (Brixyy/agent-kit#117).
+import time
+for kousek in ("''", '""', "((", "{{", ";;", "a/", "$'", "s\\\n", "``"):
+    prikaz = "echo " + kousek * (19_990 // len(kousek)) + " x"
+    zacatek = time.time()
+    rozhodnuti(prikaz)
+    trvani = time.time() - zacatek
+    chyby += trvani > 3
+    print(("OK    " if trvani <= 3 else "CHYBA ") + f"výkon {kousek!r}: {trvani:.2f} s")
 
 print("VŠE OK" if not chyby else f"{chyby} CHYB")
 sys.exit(1 if chyby else 0)

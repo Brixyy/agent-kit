@@ -24,6 +24,9 @@ import time
 POTVRZENI = os.path.join(os.path.expanduser("~"), ".agents", "potvrzeno.txt")
 EXIT_KOD = "--exit-code" in sys.argv
 PLATNOST_S = 15 * 60
+# Delší příkaz se nerozebírá a rovnou chce potvrzení: rozbor roste s délkou a hook má na odpověď
+# 10 s; po vypršení by Claude Code příkaz pustil bez kontroly (Brixyy/agent-kit#117).
+MEZ_DELKY = 20_000
 
 # Soubory, kterými agent vypíná vlastní kontroly: pojistka, hooky pluginu, nastavení s hooky.
 # Výjimka jen pro stejnojmenný modul výpočtu prove-statika (src/prove_statika/pojistka.py),
@@ -97,7 +100,9 @@ def _volani(nazev):
         r"|((npx|pnpm|yarn)[ \t]+)?(dotenv|dotenv-cli)\b[^\n;&|]*?[ \t]--[ \t]+"
         r"|(kubectl|oc)[ \t]+exec\b[^\n;&|]*?[ \t]--[ \t]+"
         r"|\w+=\S*[ \t]+|&[ \t]*|\$\w+[ \t]*=[ \t]*)*"
-        r"(?P<q>[\"']?)(\S*[\\/])?" + nazev + r"(?P=q)(?=[ \t]|$)",
+        # Cesta po úsecích bez uvozovek, závorek a oddělovačů (místa, kde může začít volání): \S* by od
+        # každého z nich četl až na konec slova a dlouhý vstup by se procházel kvadraticky (Brixyy/agent-kit#117).
+        r"(?P<q>[\"']?)([^\s\\/'\"`;&|(){}]*[\\/])*" + nazev + r"(?P=q)(?=[ \t]|$)",
         re.I | re.M,
     )
 
@@ -178,7 +183,7 @@ def _maskuj(text):
     def nahrad(m):
         obsah = m.group(0)
         if re.search(r"[\\/](" + SSH_NAZVY + r"|" + PSQL_NAZEV + r")[\"']$", obsah, re.I):
-            return re.sub(r"\s", "_", obsah)
+            return re.sub(r"[\s(){}]", "_", obsah)  # „Program Files (x86)“: závorky cestu nedělí (#117)
         return obsah[0] + re.sub(r"[^\n]", " ", obsah[1:-1]) + obsah[-1] if re.search(r"\s", obsah) else obsah
     text = re.sub(r"@'[\s\S]*?\n'@|@\"[\s\S]*?\n\"@", lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
     return re.sub(r"(?<![^\s=(])'[^']*'|'[^'\n]*'|\"(\\.|[^\"\\])*\"", nahrad, text)
@@ -640,18 +645,22 @@ def main():
 
     elif nastroj in ("Bash", "PowerShell") or (vstup.get("command") and "__" not in nastroj):
         prikaz = str(vstup.get("command", ""))
-        if ENV_CTENI.search(prikaz):
+        if len(prikaz) > MEZ_DELKY:
+            popis = (f"příliš dlouhý příkaz ({len(prikaz)} znaků, pojistka rozebírá nejvýš {MEZ_DELKY}); "
+                     "delší text zapiš do souboru nástrojem Write a příkaz zkrať")
+        elif ENV_CTENI.search(prikaz):
             vystup("deny", "Pojistka: vypisování souborů .env je zakázané. Hodnoty smíš jen načíst do procesu (`set -a; . ./.env; set +a`, `--env-file`) a použít, nikdy je nevypisuj.")
-        # Text v uvozovkách se ignoruje, kromě případů, kdy se spouští jako příkaz (sh -c, eval, PowerShell -Command).
-        spousti_text = re.search(r"\b(sh|bash|zsh|pwsh|powershell|cmd)(\.exe)?\b[^\n]*\s(-[a-zA-Z]*c|-Command|/c)\b"
-                                 r"|\b(eval|iex|Invoke-Expression)\b", prikaz, re.I)  # i bash -lc (agent-kit#116)
-        kontrolovany = prikaz if spousti_text else bez_textu(prikaz)
-        upraveny = bez_prepinacu_gitu(kontrolovany)
-        for vzor, nazev in RIZIKOVE_PRIKAZY:
-            if re.search(vzor, kontrolovany, re.IGNORECASE) or re.search(vzor, upraveny, re.IGNORECASE):
-                popis = nazev
-                break
-        if popis is None:
+        else:
+            # Text v uvozovkách se ignoruje, kromě případů, kdy se spouští jako příkaz (sh -c, eval, PowerShell -Command).
+            spousti_text = re.search(r"\b(sh|bash|zsh|pwsh|powershell|cmd)(\.exe)?\b[^\n]*\s(-[a-zA-Z]*c|-Command|/c)\b"
+                                     r"|\b(eval|iex|Invoke-Expression)\b", prikaz, re.I)  # i bash -lc (agent-kit#116)
+            kontrolovany = prikaz if spousti_text else bez_textu(prikaz)
+            upraveny = bez_prepinacu_gitu(kontrolovany)
+            for vzor, nazev in RIZIKOVE_PRIKAZY:
+                if re.search(vzor, kontrolovany, re.IGNORECASE) or re.search(vzor, upraveny, re.IGNORECASE):
+                    popis = nazev
+                    break
+        if popis is None and len(prikaz) <= MEZ_DELKY:
             # Vzdálený příkaz bývá v uvozovkách: hledá se v textu s maskovanými uvozovkami, posuzuje v původním.
             # Kontroluje se i tvar se spojenými slovy (s\sh, s''sh) a obsah sh -c / eval (agent-kit#116).
             for text in (bez_heredocu(prikaz), *obsah_spusteni(prikaz)):
