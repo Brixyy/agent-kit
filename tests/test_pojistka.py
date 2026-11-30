@@ -483,8 +483,13 @@ PRIPADY = [
     ("grep -rn 'x\\" + SSH + "' hooks", "PROJDE"),
     # Cesta se závorkami a příliš dlouhý příkaz (Brixyy/agent-kit#117).
     ('& "C:\\Program Files (x86)\\OpenSSH\\' + SSH + '.exe" vps \'sudo reboot\'', "deny"),
-    ("echo " + "x" * 20_001, "deny"),
-    ("echo " + "x" * 19_990, "PROJDE"),
+    ("/c/Program\\ Files\\ \\(x86\\)/OpenSSH/" + SSH + ".exe vps 'sudo reboot'", "deny"),
+    ("${HOME}/bin/" + SSH + " vps 'sudo reboot'", "deny"),
+    ("${PGBIN}/psql -h db.example.com -c 'drop table x'", "deny"),
+    # Dlouhý příkaz se rozebírá v podprocesu: výsledek stejný jako u krátkého.
+    ("echo " + "x" * 20_001, "PROJDE"),
+    ("cat .e" + "nv; echo " + "x" * 3_000, "deny"),
+    ("echo " + "x" * 3_000 + "; " + SSH + " vps 'sudo reboot'", "deny"),
 ]
 
 
@@ -580,15 +585,18 @@ for nazev, obsah, prikazy, ocekavano, stari in [
     chyby += skutecne != ocekavano
     print(("OK    " if skutecne == ocekavano else "CHYBA ") + nazev + " " + str(skutecne))
 
-# Výkon: hook má 10 s; úmyslně sestavený vstup těsně pod mezí délky musí doběhnout rychle (Brixyy/agent-kit#117).
+# Výkon: hook má 10 s; úmyslně sestavený dlouhý vstup musí skončit včas, rozborem nebo zákazem
+# po časovém limitu (Brixyy/agent-kit#117).
 import time
-for kousek in ("''", '""', "((", "{{", ";;", "a/", "$'", "s\\\n", "``"):
-    prikaz = "echo " + kousek * (19_990 // len(kousek)) + " x"
-    zacatek = time.time()
-    rozhodnuti(prikaz)
-    trvani = time.time() - zacatek
-    chyby += trvani > 3
-    print(("OK    " if trvani <= 3 else "CHYBA ") + f"výkon {kousek!r}: {trvani:.2f} s")
+for kousek in ("''", '""', "((", "{{", ";;", "a/", "$'", "s\\\n", "``", "& ", "rm ", "find hooks ", "cp a ",
+               "rsync a ", "cat "):
+    for delka in (1_500, 20_000):
+        prikaz = "echo " + kousek * (delka // len(kousek)) + " x"
+        zacatek = time.time()
+        rozhodnuti(prikaz)
+        trvani = time.time() - zacatek
+        chyby += trvani > 8
+        print(("OK    " if trvani <= 8 else "CHYBA ") + f"výkon {kousek!r} × {delka}: {trvani:.2f} s")
 
 print("VŠE OK" if not chyby else f"{chyby} CHYB")
 sys.exit(1 if chyby else 0)
