@@ -481,6 +481,19 @@ PRIPADY = [
     ("ps\\ql -h db.example.com -c 'drop table x'", "deny"),
     ("echo C:\\Users\\x\\" + SSH + ".exe", "PROJDE"),
     ("grep -rn 'x\\" + SSH + "' hooks", "PROJDE"),
+    # Cesta se závorkami a příliš dlouhý příkaz (Brixyy/agent-kit#117).
+    ('& "C:\\Program Files (x86)\\OpenSSH\\' + SSH + '.exe" vps \'sudo reboot\'', "deny"),
+    ("/c/Program\\ Files\\ \\(x86\\)/OpenSSH/" + SSH + ".exe vps 'sudo reboot'", "deny"),
+    ("${HOME}/bin/" + SSH + " vps 'sudo reboot'", "deny"),
+    ("${PGBIN}/psql -h db.example.com -c 'drop table x'", "deny"),
+    # Dlouhý příkaz se rozebírá v podprocesu: výsledek stejný jako u krátkého.
+    ("echo " + "x" * 20_001, "PROJDE"),
+    ("cat .e" + "nv; echo " + "x" * 3_000, "deny"),
+    ("echo " + "x" * 3_000 + "; " + SSH + " vps 'sudo reboot'", "deny"),
+    # \r v komentáři: podproces musí vidět stejný text jako shell (bajty, ne text).
+    ("git status #\rcat <<EOF\ngit push origin main\nEOF", "deny"),
+    ("echo " + "x" * 1_600 + "\ngit status #\rcat <<EOF\ngit push origin main\nEOF", "deny"),
+    ("echo " + "x" * 1_600 + "\necho a #\rcat <<EOF\n" + SSH + " vps 'sudo reboot'\nEOF", "deny"),
 ]
 
 
@@ -575,6 +588,28 @@ for nazev, obsah, prikazy, ocekavano, stari in [
     skutecne, _ = s_potvrzenim(obsah, prikazy, stari)
     chyby += skutecne != ocekavano
     print(("OK    " if skutecne == ocekavano else "CHYBA ") + nazev + " " + str(skutecne))
+
+# Výkon: hook má 10 s; úmyslně sestavený dlouhý vstup musí skončit včas, rozborem nebo zákazem
+# po časovém limitu (Brixyy/agent-kit#117).
+import time
+for kousek in ("''", '""', "((", "{{", ";;", "a/", "$'", "s\\\n", "``", "& ", "rm ", "find hooks ", "cp a ",
+               "rsync a ", "cat "):
+    for delka in (1_500, 20_000):
+        prikaz = "echo " + kousek * (delka // len(kousek)) + " x"
+        zacatek = time.time()
+        rozhodnuti(prikaz)
+        trvani = time.time() - zacatek
+        chyby += trvani > 8
+        print(("OK    " if trvani <= 8 else "CHYBA ") + f"výkon {kousek!r} × {delka}: {trvani:.2f} s")
+# Krátké vstupy s exponenciálním rozborem (2. review #121): skončí včas a zákazem.
+for prikaz in ("xargs" + " -n 1" * 24 + " x; " + SSH + " vps 'sudo reboot'", "cp " + "=" * 1000 + "; " + SSH + " vps 'sudo reboot'",
+               "echo " + "&" * 1490, "sudo" + " -u" * 30 + " x"):
+    zacatek = time.time()
+    skutecne = rozhodnuti(prikaz)
+    trvani = time.time() - zacatek
+    spatne = trvani > 8 or ("ssh" in prikaz and skutecne != "deny")
+    chyby += spatne
+    print(("CHYBA " if spatne else "OK    ") + f"krátký pomalý {prikaz[:30]!r}: {skutecne} {trvani:.2f} s")
 
 print("VŠE OK" if not chyby else f"{chyby} CHYB")
 sys.exit(1 if chyby else 0)
