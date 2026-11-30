@@ -25,10 +25,9 @@ import time
 POTVRZENI = os.path.join(os.path.expanduser("~"), ".agents", "potvrzeno.txt")
 EXIT_KOD = "--exit-code" in sys.argv
 PLATNOST_S = 15 * 60
-# Rozbor dlouhého příkazu může trvat déle, než hook smí (10 s); po vypršení by Claude Code příkaz
-# pustil bez kontroly. Delší příkaz se proto rozebírá v podprocesu s časovým limitem a nestihnutý
-# rozbor znamená zákaz (Brixyy/agent-kit#117).
-MEZ_ROZBORU = 1_500
+# Úmyslně sestavený příkaz (i krátký: „sudo -u -u …“) může rozbor protáhnout přes limit hooku (10 s);
+# po vypršení by Claude Code příkaz pustil bez kontroly. Každý příkaz se proto rozebírá v podprocesu
+# s časovým limitem a nestihnutý rozbor znamená zákaz (uživatel 30. 11. 2026, Brixyy/agent-kit#117).
 CAS_ROZBORU_S = 6
 
 # Soubory, kterými agent vypíná vlastní kontroly: pojistka, hooky pluginu, nastavení s hooky.
@@ -104,6 +103,7 @@ def _volani(nazev):
         r"|(kubectl|oc)[ \t]+exec\b[^\n;&|]*?[ \t]--[ \t]+"
         r"|\w+=\S*[ \t]+|&[ \t]*|\$\w+[ \t]*=[ \t]*)*"
         # Cesta nejvýš 300 znaků: neomezené \S* četlo od každé uvozovky až na konec slova (Brixyy/agent-kit#117).
+        # Delší cesta k programu se nepozná; v praxi nehrozí a pojistka nechrání proti záměrnému obcházení.
         r"(?P<q>[\"']?)(\S{0,300}[\\/])?" + nazev + r"(?P=q)(?=[ \t]|$)",
         re.I | re.M,
     )
@@ -638,9 +638,11 @@ def rozbor_prikazu(prikaz):
 
 def rozbor_v_podprocesu(prikaz):
     """Rozbor s časovým limitem. Nestihnutý nebo selhaný rozbor je zákaz: s .env v textu bez možnosti potvrzení."""
+    # Bajty, ne text: textový režim by převedl konce řádků (\r) a podproces by viděl jiný příkaz než shell.
     try:
-        vysledek = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "--rozbor"], input=prikaz,
-                                  capture_output=True, text=True, encoding="utf-8", timeout=CAS_ROZBORU_S)
+        vysledek = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "--rozbor"],
+                                  input=prikaz.encode("utf-8", "surrogatepass"), capture_output=True,
+                                  timeout=CAS_ROZBORU_S)
         if vysledek.returncode == 0:
             return json.loads(vysledek.stdout)["vysledek"]
     except (subprocess.TimeoutExpired, OSError, ValueError, KeyError, TypeError):
@@ -648,15 +650,14 @@ def rozbor_v_podprocesu(prikaz):
     if re.search(r"\.env", prikaz, re.I):
         return ENV
     return (f"příkaz, který pojistka nestihla rozebrat ({len(prikaz)} znaků); "
-            "dlouhý text zapiš do souboru nástrojem Write a příkaz zkrať")
+            "příkaz zjednoduš, dlouhý text zapiš do souboru nástrojem Write")
 
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
     if "--rozbor" in sys.argv:
-        sys.stdin.reconfigure(encoding="utf-8")
-        print(json.dumps({"vysledek": rozbor_prikazu(sys.stdin.read())}))
+        print(json.dumps({"vysledek": rozbor_prikazu(sys.stdin.buffer.read().decode("utf-8", "surrogatepass"))}))
         sys.exit(0)
     try:
         data = json.load(sys.stdin)
@@ -691,7 +692,7 @@ def main():
 
     elif nastroj in ("Bash", "PowerShell") or (vstup.get("command") and "__" not in nastroj):
         prikaz = str(vstup.get("command", ""))
-        popis = rozbor_prikazu(prikaz) if len(prikaz) <= MEZ_ROZBORU else rozbor_v_podprocesu(prikaz)
+        popis = rozbor_v_podprocesu(prikaz)
         if popis == ENV:
             vystup("deny", "Pojistka: vypisování souborů .env je zakázané. Hodnoty smíš jen načíst do procesu (`set -a; . ./.env; set +a`, `--env-file`) a použít, nikdy je nevypisuj.")
         # Push do main/master chce potvrzení v každém repu, i v agent-kitu a šabloně (Brixyy/agent-kit#95):
