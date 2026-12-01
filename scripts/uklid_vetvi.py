@@ -89,7 +89,8 @@ def rozhodni(repo, vychozi, vetev, prs, cil_pr, ted):
         return "nechat", f"cíl otevřeného PR #{cil_pr}"
     posledni = max(prs, key=lambda p: p["created_at"]) if prs else None
     # Sloučení do jiné větve než výchozí neznamená, že je obsah ve výchozí větvi: posoudit jako bez PR.
-    if posledni and posledni["head"]["sha"] == sha             and not (posledni.get("merged_at") and posledni["base"]["ref"] != vychozi):
+    sloucene_jinam = bool(posledni and posledni.get("merged_at") and posledni["base"]["ref"] != vychozi)
+    if posledni and posledni["head"]["sha"] == sha and not sloucene_jinam:
         cislo = posledni["number"]
         if posledni.get("merged_at"):
             return "smazat", f"sloučené PR #{cislo}"
@@ -147,12 +148,13 @@ def uklid_repa(repo, provest, ted, radky):
             continue
         akce, duvod = rozhodni(repo, vychozi, v, podle_vetve.get(v["name"], []), cile.get(v["name"]), ted)
         if provest and akce != "nechat":
-            if akce == "archivovat":
-                archivuj(repo, v["name"], v["commit"]["sha"])
             try:
+                if akce == "archivovat":
+                    archivuj(repo, v["name"], v["commit"]["sha"])
                 smaz(repo, v["name"])
             except ChybaApi:
                 if akce == "archivovat":
+                    # Značka mohla vzniknout i při chybě ověření nebo smazání; větev zůstala.
                     radky.append((v["name"], "znacka", duvod))
                 raise
         radky.append((v["name"], akce, duvod))
@@ -160,7 +162,7 @@ def uklid_repa(repo, provest, ted, radky):
 
 SLOVA = {False: {"nechat": "ponechat", "smazat": "smazat", "archivovat": "archivovat a smazat"},
          True: {"nechat": "ponecháno", "smazat": "smazáno", "archivovat": "archivováno a smazáno",
-                "znacka": "značka archiv/ vytvořena, větev NESMAZÁNA (chyba)"}}
+                "znacka": "chyba: značka archiv/ mohla vzniknout, větev NESMAZÁNA"}}
 
 
 def tabulka(repo, radky, provest):
