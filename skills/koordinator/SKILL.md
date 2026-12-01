@@ -56,12 +56,12 @@ Vyplň každý řádek (Brixyy/agent-kit#128: v Elyonu chyběl povinný řádek 
 ```markdown
 Úkol: <owner/repo#č> – <název>. Riziko: <nízké / střední / vysoké>. Slučuješ sám: <ano / ne, jen nahlas číslo PR>.
 Soubory: <co měníš>. Neměň: <hranice, soubory jiných sessions>. Nenasazuj.
-Lokálně jen: <lint, typy, cílené testy; příkazy z AGENTS.md>. Celá sada a těžké úlohy: v CI (<na PR / po sloučení>).
-PR: větev `<č>-<popis>`, koncept, popis souborem, `Closes #<č>`; povinné řádky popisu z AGENTS.md projektu: <vyjmenuj>.
+Lokálně jen: <lint, typy, cílené testy; příkazy z AGENTS.md>, v popředí do ~8 minut. Celá sada a těžké úlohy: v CI (<na PR / po sloučení>); ruční těžké workflow: <ano / ne> (po `gh pr ready` jednou, odkaz na zelený běh do PR).
+PR: větev `<č>-<popis>`, koncept, popis souborem, `Closes #<č>`; povinné řádky popisu z AGENTS.md projektu: <vyjmenuj>; výpis změněných testů a kontrol (`prace-workflow`, Brána).
 Po `gh pr ready` hlídej běh CI na pozadí (`gh run watch <id> --exit-status -i 60` s timeoutem); mezitím review agentem `reviewer` podle kritérií: <seznam>.
 Sloučení podle PODROBNOSTI, „Sloučení PR“ (jen když slučuješ sám).
 Nepoužívej nic, co čeká na povolení v okně (náhled, prohlížeč); u UI napiš „neověřeno, ověří koordinátor“.
-Po dvou neúspěšných pokusech o tutéž opravu stop a hlášení s hypotézami. Tah nekonči „čekám“ bez úlohy na pozadí.
+Po dvou neúspěšných pokusech o tutéž opravu stop a hlášení s hypotézami. Tah nekonči „čekám“ bez úlohy na pozadí; u „čekám“ napiš odhad doběhnutí.
 Poslední zpráva: nadpis `### ✅ HOTOVO …`, `### ⛔ SELHALO …` nebo `### 👉 POTŘEBUJI …`, pod ním PR, co je ověřené a co potřebuješ.
 ```
 
