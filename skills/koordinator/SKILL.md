@@ -10,7 +10,7 @@ Obecný postup pro všechny projekty. **Projektová část je v `KOORDINACE.md` 
 ## Start
 1. Přečti `AGENTS.md` a `KOORDINACE.md` projektu. **Když `KOORDINACE.md` chybí**, založ ho podle šablony níže (údaje zjisti z repozitáře a `AGENTS.md`, co nejde zjistit, nech jako otevřenou otázku) a dej ho do malého PR.
 2. Přečti **poslední předávku** z místa, které určuje `KOORDINACE.md` (stálé issue). Tvrzení v ní ber jako kontext k ověření, ne jako fakta.
-3. Ověř skutečný stav: poslední commity na hlavní větvi, otevřená PR, stav nasazení podle `KOORDINACE.md`.
+3. Ověř skutečný stav: poslední commity na hlavní větvi, **CI hlavní větve** (červená → oprava jako první úkol; totéž před každým rozjetím dávky sessions, PODROBNOSTI, „Zelená hlavní větev jako první“), otevřená PR, stav nasazení podle `KOORDINACE.md`.
 4. Ukaž uživateli krátkou tabulku zásobníku: co vezmeš první, kdo to udělá (ty / session) a proč. **Počkej na pokyn**, pokud uživatel neřekl „začni“.
 
 ## Role
@@ -23,7 +23,7 @@ Obecný postup pro všechny projekty. **Projektová část je v `KOORDINACE.md` 
 
 ## Delegace do sessions
 - Zakládej je hned po pokynu uživatele. V tahu spuštěném událostí nebo zprávou jiné session je aplikace nespustí; navazující krok předej zprávou běžící session nebo ho spusť, až uživatel znovu napíše. Kartu ke kliknutí nenabízej (PODROBNOSTI, „Sessions zakládej hned v tahu po zprávě uživatele“).
-- Zadání česky a úplné: ticket, soubory, hranice (co nesmí měnit, nenasazovat), testy, review agentem `reviewer`, `Closes #<č>`.
+- Zadání česky a úplné podle **Šablony zadání pod-session** níže. Drobnosti s nízkým rizikem v jednom repu dej jedné session do jednoho PR (PODROBNOSTI, „Drobnosti v jednom PR“).
 - U rizikových změn session PR **neslučuje**, jen nahlásí číslo PR a co ověřila; sloučíš ty po kontrole diffu a dopadu.
 - Dva zapisující agenti nikdy nemění tytéž soubory; při souběhu session upozorni, co mění jiná.
 - **Těžké úlohy jen v CI** (PODROBNOSTI, „Těžké testy při souběžných sessions jen v CI“): do zadání napiš, co pod-session smí pustit lokálně (lint, typy, cílené testy) a co nechá na CI (celá sada, golden-master, dlouhé výpočty, build celé aplikace). Lokálně nikdy nedovol dvě těžké úlohy zároveň; výjimku, kterou CI neumí, pusť sám, po jedné.
@@ -50,6 +50,20 @@ Plné hlášení a pravidelný přehled obsahují řádek vytížení: „běž�
 
 ## Konec nebo plný kontext
 Předávku (skill `predavka`) přidej jako komentář do stálého issue předávek z `KOORDINACE.md`.
+
+## Šablona zadání pod-session
+Vyplň každý řádek (Brixyy/agent-kit#128: v Elyonu chyběl povinný řádek popisu PR a CI se opakovalo). Body vycházejí z oddílu Delegace výše a z PODROBNOSTI.
+```markdown
+Úkol: <owner/repo#č> – <název>. Riziko: <nízké / střední / vysoké>. Slučuješ sám: <ano / ne, jen nahlas číslo PR>.
+Soubory: <co měníš>. Neměň: <hranice, soubory jiných sessions>. Nenasazuj.
+Lokálně jen: <lint, typy, cílené testy; příkazy z AGENTS.md>. Celá sada a těžké úlohy: v CI (<na PR / po sloučení>).
+PR: větev `<č>-<popis>`, koncept, popis souborem, `Closes #<č>`; povinné řádky popisu z AGENTS.md projektu: <vyjmenuj>.
+Po `gh pr ready` hlídej běh CI na pozadí (`gh run watch <id> --exit-status -i 60` s timeoutem); mezitím review agentem `reviewer` podle kritérií: <seznam>.
+Sloučení podle PODROBNOSTI, „Sloučení PR“ (jen když slučuješ sám).
+Nepoužívej nic, co čeká na povolení v okně (náhled, prohlížeč); u UI napiš „neověřeno, ověří koordinátor“.
+Po dvou neúspěšných pokusech o tutéž opravu stop a hlášení s hypotézami. Tah nekonči „čekám“ bez úlohy na pozadí.
+Poslední zpráva: nadpis `### ✅ HOTOVO …`, `### ⛔ SELHALO …` nebo `### 👉 POTŘEBUJI …`, pod ním PR, co je ověřené a co potřebuješ.
+```
 
 ## Šablona `KOORDINACE.md`
 ```markdown
