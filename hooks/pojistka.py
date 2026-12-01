@@ -303,36 +303,43 @@ pg_size_pretty pg_total_relation_size pg_relation_size pg_database_size pg_table
 current_setting pg_typeof format to_jsonb to_json row_to_json array_length cardinality
 as in exists any all some over filter from join where and or not on using values select with case when then
 else lateral within group by partition order cast distinct is between like ilike similar interval date time
-timestamp numeric decimal varchar char int integer bigint explain analyze verbose buffers costs
+timestamp numeric decimal varchar char int integer bigint explain analyze verbose buffers costs version
+current_database current_user current_schema jsonb_path_query jsonb_path_exists obj_description col_description
 """.split())
 SQL_TRIKY = re.compile(r"\$\w*\$|\b[eE]'|--|/\*")  # tělo funkce, escapované řetězce a komentáře schovají ; i zápis
 
 
-def _sql_jen_cte(sql):
+def _sql_jen_cte(sql, transakce_plati=True):
     """SQL jen čte: SELECT/WITH/SHOW/EXPLAIN bez zápisu. Funkce mimo SQL_FUNKCE_CTENI jen v transakci
-    READ ONLY, za jejím koncem už nic."""
+    READ ONLY (BEGIN … READ ONLY na začátku), za jejím koncem už nic. Konektor může dotaz sám obalit
+    transakcí, ve které vnořený BEGIN READ ONLY neplatí: pak transakce_plati=False a funkce jen ze seznamu."""
     if SQL_TRIKY.search(sql):
         return False
-    sql = re.sub(r"'(?:[^']|'')*'|\"[^\"]*\"", "''", sql)
+    # Řetězce zmizí; identifikátor v uvozovkách ("cron"."schedule") zůstane slovem, aby šla poznat funkce.
+    sql = re.sub(r"'(?:[^']|'')*'", "''", sql)
+    sql = re.sub(r"\"([^\"]*)\"", lambda m: re.sub(r"\W", "_", m.group(1)) or "x", sql)
     prikazy = [p for p in sql.split(";") if p.strip()]
-    jen_cteni, konec = False, False
+    jen_cteni, konec, zacatek = False, False, False
     for i, p in enumerate(prikazy):
         if konec:
             return False  # za COMMIT/ROLLBACK už transakce jen pro čtení neplatí
-        if re.fullmatch(r"\s*(begin|start\s+transaction)(\s+(transaction|work))?\s*", p, re.I) and i + 1 < len(prikazy) \
-                and re.fullmatch(r"\s*set\s+transaction\s+read\s+only\s*", prikazy[i + 1], re.I):
-            continue  # BEGIN; SET TRANSACTION READ ONLY
+        if i == 0 and re.fullmatch(r"\s*(begin|start\s+transaction)(\s+(transaction|work))?\s*", p, re.I):
+            zacatek = True  # BEGIN; SET TRANSACTION READ ONLY
+            continue
         if SQL_TRANSAKCE.fullmatch(p):
             if re.match(r"\s*(commit|rollback|end|abort)\b", p, re.I):
                 konec = True
+            elif re.match(r"\s*set\b", p, re.I):
+                jen_cteni = jen_cteni or (zacatek and i == 1)
             else:
-                jen_cteni = jen_cteni or i <= 1
+                jen_cteni = jen_cteni or i == 0
             continue
         if not (SQL_CTENI.match(p) and not SQL_ZAPIS.search(p) and "\\" not in p.strip()[1:]):
             return False
-        if not jen_cteni and any(f.lower() not in SQL_FUNKCE_CTENI for f in re.findall(r"([\w.]+)\s*\(", p)):
+        funkce = [re.sub(r"^pg_catalog\.", "", f.lower()) for f in re.findall(r"([\w.]+)\s*\(", p)]
+        if not (jen_cteni and transakce_plati) and any(f not in SQL_FUNKCE_CTENI for f in funkce):
             return False
-    return bool(prikazy)
+    return bool(prikazy) and not (zacatek and not jen_cteni)
 
 
 def _psql_slova(text):
@@ -498,12 +505,19 @@ RIZIKOVE_MCP = re.compile(
     r"^(apply_migration|execute_sql|deploy_edge_function|merge_branch|reset_branch|rebase_branch|restore_project"
     r"|pause_project|unpause_project|create_deployment|request_promote|request_rollback|redeploy"
     r"|delete(_\w+)?|create_project|update_project|edit_project_env|create_project_env|set_variables"
-    r"|add_project_domain|buy_domain|replace_domain_dns_records|update_record|create_record)$"
-    # Slovesa, která u jakéhokoli serveru mění produkci (konektor s identifikátorem místo jména, review #131).
-    r"|^(add|deploy|redeploy|promote|rollback|restart|toggle|remove|link|unlink|assign|upsert|purge|revoke|rotate"
-    r"|transfer|scale|suspend|destroy|drop|reset|restore|migrate)(_|$)|(^|_)(deploy|deployment|rollback|promote"
-    r"|environment|service|volume|database|link)(_|$)"
+    r"|add_project_domain|buy_domain|replace_domain_dns_records|update_record|create_record)$|(^|_)delete(_|$)"
 )
+# Konektor s identifikátorem místo jména (review #131): změna = sloveso + produkční pojem v názvu
+# (create_environment, link_service, add_ip_to_allow_list) nebo samotné nasazení (deploy, rollback).
+# Úpravy issues a komentářů jiných konektorů (add_comment, link_issues) tím zůstávají volné.
+SERVER_IDENTIFIKATOR = re.compile(r"^[0-9a-f]{4,}(_[0-9a-f]{4,})+$")
+MCP_PRODUKCNI_SLOVESO = re.compile(
+    r"(^|_)(add|create|update|set|deploy|redeploy|promote|rollback|restart|toggle|remove|link|unlink|assign|upsert"
+    r"|purge|revoke|rotate|transfer|scale|suspend|destroy|drop|reset|restore|migrate|trigger|pause|unpause)(_|$)")
+MCP_PRODUKCNI_POJEM = re.compile(
+    r"(^|_)(deploy|deployment|deployments|service|services|volume|volumes|environment|environments|domain|domains"
+    r"|variable|variables|env|project|bucket|build|alias|firewall|dns|secret|secrets|cron|function|ip|allow|token)(_|$)")
+MCP_NASAZENI = re.compile(r"^(deploy|redeploy|rollback|promote|toggle)(_|$)")
 PRODUKCNI_SERVER = re.compile(r"railway|vercel|supabase|hostinger|netlify|cloudflare|heroku|digitalocean|fly_?io"
                               r"|neon|planetscale|upstash|turso|render|aws|azure|gcp|google_cloud", re.I)
 MCP_CTENI = re.compile(
@@ -567,10 +581,13 @@ def mcp_riziko(nastroj, vstup):
         return None
     if nazev == "execute_sql":
         sql = vstup.get("query") or vstup.get("sql")
-        if isinstance(sql, str) and _sql_jen_cte(sql):
+        if isinstance(sql, str) and _sql_jen_cte(sql, transakce_plati=False):
             return None  # SELECT, WITH, EXPLAIN… bez zápisu (audit Brixyy/agent-kit#125)
     if (MCP_CTENI.search(nazev) or MCP_CTENI_OBLAST.search(casti[2])) and not MCP_CTENI_NE.search(slova):
         return None
+    if SERVER_IDENTIFIKATOR.match(server) and (MCP_NASAZENI.search(slova) or (
+            MCP_PRODUKCNI_SLOVESO.search(slova) and MCP_PRODUKCNI_POJEM.search(slova))):
+        return "produkční akce přes " + casti[2]
     if (RIZIKOVE_MCP.search(slova) or PRODUKCNI_SERVER.search(server)
             or nazev in PRODUKCNI_NASTROJE and not MISTNI_MCP.search(server)):
         return "produkční akce přes " + casti[2]
@@ -709,13 +726,16 @@ PUSH_NASTAVENI = re.compile(r"^(push\.|remote\.|branch\.|include\.|includeif\.)"
 
 
 def _v_podshellu(maskovany, od, do):
-    """cd mezi od a do je v podshellu ( … ), který se před do zavřel: složku pushe nemění."""
-    hloubka = 0
+    """True: cd na pozici od je v podshellu ( … ), který se před do zavřel (složku pushe nemění).
+    None: závorky nesedí (echo ')', case x in x) …), složka pushe nejde určit (review #131). Jinak False."""
+    pred = maskovany[:od].count("(") - maskovany[:od].count(")")
+    hloubka, nejmene = pred, pred
     for znak in maskovany[od:do]:
         hloubka += (znak == "(") - (znak == ")")
-        if hloubka < 0:
-            return True
-    return False
+        nejmene = min(nejmene, hloubka)
+    if nejmene < 0 or pred < 0:
+        return None
+    return nejmene < pred
 
 
 def _pushe_textu(text):
@@ -723,13 +743,16 @@ def _pushe_textu(text):
     vysledek = []
     for m in GIT_PUSH.finditer(maskovany):
         slozky = []
+        neznama = bool(PUSH_NEZNAMA.search(maskovany, 0, m.start()))
         for c in CD_VOLANI.finditer(maskovany, 0, m.start()):
-            if _v_podshellu(maskovany, c.end(), m.start()):
+            podshell = _v_podshellu(maskovany, c.end(), m.start())
+            if podshell is None:
+                neznama = True
+            if podshell is not False:
                 continue
             arg = [s for s in _slova(text[c.end():_konec_prikazu(maskovany, c.end())]) if not s[0].startswith("-")]
             slozky.append(list(arg[0]) if arg else ["~", False])
         prep = _slova(text[m.start("prep"):m.end("prep")])
-        neznama = bool(PUSH_NEZNAMA.search(maskovany, 0, m.start()))
         for i, (s, prom) in enumerate(prep):
             if s == "-C" and i + 1 < len(prep):
                 slozky.append(list(prep[i + 1]))

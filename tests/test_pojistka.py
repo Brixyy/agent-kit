@@ -573,7 +573,8 @@ PUSH_PRIPADY = [
         "git push origin HEAD:ma\\in", "git -c push.default=matching push origin", "git -c remote.origin.push=x push")],
     *[(p, VETEV, "deny") for p in (
         f"(cd {VETEV}) && cd {MAIN} && git push", f"pushd {MAIN}; popd; git push", f"cd {MAIN} && bash -c 'git push'",
-        f"env -C {MAIN} git push", f"GIT_DIR={MAIN}/.git git push")],
+        f"env -C {MAIN} git push", f"GIT_DIR={MAIN}/.git git push", f"cd {MAIN} && echo ')' && git push",
+        f"cd {MAIN} && echo a) ; git push", f"cd {MAIN} && case x in x) git push;; esac")],
     (f"(cd {MAIN}) && cd {VETEV} && git push", MAIN, "PROJDE"),
 ]
 if os.name == "nt":  # Git Bash píše C:/Users jako /c/Users; cesta se zpětnými lomítky je jen na Windows
@@ -667,7 +668,13 @@ MCP_PRIPADY = [
         "select vault.create_secret('x')", "select muj_rpc()", "select E'\\''; delete from t; select '1'",
         "select $$'$$; delete from t; select $$'$$", "select 1 /* ' */; delete from t; select '*/'",
         "select 1 -- '\n; delete from t; select '1'", "begin read only; select 1; commit; select cron.schedule('a','b','c')")],
-    (SQL, {"query": "begin read only; select muj_rpc(); commit"}, "PROJDE"),
+    # Konektor může dotaz obalit vlastní transakcí, vnořený BEGIN READ ONLY pak neplatí: funkce jen ze seznamu.
+    (SQL, {"query": "begin read only; select muj_rpc(); commit"}, "deny"),
+    (SQL, {"query": "begin read only; select count(*) from t; commit"}, "PROJDE"),
+    (SQL, {"query": "select version(), current_database()"}, "PROJDE"),
+    *[(SQL, {"query": q}, "deny") for q in (
+        "select \"cron\".\"schedule\"('j','* * * * *','delete from t')", 'select "muj_rpc"()',
+        "select net.\"http_post\"('x')", 'select * from "muj_rpc"()', "set transaction read only; select muj_rpc()")],
     (SQL, {"query": "select count(*), max(vytvoreno) from objednavky where stav = 'nova'"}, "PROJDE"),
     (SQL, "není slovník", "deny"),
     *[(VERCEL_MCP + n, {}, "deny") for n in (
@@ -677,6 +684,13 @@ MCP_PRIPADY = [
     ("mcp__x__delete", {}, "deny"),
     ("mcp__x__deleteBranch", {}, "deny"),
     ("mcp__neon__query", {}, "deny"),
+    *[(VERCEL_MCP + n, {}, "deny") for n in ("project_delete", "create_domain", "trigger_build")],
+    # Úpravy issues, komentářů a štítků jiných konektorů zůstávají volné (review #131, 2. kolo).
+    *[(n, {}, "PROJDE") for n in (
+        "mcp__github__add_issue_comment", "mcp__github__add_comment_to_pending_review", "mcp__6666dddd-7777__add_comment",
+        "mcp__6666dddd-7777__add_label", "mcp__6666dddd-7777__remove_label", "mcp__6666dddd-7777__link_issues",
+        "mcp__6666dddd-7777__create_issue_link", "mcp__6666dddd-7777__add_reaction", "mcp__6666dddd-7777__customer_service",
+        "mcp__davinci-resolve__add_marker")],
     (SUPA_MCP + "apply_migration", {"query": "select 1"}, "deny"),
     (SUPA_MCP + "list_tables", {}, "PROJDE"),
     ("mcp__plugin_supabase_supabase__execute_sql", {"query": "select 1"}, "PROJDE"),
