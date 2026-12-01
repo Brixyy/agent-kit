@@ -316,8 +316,9 @@ def _sql_jen_cte(sql, transakce_plati=True):
     if SQL_TRIKY.search(sql):
         return False
     # Řetězce zmizí; identifikátor v uvozovkách ("cron"."schedule") zůstane slovem, aby šla poznat funkce.
-    sql = re.sub(r"'(?:[^']|'')*'", "''", sql)
-    sql = re.sub(r"\"([^\"]*)\"", lambda m: re.sub(r"\W", "_", m.group(1)) or "x", sql)
+    # Jeden průchod: apostrof v identifikátoru ("x'") ani uvozovka v řetězci nesmí spojit okolní text (review #131).
+    sql = re.sub(r"'(?:[^']|'')*'|\"([^\"]*)\"",
+                 lambda m: "''" if m.group(1) is None else re.sub(r"\W", "_", m.group(1)) or "x", sql)
     prikazy = [p for p in sql.split(";") if p.strip()]
     jen_cteni, konec, zacatek = False, False, False
     for i, p in enumerate(prikazy):
@@ -513,7 +514,7 @@ RIZIKOVE_MCP = re.compile(
 SERVER_IDENTIFIKATOR = re.compile(r"^[0-9a-f]{4,}(_[0-9a-f]{4,})+$")
 MCP_PRODUKCNI_SLOVESO = re.compile(
     r"(^|_)(add|create|update|set|deploy|redeploy|promote|rollback|restart|toggle|remove|link|unlink|assign|upsert"
-    r"|purge|revoke|rotate|transfer|scale|suspend|destroy|drop|reset|restore|migrate|trigger|pause|unpause)(_|$)")
+    r"|purge|revoke|rotate|transfer|scale|suspend|destroy|drop|reset|restore|migrate|trigger|pause|unpause|stop|resize)(_|$)")
 MCP_PRODUKCNI_POJEM = re.compile(
     r"(^|_)(deploy|deployment|deployments|service|services|volume|volumes|environment|environments|domain|domains"
     r"|variable|variables|env|project|bucket|build|alias|firewall|dns|secret|secrets|cron|function|ip|allow|token)(_|$)")

@@ -685,6 +685,11 @@ MCP_PRIPADY = [
     ("mcp__x__deleteBranch", {}, "deny"),
     ("mcp__neon__query", {}, "deny"),
     *[(VERCEL_MCP + n, {}, "deny") for n in ("project_delete", "create_domain", "trigger_build")],
+    *[(RAILWAY_MCP + n, {}, "deny") for n in ("volume_resize", "stop_service")],
+    # Apostrof v identifikátoru nesmí spojit text kolem funkce do „řetězce“ (review #131, 3. kolo).
+    *[(SQL, {"query": q}, "deny") for q in (
+        "select 1 as \"x'\", muj_rpc(), '\"'", "select \"a'\" from t where muj_rpc() = 1 and b = '\"'")],
+    (SQL, {"query": "select a from \"Tabulka\" where \"Sloupec\" = 'x'"}, "PROJDE"),
     # Úpravy issues, komentářů a štítků jiných konektorů zůstávají volné (review #131, 2. kolo).
     *[(n, {}, "PROJDE") for n in (
         "mcp__github__add_issue_comment", "mcp__github__add_comment_to_pending_review", "mcp__6666dddd-7777__add_comment",
