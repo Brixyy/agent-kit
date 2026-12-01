@@ -32,9 +32,10 @@ def vetev(jmeno, sha, chranena=False):
     return {"name": jmeno, "protected": chranena, "commit": {"sha": sha}}
 
 
-def pr(cislo, ref, sha, stav="closed", slouceno=None, zavreno=None, vytvoreno=None, repo=REPO):
+def pr(cislo, ref, sha, stav="closed", slouceno=None, zavreno=None, vytvoreno=None, repo=REPO, cil="main"):
     return {"number": cislo, "state": stav, "merged_at": slouceno, "closed_at": zavreno,
-            "created_at": vytvoreno or pred(400), "head": {"ref": ref, "sha": sha, "repo": {"full_name": repo}}}
+            "created_at": vytvoreno or pred(400), "base": {"ref": cil},
+            "head": {"ref": ref, "sha": sha, "repo": {"full_name": repo}}}
 
 
 class FalesneGh:
@@ -105,6 +106,10 @@ VETVE = [
     vetev("bez-pr-cerstva", "b3"),
     vetev("commity-po-slouceni", "p2"),
     vetev("jmeno-z-forku", "f1"),
+    vetev("otevrene-z-forku", "f2"),
+    vetev("cil-otevreneho-pr", "t1"),
+    vetev("slouceno-jinam", "j1"),
+    vetev("vice-pr", "v1"),
 ]
 PRS = [
     pr(1, "otevrene-pr", "o1", stav="open"),
@@ -113,9 +118,15 @@ PRS = [
     pr(4, "zavrene-cerstve", "z2", zavreno=pred(13)),
     pr(5, "commity-po-slouceni", "p1", slouceno=pred(60), zavreno=pred(60)),
     pr(6, "jmeno-z-forku", "f1", slouceno=pred(1), zavreno=pred(1), repo="cizi/demo"),
+    pr(7, "otevrene-z-forku", "f2", stav="open", repo="cizi/demo"),
+    pr(8, "nejaka-hlava", "x8", stav="open", repo="cizi/demo", cil="cil-otevreneho-pr"),
+    pr(9, "slouceno-jinam", "j1", slouceno=pred(50), zavreno=pred(50), cil="cil-otevreneho-pr"),
+    pr(10, "vice-pr", "v0", slouceno=pred(90), zavreno=pred(90), vytvoreno=pred(100)),
+    pr(11, "vice-pr", "v1", zavreno=pred(5), vytvoreno=pred(10)),
 ]
-COMMITY = {"b1": pred(31), "b2": pred(31), "b3": pred(29), "p2": pred(40), "f1": pred(10)}
-SROVNANI = {"b1": 3, "b2": 0, "p2": 1}
+COMMITY = {"b1": pred(31), "b2": pred(31), "b3": pred(29), "p2": pred(40), "f1": pred(10), "f2": pred(10),
+           "j1": pred(50)}
+SROVNANI = {"b1": 3, "b2": 0, "p2": 1, "j1": 2}
 
 
 def nova():
@@ -138,6 +149,14 @@ over("commity po sloučeném PR se posuzují jako větev bez PR (archiv)",
      akce["commity-po-slouceni"] == "archivovat" and "commity po PR #5" in vysledek["commity-po-slouceni"][1])
 over("PR z forku se stejným jménem větve se nepočítá (čerstvá větev bez PR zůstane)",
      akce["jmeno-z-forku"] == "nechat" and "bez PR" in vysledek["jmeno-z-forku"][1])
+over("PR z forku, i otevřené, se stejným jménem větve větev nechrání ani nemaže",
+     akce["otevrene-z-forku"] == "nechat" and "bez PR" in vysledek["otevrene-z-forku"][1])
+over("cíl otevřeného PR (i z forku) zůstane, i když je stará a bez vlastního PR",
+     vysledek["cil-otevreneho-pr"] == ("nechat", "cíl otevřeného PR #8"))
+over("PR sloučené jinam než do výchozí větve: posoudit jako bez PR (archiv)",
+     akce["slouceno-jinam"] == "archivovat" and "sloučené do cil-otevreneho-pr" in vysledek["slouceno-jinam"][1])
+over("víc PR jedné větve: rozhoduje nejnovější (zavřené před 5 dny → nechat, ne starší sloučené)",
+     akce["vice-pr"] == "nechat" and "PR #11" in vysledek["vice-pr"][1])
 over("výpis bez --provest nic nemaže ani nezakládá", gh.zapisy() == [])
 over("stáří a srovnání se ptá jen u větví bez platného PR",
      {c.rsplit("/", 1)[1] for m, c in gh.volani if "/commits/" in c} == set(COMMITY))
@@ -149,7 +168,7 @@ z = f"repos/{REPO}/git/refs"
 over("--provest smaže přesně větve k smazání a archivu",
      {c for m, c in gh.zapisy() if m == "DELETE"} == {f"{z}/heads/{v}" for v, a in akce.items() if a != "nechat"})
 over("značky archiv/ jen u větví s prací mimo main, na jejich posledním commitu",
-     gh.znacky == {"archiv/bez-pr-stara": "b1", "archiv/commity-po-slouceni": "p2"})
+     gh.znacky == {"archiv/bez-pr-stara": "b1", "archiv/commity-po-slouceni": "p2", "archiv/slouceno-jinam": "j1"})
 i_post = gh.volani.index(("POST", z))
 i_over = gh.volani.index(("GET", f"repos/{REPO}/git/ref/tags/archiv/bez-pr-stara"), i_post)
 i_del = gh.volani.index(("DELETE", f"{z}/heads/bez-pr-stara"))
@@ -171,6 +190,27 @@ over("existující správná značka se znovu nezakládá a větev se smaže",
 mnoho = [vetev(f"v{i:03}", f"s{i}") for i in range(u.NA_STRANKU + 1)]
 gh = FalesneGh(mnoho, [], {f"s{i}": pred(1) for i in range(u.NA_STRANKU + 1)})
 over("stránkování načte i větve za první stovkou", len(spust(gh)) == u.NA_STRANKU + 1)
+mnoho_pr = [pr(i, f"jina-{i}", f"x{i}") for i in range(u.NA_STRANKU)] + [pr(999, "posledni", "s1", stav="open")]
+gh = FalesneGh([vetev("posledni", "s1")], mnoho_pr)
+over("stránkování načte i PR za první stovkou", spust(gh)["posledni"] == ("nechat", "otevřené PR #999"))
+
+# názvy větví se v cestách API kódují (#, %, mezera, diakritika), lomítko zůstane
+jmeno = "claude/oprava#1 50%-č"
+gh = FalesneGh([vetev(jmeno, "e1")], [pr(1, jmeno, "e1", slouceno=pred(1), zavreno=pred(1))])
+spust(gh, provest=True)
+over("kódovaný název větve v cestě DELETE",
+     gh.zapisy() == [("DELETE", f"{z}/heads/claude/oprava%231%2050%25-%C4%8D")])
+
+# značka vznikla, ale smazání selhalo: tabulka to musí ukázat
+gh = FalesneGh([vetev("stara", "b1")], [], {"b1": pred(90)}, {"b1": 2}, chyba_na="DELETE")
+radky = []
+u.gh = gh
+try:
+    u.uklid_repa(REPO, True, TED, radky)
+except u.ChybaApi:
+    pass
+over("značka bez smazané větve je v tabulce jako nesmazaná",
+     [(v, a) for v, a, _d in radky] == [("stara", "znacka")] and "NESMAZÁNA" in u.tabulka(REPO, radky, True))
 
 # chyba API: nenulový kód, provedené akce vypsané, nic dalšího se nezpracuje
 gh = FalesneGh(VETVE, PRS, COMMITY, SROVNANI, chyba_na="DELETE repos/Brixyy/demo/git/refs/heads/zavrene-stare")
@@ -191,7 +231,7 @@ vystup = io.StringIO()
 with contextlib.redirect_stdout(vystup):
     kod = u.main(["demo"])
 over("výpis: krátké jméno repa, souhrn počtů, kód 0",
-     kod == 0 and f"## {REPO}: smazat 3, archivovat a smazat 2, ponechat 5" in vystup.getvalue())
+     kod == 0 and f"## {REPO}: smazat 3, archivovat a smazat 3, ponechat 8" in vystup.getvalue())
 u.gh = FalesneGh([], [])
 with contextlib.redirect_stderr(io.StringIO()):
     kody = (u.main(["--smaz", REPO]), u.main([]))

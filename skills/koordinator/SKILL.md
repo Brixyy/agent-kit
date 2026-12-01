@@ -42,7 +42,7 @@ Obecný postup pro všechny projekty. **Projektová část je v `KOORDINACE.md` 
 
 ## Úklid
 - Hotovou session (PR sloučené a ověřené, nebo výsledek zapsaný v ticketu) archivuj hned a bez ptaní. Automatické archivování po sloučení PR v aplikaci nezapínej: archivovalo by i koordinační a pracovní sessions uživatele.
-- Lokální pomocné větve po sloučení smaž (větev na GitHubu maže sloučení PR), servery a kontejnery po sobě zastav. PR zavírané bez sloučení zavírej s `--delete-branch`; zbylé větve na GitHubu uklidí `scripts/uklid_vetvi.py` (PODROBNOSTI, Úklid, Větve na GitHubu).
+- Lokální pomocné větve po sloučení smaž (větev na GitHubu maže sloučení PR), servery a kontejnery po sobě zastav. PR zavírané bez sloučení zavírej s `--delete-branch`; zbylé větve na GitHubu uklidí `<klon agent-kitu>/scripts/uklid_vetvi.py` (PODROBNOSTI, Úklid, Větve na GitHubu).
 
 ## Hlášení
 Podle globálního formátu: nahoře „Pro tebe“, pak tabulka úkolů (ticket, stav, kde to je), sessions jako odkaz, neověřené jako „neověřeno“.

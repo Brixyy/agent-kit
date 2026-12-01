@@ -2,13 +2,14 @@
 
 Bez `--provest` jen vypíše, co by udělal; s ním maže a archivuje (jen přes REST API `gh api`).
 Pro každou větev mimo výchozí:
-- otevřené PR nebo chráněná větev → nechat;
+- otevřené PR, chráněná větev nebo cíl otevřeného PR → nechat;
 - sloučené PR → smazat (obsah je ve výchozí větvi);
 - PR zavřené bez sloučení před víc než 14 dny → smazat (obnoví tlačítko Restore branch v PR);
 - bez PR a poslední commit starší než 30 dní → značka `archiv/<větev>` na posledním commitu, ověřit,
   pak smazat; když je obsah celý ve výchozí větvi (compare ahead_by = 0), jen smazat;
 - čerstvější → nechat.
-Má-li větev po posledním PR další commity, posuzuje se jako větev bez PR (nové commity PR neobnoví).
+Má-li větev po posledním PR další commity, nebo bylo PR sloučené jinam než do výchozí větve,
+posuzuje se jako větev bez PR (nové commity PR neobnoví, obsah nemusí být ve výchozí větvi).
 Návratový kód: 0 hotovo, 2 chyba API nebo špatné argumenty (výsledek je pak neúplný).
 Pravidlo: global/PODROBNOSTI.md, oddíl Úklid (Pracovní složky a větve), Brixyy/agent-kit#134.
 """
@@ -72,19 +73,23 @@ def ted_utc():
     return datetime.now(timezone.utc)
 
 
-def rozhodni(repo, vychozi, vetev, prs, ted):
+def rozhodni(repo, vychozi, vetev, prs, cil_pr, ted):
     """(akce, důvod) pro jednu větev; akce = nechat / smazat / archivovat.
 
-    `prs` jsou PR z tohoto repozitáře, jejichž hlava je tato větev. Volá API jen u větví,
+    `prs` jsou PR z tohoto repozitáře, jejichž hlava je tato větev; `cil_pr` je číslo otevřeného PR,
+    které do větve míří (smazání cílové větve by PR zavřelo), jinak None. Volá API jen u větví,
     kde rozhoduje stáří commitu nebo srovnání s výchozí větví."""
-    jmeno, sha = vetev["name"], vetev["commit"]["sha"]
+    sha = vetev["commit"]["sha"]
     if vetev.get("protected"):
         return "nechat", "chráněná větev"
     otevrene = [p for p in prs if p["state"] == "open"]
     if otevrene:
         return "nechat", f"otevřené PR #{otevrene[0]['number']}"
+    if cil_pr:
+        return "nechat", f"cíl otevřeného PR #{cil_pr}"
     posledni = max(prs, key=lambda p: p["created_at"]) if prs else None
-    if posledni and posledni["head"]["sha"] == sha:
+    # Sloučení do jiné větve než výchozí neznamená, že je obsah ve výchozí větvi: posoudit jako bez PR.
+    if posledni and posledni["head"]["sha"] == sha             and not (posledni.get("merged_at") and posledni["base"]["ref"] != vychozi):
         cislo = posledni["number"]
         if posledni.get("merged_at"):
             return "smazat", f"sloučené PR #{cislo}"
@@ -92,7 +97,12 @@ def rozhodni(repo, vychozi, vetev, prs, ted):
         if ted - zavreno > timedelta(days=ZAVRENE_PR_DNI):
             return "smazat", f"PR #{cislo} zavřené bez sloučení {zavreno:%Y-%m-%d}"
         return "nechat", f"PR #{cislo} zavřené bez sloučení {zavreno:%Y-%m-%d} (méně než {ZAVRENE_PR_DNI} dní)"
-    proc = "bez PR" if not posledni else f"commity po PR #{posledni['number']}"
+    if not posledni:
+        proc = "bez PR"
+    elif posledni["head"]["sha"] != sha:
+        proc = f"commity po PR #{posledni['number']}"
+    else:
+        proc = f"PR #{posledni['number']} sloučené do {posledni['base']['ref']}"
     commit = _json(f"repos/{repo}/commits/{sha}")
     datum = _cas(commit["commit"]["committer"]["date"])
     if ted - datum <= timedelta(days=BEZ_PR_DNI):
@@ -124,30 +134,40 @@ def uklid_repa(repo, provest, ted, radky):
     """Doplní do `radky` (větev, akce, důvod) pro repozitář; s provest akce rovnou provede.
     Řádek přibude až po provedení akce, takže při chybě `radky` ukazují, co opravdu proběhlo."""
     vychozi = _json(f"repos/{repo}")["default_branch"]
-    podle_vetve = {}
+    podle_vetve, cile = {}, {}
     for p in _vse(f"repos/{repo}/pulls?state=all"):
+        # Cíl otevřeného PR (i z forku) se nesmí smazat, GitHub by PR zavřel.
+        if p["state"] == "open":
+            cile.setdefault(p["base"]["ref"], p["number"])
         # PR z forku má hlavu v cizím repozitáři; stejný název větve tu nic neznamená.
         if ((p["head"].get("repo") or {}).get("full_name") or "").lower() == repo.lower():
             podle_vetve.setdefault(p["head"]["ref"], []).append(p)
     for v in _vse(f"repos/{repo}/branches"):
         if v["name"] == vychozi:
             continue
-        akce, duvod = rozhodni(repo, vychozi, v, podle_vetve.get(v["name"], []), ted)
+        akce, duvod = rozhodni(repo, vychozi, v, podle_vetve.get(v["name"], []), cile.get(v["name"]), ted)
         if provest and akce != "nechat":
             if akce == "archivovat":
                 archivuj(repo, v["name"], v["commit"]["sha"])
-            smaz(repo, v["name"])
+            try:
+                smaz(repo, v["name"])
+            except ChybaApi:
+                if akce == "archivovat":
+                    radky.append((v["name"], "znacka", duvod))
+                raise
         radky.append((v["name"], akce, duvod))
 
 
 SLOVA = {False: {"nechat": "ponechat", "smazat": "smazat", "archivovat": "archivovat a smazat"},
-         True: {"nechat": "ponecháno", "smazat": "smazáno", "archivovat": "archivováno a smazáno"}}
+         True: {"nechat": "ponecháno", "smazat": "smazáno", "archivovat": "archivováno a smazáno",
+                "znacka": "značka archiv/ vytvořena, větev NESMAZÁNA (chyba)"}}
 
 
 def tabulka(repo, radky, provest):
     slova = SLOVA[provest]
-    poradi = {"archivovat": 0, "smazat": 1, "nechat": 2}
+    poradi = {"znacka": -1, "archivovat": 0, "smazat": 1, "nechat": 2}
     pocty = {a: sum(1 for _v, b, _d in radky if b == a) for a in poradi}
+    # Řádek „znacka“ (jen po chybě) se do souhrnu nepočítá, je vidět v tabulce.
     out = [f"## {repo}: {slova['smazat']} {pocty['smazat']}, {slova['archivovat']} {pocty['archivovat']}, "
            f"{slova['nechat']} {pocty['nechat']}", "", "| Větev | Akce | Proč |", "|---|---|---|"]
     for vetev, akce, duvod in sorted(radky, key=lambda r: (poradi[r[1]], r[0])):
