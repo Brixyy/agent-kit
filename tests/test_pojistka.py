@@ -566,6 +566,18 @@ PUSH_PRIPADY = [
         f"cd {MAIN} && cd ../vetev && git push", f"cd {MAIN} && git push origin feat/x",
         f"cd {UPSTREAM} && git push origin feat/y", f"cd {MAIN}; cd {VETEV}; git push -u origin HEAD")],
     ("git push", MIMO, "deny"),
+    # Review PR #131: další tvary pushe do main a běžný push z worktree s cestou v uvozovkách.
+    *[(p, MAIN, "deny") for p in (
+        "git push>/dev/null", "git push 2>&1", '"C:/Program Files/Git/cmd/git.exe" push',
+        "& 'C:\\Program Files\\Git\\cmd\\git.exe' push", "git push origin :", "git push origin 'refs/heads/*:refs/heads/*'",
+        "git push origin HEAD:ma\\in", "git -c push.default=matching push origin", "git -c remote.origin.push=x push")],
+    *[(p, VETEV, "deny") for p in (
+        f"(cd {VETEV}) && cd {MAIN} && git push", f"pushd {MAIN}; popd; git push", f"cd {MAIN} && bash -c 'git push'",
+        f"env -C {MAIN} git push", f"GIT_DIR={MAIN}/.git git push")],
+    *[(p, MAIN, "PROJDE") for p in (
+        f'cd "{VETEV.replace("/", chr(92))}" && git push -u origin HEAD',
+        f'Set-Location "{VETEV.replace("/", chr(92))}"; git push -u origin HEAD',
+        f'git -C "{VETEV.replace("/", chr(92))}" push -u origin HEAD', f"(cd {MAIN}) && cd {VETEV} && git push")],
 ]
 if os.name == "nt":  # Git Bash píše C:/Users jako /c/Users
     PUSH_PRIPADY.append((f"cd /{MAIN[0].lower()}{MAIN[2:]} && git push", VETEV, "deny"))
@@ -608,6 +620,21 @@ PRIPADY += [
         "begin read only; commit; delete from t", "begin; delete from t; commit", "begin read write; select 1",
         "begin read only; select pg_read_file('/etc/passwd')", "select pg_terminate_backend(5)",
         "begin read only; select 1; commit; drop table t")],
+    # Review PR #131: obálky kolem vercel/railway, které rozbor nezná, a drobné tvary.
+    *[(p, "deny") for p in (
+        "timeout 600 vercel --prod", "if true; then vercel --prod; fi", "for i in 1; do vercel deploy; done",
+        "nice vercel --prod", "yarn vercel --prod", "xargs vercel rm < x", "cmd /c vercel --prod",
+        "node node_modules/vercel/dist/index.js --prod", "timeout 99 railway up", "if x; then railway up; fi",
+        "yarn railway up", "vercel curl /api/x -X DELETE", "vercel -n ls --prod", "sudo -u postgres dropdb x",
+        "railway service delete web")],
+    *[(p, "PROJDE") for p in ("railway service web", "railway volume list", "railway deployment list",
+                              "timeout 60 vercel ls --prod", "vercel curl /api/x")],
+    *[(PSQL + ' "$DATABASE_URL" -c "' + sql + '"', "PROJDE") for sql in (
+        "BEGIN; SET TRANSACTION READ ONLY; SELECT 1; COMMIT;", "begin read only; select muj_rpc(); commit",
+        "explain (analyze, buffers) select count(*) from t")],
+    *[(PSQL + ' "$DATABASE_URL" -c "' + sql + '"', "deny") for sql in (
+        "select muj_rpc()", "select cron.schedule('j', '* * * * *', 'delete from users')",
+        "begin read only; select 1; commit; select muj_rpc()")],
 ]
 
 # Nástroje MCP (Brixyy/agent-kit#124). Konektory claude.ai mají místo jména serveru identifikátor.
@@ -633,6 +660,22 @@ MCP_PRIPADY = [
         "delete from t", "select 1; drop table t", "with x as (delete from t returning *) select * from x",
         "select * into kopie from t", "begin; update t set a = 1; commit", "select set_config('a', 'b', false)")],
     (SQL, {}, "deny"),
+    # Review PR #131: zápis schovaný ve funkci, v komentáři, v $$ nebo E'' a za koncem transakce.
+    *[(SQL, {"query": q}, "deny") for q in (
+        "select cron.schedule('j','* * * * *','delete from users')", "select net.http_post('https://x','{}')",
+        "select vault.create_secret('x')", "select muj_rpc()", "select E'\\''; delete from t; select '1'",
+        "select $$'$$; delete from t; select $$'$$", "select 1 /* ' */; delete from t; select '*/'",
+        "select 1 -- '\n; delete from t; select '1'", "begin read only; select 1; commit; select cron.schedule('a','b','c')")],
+    (SQL, {"query": "begin read only; select muj_rpc(); commit"}, "PROJDE"),
+    (SQL, {"query": "select count(*), max(vytvoreno) from objednavky where stav = 'nova'"}, "PROJDE"),
+    (SQL, "není slovník", "deny"),
+    *[(VERCEL_MCP + n, {}, "deny") for n in (
+        "deploy", "promote_deployment", "rollback_deployment", "toggle_status", "add_ip_to_allow_list")],
+    *[(RAILWAY_MCP + n, {}, "deny") for n in (
+        "create-environment", "create-project-and-link", "link-service", "remove-service", "restart-deployment")],
+    ("mcp__x__delete", {}, "deny"),
+    ("mcp__x__deleteBranch", {}, "deny"),
+    ("mcp__neon__query", {}, "deny"),
     (SUPA_MCP + "apply_migration", {"query": "select 1"}, "deny"),
     (SUPA_MCP + "list_tables", {}, "PROJDE"),
     ("mcp__plugin_supabase_supabase__execute_sql", {"query": "select 1"}, "PROJDE"),
@@ -786,6 +829,11 @@ for prikaz in ("xargs" + " -n 1" * 24 + " x; " + SSH + " vps 'sudo reboot'", "cp
                "echo " + "&" * 1490, "sudo" + " -u" * 30 + " x"):
     ulohy.append((f"krátký pomalý {prikaz[:30]!r}", lambda p=prikaz: vykon(p, SSH in p), None))
 
+# Push bez cíle volá git: hodně pushů za sebou musí skončit včas (strop ověřování, review #131).
+ulohy.append(("výkon git push × 300", lambda: vykon("git push; " * 300), None))
+# Vstup neobvyklého tvaru hook neshodí (pád hooku by zablokoval vše).
+ulohy.append(("hook: cwd není text", lambda: hook(dict(bash("git push"), cwd=123)), "PROJDE"))
+ulohy.append(("hook: tool_input není slovník", lambda: hook({"tool_name": SQL, "tool_input": "x"}), "deny"))
 zacatek = time.time()
 with concurrent.futures.ThreadPoolExecutor(max_workers=max(2, min(8, os.cpu_count() or 2))) as pool:
     vysledky = list(pool.map(lambda u: u[1](), ulohy))

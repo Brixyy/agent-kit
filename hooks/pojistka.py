@@ -32,6 +32,7 @@ PLATNOST_S = 15 * 60
 # po vypršení by Claude Code příkaz pustil bez kontroly. Každý příkaz se proto rozebírá v podprocesu
 # s časovým limitem a nestihnutý rozbor znamená zákaz (uživatel 30. 11. 2026, Brixyy/agent-kit#117).
 CAS_ROZBORU_S = 6
+CAS_PUSHU_S = 2  # ověření aktuální větve gitem po rozboru, celkem (6 + 2 s < 10 s)
 
 # Soubory, kterými agent vypíná vlastní kontroly: pojistka, hooky pluginu, nastavení s hooky.
 # Výjimka jen pro stejnojmenný modul výpočtu prove-statika (src/prove_statika/pojistka.py),
@@ -187,7 +188,8 @@ def _maskuj(text):
     zůstane vidět."""
     def nahrad(m):
         obsah = m.group(0)
-        if re.search(r"[\\/](" + SSH_NAZVY + r"|" + PSQL_NAZEV + r")[\"']$", obsah, re.I):
+        if re.search(r"[\\/](" + SSH_NAZVY + r"|" + PSQL_NAZEV + r"|git(\.exe)?|(vercel|railway)(\.cmd|\.exe)?)[\"']$",
+                     obsah, re.I):
             return re.sub(r"\s", "_", obsah)
         return obsah[0] + re.sub(r"[^\n]", " ", obsah[1:-1]) + obsah[-1] if re.search(r"\s", obsah) else obsah
     text = re.sub(r"@'[\s\S]*?\n'@|@\"[\s\S]*?\n\"@", lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
@@ -287,11 +289,50 @@ SQL_TRANSAKCE = re.compile(
 MISTNI_PORTY = {"", "5432", "54322"}
 
 
+# Funkce, které nic nezapisují: SELECT jen s nimi projde i mimo transakci READ ONLY. Jiná funkce
+# (vlastní rpc, cron.schedule, net.http_post) zapisovat může; projde jen v BEGIN READ ONLY … COMMIT,
+# kde zápis odmítne databáze (review PR Brixyy/agent-kit#131).
+SQL_FUNKCE_CTENI = frozenset("""
+count sum avg min max coalesce nullif greatest least now date_trunc date_part extract age to_char to_date
+to_timestamp to_number lower upper length char_length trim ltrim rtrim substring substr left right split_part
+replace regexp_replace regexp_match concat concat_ws round floor ceil abs mod md5 array_agg string_agg json_agg
+jsonb_agg json_build_object jsonb_build_object json_object_agg jsonb_object_agg jsonb_array_length
+jsonb_array_elements json_array_elements jsonb_each jsonb_typeof unnest row_number rank dense_rank lag lead
+first_value last_value ntile percentile_cont percentile_disc bool_and bool_or every generate_series
+pg_size_pretty pg_total_relation_size pg_relation_size pg_database_size pg_table_size pg_indexes_size
+current_setting pg_typeof format to_jsonb to_json row_to_json array_length cardinality
+as in exists any all some over filter from join where and or not on using values select with case when then
+else lateral within group by partition order cast distinct is between like ilike similar interval date time
+timestamp numeric decimal varchar char int integer bigint explain analyze verbose buffers costs
+""".split())
+SQL_TRIKY = re.compile(r"\$\w*\$|\b[eE]'|--|/\*")  # tělo funkce, escapované řetězce a komentáře schovají ; i zápis
+
+
 def _sql_jen_cte(sql):
+    """SQL jen čte: SELECT/WITH/SHOW/EXPLAIN bez zápisu. Funkce mimo SQL_FUNKCE_CTENI jen v transakci
+    READ ONLY, za jejím koncem už nic."""
+    if SQL_TRIKY.search(sql):
+        return False
     sql = re.sub(r"'(?:[^']|'')*'|\"[^\"]*\"", "''", sql)
     prikazy = [p for p in sql.split(";") if p.strip()]
-    return bool(prikazy) and all(SQL_TRANSAKCE.fullmatch(p) or (
-        SQL_CTENI.match(p) and not SQL_ZAPIS.search(p) and "\\" not in p.strip()[1:]) for p in prikazy)
+    jen_cteni, konec = False, False
+    for i, p in enumerate(prikazy):
+        if konec:
+            return False  # za COMMIT/ROLLBACK už transakce jen pro čtení neplatí
+        if re.fullmatch(r"\s*(begin|start\s+transaction)(\s+(transaction|work))?\s*", p, re.I) and i + 1 < len(prikazy) \
+                and re.fullmatch(r"\s*set\s+transaction\s+read\s+only\s*", prikazy[i + 1], re.I):
+            continue  # BEGIN; SET TRANSACTION READ ONLY
+        if SQL_TRANSAKCE.fullmatch(p):
+            if re.match(r"\s*(commit|rollback|end|abort)\b", p, re.I):
+                konec = True
+            else:
+                jen_cteni = jen_cteni or i <= 1
+            continue
+        if not (SQL_CTENI.match(p) and not SQL_ZAPIS.search(p) and "\\" not in p.strip()[1:]):
+            return False
+        if not jen_cteni and any(f.lower() not in SQL_FUNKCE_CTENI for f in re.findall(r"([\w.]+)\s*\(", p)):
+            return False
+    return bool(prikazy)
 
 
 def _psql_slova(text):
@@ -389,6 +430,8 @@ def psql_riziko(prikaz, maskovat=True):
 
 # Začátek příkazu: začátek řádku nebo za ; & | ( (volitelně sudo).
 ZACATEK_PRIKAZU = r"(^|(?<=[;&|(\n]))\s*(sudo\s+)?"
+# Totéž i se sudo s přepínači (sudo -u postgres dropdb …).
+ZACATEK_SUDO = r"(^|(?<=[;&|(\n]))\s*(sudo(\s+-[a-zA-Z]*[ugCDhpr]\s+\S+|\s+-[a-zA-Z-]+)*\s+)?"
 # Příkazy, které find spustí nad nalezenými soubory a které soubor mění.
 FIND_MENI = r"(rm|mv|cp|tee|truncate|sed\s+-i|ln|shred|dd|Remove-Item)\b"
 
@@ -399,8 +442,8 @@ RIZIKOVE_PRIKAZY = [
     # Díry z auditu Brixyy/agent-kit#125: tajné hodnoty, vydání, databáze, HTTP zápis, svazky dockeru.
     (r"\bgh\s+(secret|variable)\s+(set|delete|remove)\b", "změna tajných hodnot nebo proměnných na GitHubu"),
     (r"\bgh\s+release\s+(delete|delete-asset)\b", "mazání vydání na GitHubu"),
-    (ZACATEK_PRIKAZU + r"(\w+=\S*\s+)*(\S*[\\/])?(dropdb|dropuser)(\.exe)?\b", "mazání databáze"),
-    (ZACATEK_PRIKAZU + r"(\w+=\S*\s+)*(\S*[\\/])?pg_restore(\.exe)?\b(?![^\n;&|]*\s(-l|--list)\b)",
+    (ZACATEK_SUDO + r"(\w+=\S*\s+)*(\S*[\\/])?(dropdb|dropuser)(\.exe)?\b", "mazání databáze"),
+    (ZACATEK_SUDO + r"(\w+=\S*\s+)*(\S*[\\/])?pg_restore(\.exe)?\b(?![^\n;&|]*\s(-l|--list)\b)",
      "obnova databáze ze zálohy (pg_restore přepíše data)"),
     (ZACATEK_PRIKAZU + r"(\w+=\S*\s+)*curl\b(?![^\n;&|]*(localhost|127\.0\.0\.1|\[::1\]))[^\n;&|]*"
      r"\s((?-i:-X)\s*|--request[\s=]*)(DELETE|PUT|PATCH)\b", "zápis nebo mazání přes HTTP (curl)"),
@@ -414,7 +457,7 @@ RIZIKOVE_PRIKAZY = [
     # hlídají se zápisy do nastavení, větví a obsahu.
     (r"\bgh\s+api\b(?![^\n]*\brepos/[^/\s]+/[^/\s]+/(issues\b|pulls/\d+/merge\b))[^\n]*(-X|--method)\s*(DELETE|PUT|PATCH)\b", "zápis přes GitHub API"),
     # Ostatní příkazy vercel a railway posuzuje cli_riziko (projde jen čtení).
-    (r"\bvercel\s+api\b[^\n]*(--method|(?-i:-X))[\s=]*(POST|PATCH|PUT|DELETE)\b", "zápis přes Vercel API"),
+    (r"\bvercel\s+(api|curl)\b[^\n]*(--method|--request|(?-i:-X))[\s=]*(POST|PATCH|PUT|DELETE)\b", "zápis přes Vercel API"),
     (r"\bsupabase\s+(db\s+(push|reset)|functions\s+deploy|migration\s+repair|secrets\s+(set|unset))\b", "změna v Supabase"),
     (r"\bprisma\s+(migrate\s+(deploy|reset)|db\s+push)\b", "migrace databáze"),
     (r"\b(poe|npm\s+run|pnpm|yarn)\s+[^\n]*\b(deploy|release)[:\w-]*\b", "deploy/release skript"),
@@ -454,13 +497,17 @@ RIZIKOVE_PRIKAZY = [
 RIZIKOVE_MCP = re.compile(
     r"^(apply_migration|execute_sql|deploy_edge_function|merge_branch|reset_branch|rebase_branch|restore_project"
     r"|pause_project|unpause_project|create_deployment|request_promote|request_rollback|redeploy"
-    r"|delete_\w+|create_project|update_project|edit_project_env|create_project_env|set_variables"
+    r"|delete(_\w+)?|create_project|update_project|edit_project_env|create_project_env|set_variables"
     r"|add_project_domain|buy_domain|replace_domain_dns_records|update_record|create_record)$"
+    # Slovesa, která u jakéhokoli serveru mění produkci (konektor s identifikátorem místo jména, review #131).
+    r"|^(add|deploy|redeploy|promote|rollback|restart|toggle|remove|link|unlink|assign|upsert|purge|revoke|rotate"
+    r"|transfer|scale|suspend|destroy|drop|reset|restore|migrate)(_|$)|(^|_)(deploy|deployment|rollback|promote"
+    r"|environment|service|volume|database|link)(_|$)"
 )
 PRODUKCNI_SERVER = re.compile(r"railway|vercel|supabase|hostinger|netlify|cloudflare|heroku|digitalocean|fly_?io"
                               r"|neon|planetscale|upstash|turso|render|aws|azure|gcp|google_cloud", re.I)
 MCP_CTENI = re.compile(
-    r"^(list|get|search|describe|fetch|web_fetch|query|read|count|aggregate|check|whoami|wait_for|filter"
+    r"^(list|get|search|describe|fetch|web_fetch|read|count|aggregate|check|whoami|wait_for|filter"
     r"|git_namespaces|generate_typescript_types)(_|$)"
     r"|(^|_)(status|logs?|metrics?|list|docs|documentation|usage|trace|traces|transcript|diagnosis)$"
     r"|^http_(requests|error_rate|response_time)$")
@@ -468,7 +515,7 @@ MCP_CTENI = re.compile(
 MCP_CTENI_OBLAST = re.compile(r"^[A-Za-z0-9]+_(get|list|search|fetch|describe|check)[A-Z0-9]")
 # Čtecí název, který přesto mění, spouští nebo ukazuje tajné hodnoty (get_or_create_drive, get_bucket_credentials).
 MCP_CTENI_NE = re.compile(
-    r"(^|_)(create|delete|update|set|remove|reset|change|clear|purge|rotate|flush|drop|kill|stop|cancel|restart"
+    r"(^|_)(create|delete|update|set|add|remove|reset|change|toggle|clear|purge|rotate|flush|drop|kill|stop|cancel|restart"
     r"|run|execute|exec|apply|sql|eval|credentials?|secrets?|tokens?|env|env_var)(_|$)")
 # Změnové nástroje konektorů Railway, Vercel a Supabase (stav 1. 12. 2026). Nový nástroj těchto
 # konektorů bez slova z RIZIKOVE_MCP projde, dokud ho sem někdo nepřidá; čtecí nástroje se nevypisují.
@@ -524,7 +571,7 @@ def mcp_riziko(nastroj, vstup):
             return None  # SELECT, WITH, EXPLAIN… bez zápisu (audit Brixyy/agent-kit#125)
     if (MCP_CTENI.search(nazev) or MCP_CTENI_OBLAST.search(casti[2])) and not MCP_CTENI_NE.search(slova):
         return None
-    if (RIZIKOVE_MCP.search(nazev) or PRODUKCNI_SERVER.search(server)
+    if (RIZIKOVE_MCP.search(slova) or PRODUKCNI_SERVER.search(server)
             or nazev in PRODUKCNI_NASTROJE and not MISTNI_MCP.search(server)):
         return "produkční akce přes " + casti[2]
     return None
@@ -533,7 +580,8 @@ def mcp_riziko(nastroj, vstup):
 # Příkazy railway a vercel (Brixyy/agent-kit#124): projde jen čtení, ostatní chce souhlas.
 # Hodnota je množina povolených druhých slov (None = podpříkaz jen čte celý).
 CLI_VOLANI = re.compile(
-    r"(?:^|(?<=[;&|(\n`{]))[ \t]*(?:(?:sudo|env|time|nohup|command|exec|\w+=\S*)[ \t]+)*"
+    r"(?:^|(?<=[;&|(\n`{]))[ \t]*(?:(?:sudo|env|time|nohup|command|exec|then|do|else|!|nice|yarn|\w+=\S*)[ \t]+"
+    r"|(?:timeout|nice[ \t]+-n)[ \t]+\S+[ \t]+|xargs(?:[ \t]+-\S+)*[ \t]+|cmd(?:\.exe)?(?:[ \t]+/[a-zA-Z])+[ \t]+)*"
     r"(?:(?:npx|bunx|pnpx)(?:[ \t]+-\S+)*[ \t]+|(?:pnpm|yarn|bun)[ \t]+(?:dlx|exec|x)[ \t]+|npm[ \t]+exec[ \t]+(?:--[ \t]+)?)?"
     r"(?:\S*[\\/])?(?P<cli>railway|vercel)(?:@\S*)?(?:\.cmd|\.exe|\.ps1)?(?=[ \t]|$)",
     re.I | re.M,
@@ -548,15 +596,24 @@ VERCEL_CTENI = {
     "target": {"ls", "list"}, "blob": {"ls", "list", "get"}, "integration": {"ls", "list"},
 }
 VERCEL_HODNOTA = {"--scope", "-S", "--token", "-t", "--cwd", "--local-config", "-A", "--global-config", "-Q",
-                  "--team", "-T", "--env", "-e", "--build-env", "-b", "--meta", "-m", "--target", "--regions"}
+                  "--team", "-T", "--env", "-e", "--build-env", "-b", "--meta", "-m", "--target", "--regions",
+                  "--name", "-n"}
 RAILWAY_CTENI = {
     "status": None, "logs": None, "whoami": None, "list": None, "help": None, "docs": None, "open": None,
     "link": None, "unlink": None, "login": None, "logout": None, "completion": None, "version": None,
     "variables": "promenne", "variable": "promenne", "vars": "promenne", "environment": "prostredi",
-    "env": "prostredi", "service": {"status", "logs", "list", "link", None}, "run": "spusteni",
+    "env": "prostredi", "service": "sluzba", "run": "spusteni", "volume": {"list", "ls"},
+    "deployment": {"list", "ls"},
 }
 RAILWAY_HODNOTA = {"--service", "-s", "--environment", "-e", "--project", "-p"}
 INFO_PREPINACE = {"--version", "-v", "-V", "--help", "-h"}
+CLI_OBECNE = re.compile(
+    r"(?<![\w-])(?P<vercel>vercel)\b(?=[^\n;&|]*\s--prod\b|(\.\w+)?\s+(deploy|redeploy|promote|rollback|remove|rm"
+    r"|alias\s+set|env\s+(add|rm|remove|update)|domains?\s+(add|rm|remove|buy|transfer)|dns\s+(add|rm|remove))\b)"
+    r"|(?<![\w-])(?P<railway>railway)\b(?=(\.\w+)?\s+(up|deploy|redeploy|down|delete|remove|connect|ssh|domain"
+    r"|volume|add)\b)",
+    re.I,
+)
 
 
 def _slova(text):
@@ -565,14 +622,15 @@ def _slova(text):
     for m in re.finditer(r"""(?:'[^']*'|"(?:\\.|[^"\\])*"|[^\s'"])+""", text):
         t = m.group(0)
         promenna = bool(re.search(r"[$`]", re.sub(r"'[^']*'", "", t)))
+        # V "…" ruší shell jen \" \\ \$ \` (cesta C:\Users v uvozovkách zůstane cestou, review #131).
         t = re.sub(r"""'([^']*)'|"((?:\\.|[^"\\])*)\"""",
-                   lambda x: x.group(1) if x.group(1) is not None else re.sub(r"\\(.)", r"\1", x.group(2)), t)
+                   lambda x: x.group(1) if x.group(1) is not None else re.sub(r"\\([\"\\$`])", r"\1", x.group(2)), t)
         vysledek.append((t, promenna))
     return vysledek
 
 
 def _konec_prikazu(maskovany, od):
-    return od + re.match(r"[^\n;&|)`]*", maskovany[od:]).end()
+    return od + re.match(r"[^\n;&|)`<>]*", maskovany[od:]).end()
 
 
 def cli_riziko(text):
@@ -613,6 +671,9 @@ def cli_riziko(text):
         elif povolene == "prostredi":
             if druhe not in ("new", "create", "delete", "rm", "remove", "edit", "config"):
                 continue
+        elif povolene == "sluzba":
+            if druhe not in ("delete", "rm", "remove", "redeploy", "restart", "scale", "up", "down", "create", "new"):
+                continue
         elif povolene == "spusteni":
             # railway run psql …: psql posoudí psql_riziko; jiný program běží s produkčními proměnnými.
             if len(pozice) > 1 and re.fullmatch(r"(\S*[\\/])?psql(\.exe)?", pozice[1][0], re.I):
@@ -620,6 +681,13 @@ def cli_riziko(text):
         elif povolene is not False and druhe in povolene:
             continue
         return f"změna přes {cli} {prvni} (bez potvrzení projde jen čtení)"
+    # Volání, které rozbor nepozná jako příkaz (node …/vercel/dist/index.js --prod, neznámá obálka):
+    # obecné tvary nasazení chtějí souhlas jako dřív (review #131).
+    rozebrane = {m.start("cli") for m in CLI_VOLANI.finditer(maskovany)}
+    for m in CLI_OBECNE.finditer(maskovany):
+        cli = "vercel" if m.group("vercel") else "railway"
+        if m.start(cli) not in rozebrane:
+            return f"změna přes {cli} (příkaz, který pojistka nerozebrala)"
     return None
 
 
@@ -629,11 +697,25 @@ HLAVNI_VETVE = ("main", "master")
 CD_VOLANI = re.compile(r"(?:^|(?<=[;&|(\n{]))[ \t]*(?:cd|chdir|pushd|Set-Location|sl|Push-Location)(?=[ \t]|$)",
                        re.I | re.M)
 GIT_PUSH = re.compile(
-    r"(?<![\w./\\-])git(?:\.exe)?(?P<prep>(?:\s+(?:-C|-c|--git-dir|--work-tree|--namespace|--super-prefix"
-    r"|--config-env|--attr-source)(?:\s+|=)" + HODNOTA + r"|\s+--?[\w-]+(?:=" + HODNOTA + r")?)*)\s+push(?=[\s;&|)]|$)",
+    r"(?<![\w./\\-])(?:[\"']?\S*[\\/])?git(?:\.exe)?[\"']?(?P<prep>(?:\s+(?:-C|-c|--git-dir|--work-tree|--namespace"
+    r"|--super-prefix|--config-env|--attr-source)(?:\s+|=)" + HODNOTA + r"|\s+--?[\w-]+(?:=" + HODNOTA + r")?)*)"
+    r"\s+push(?=[\s;&|)<>]|$)",
     re.I,
 )
 PUSH_HODNOTA = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
+# Složku nebo cíl pushe mění i prostředí a nastavení: popd, env -C, GIT_DIR=…, git -c push.default=… (review #131).
+PUSH_NEZNAMA = re.compile(r"(?<![\w-])(popd|Pop-Location)\b|(?<![\w-])env\s+(-C|--chdir)\b|\bGIT_(DIR|WORK_TREE)=", re.I)
+PUSH_NASTAVENI = re.compile(r"^(push\.|remote\.|branch\.|include\.|includeif\.)", re.I)
+
+
+def _v_podshellu(maskovany, od, do):
+    """cd mezi od a do je v podshellu ( … ), který se před do zavřel: složku pushe nemění."""
+    hloubka = 0
+    for znak in maskovany[od:do]:
+        hloubka += (znak == "(") - (znak == ")")
+        if hloubka < 0:
+            return True
+    return False
 
 
 def _pushe_textu(text):
@@ -642,14 +724,18 @@ def _pushe_textu(text):
     for m in GIT_PUSH.finditer(maskovany):
         slozky = []
         for c in CD_VOLANI.finditer(maskovany, 0, m.start()):
+            if _v_podshellu(maskovany, c.end(), m.start()):
+                continue
             arg = [s for s in _slova(text[c.end():_konec_prikazu(maskovany, c.end())]) if not s[0].startswith("-")]
             slozky.append(list(arg[0]) if arg else ["~", False])
         prep = _slova(text[m.start("prep"):m.end("prep")])
-        neznama = False
+        neznama = bool(PUSH_NEZNAMA.search(maskovany, 0, m.start()))
         for i, (s, prom) in enumerate(prep):
             if s == "-C" and i + 1 < len(prep):
                 slozky.append(list(prep[i + 1]))
             elif s.split("=", 1)[0] in ("--git-dir", "--work-tree"):
+                neznama = True
+            elif s == "-c" and i + 1 < len(prep) and PUSH_NASTAVENI.match(prep[i + 1][0]):
                 neznama = True
         args = _slova(text[m.end():_konec_prikazu(maskovany, m.end())])
         vzdaleny, refspecy, vse, tagy, i = None, [], False, False, 0
@@ -671,8 +757,11 @@ def _pushe_textu(text):
         if vse:
             vysledek.append({"popis": "push všech větví včetně main (git push --all / --mirror)"})
             continue
-        if any(prom for _, prom in refspecy):
+        if any(prom or "\\" in r for r, prom in refspecy):
             vysledek.append({"popis": "push do větve z proměnné (nejde ověřit, že nejde do main/master)"})
+            continue
+        if any(r.lstrip("+") == ":" or "*" in r for r, _ in refspecy):
+            vysledek.append({"popis": "push více větví najednou (git push origin : nebo vzor s *)"})
             continue
         cile = [r.lstrip("+").split(":", 1)[-1] for r, _ in refspecy]
         if any(re.sub(r"^refs/heads/", "", c) in HLAVNI_VETVE for c in cile):
@@ -687,12 +776,18 @@ def pushe_k_overeni(prikaz):
     """Pushe, jejichž cíl závisí na aktuální větvi (nebo hotový popis rizika); ověří je riziko_pushe."""
     if not re.search(r"push", prikaz, re.I):
         return []
-    return [p for text in (bez_heredocu(prikaz), *obsah_spusteni(prikaz)) for p in _pushe_textu(text)]
+    vnejsi = bez_heredocu(prikaz)
+    pushe = _pushe_textu(vnejsi)
+    # bash -c 'git push' za cd …: vnitřní text o složce neví, proto se složka bere jako neznámá.
+    meni_slozku = bool(CD_VOLANI.search(_maskuj(vnejsi)) or PUSH_NEZNAMA.search(vnejsi))
+    for text in obsah_spusteni(prikaz):
+        pushe += [dict(p, neznama=True) if meni_slozku and "slozky" in p else p for p in _pushe_textu(text)]
+    return pushe
 
 
-def _git(slozka, *args):
+def _git(slozka, *args, cas=1.0):
     try:
-        v = subprocess.run(["git", "-C", slozka, *args], capture_output=True, text=True, timeout=2)
+        v = subprocess.run(["git", "-C", slozka, *args], capture_output=True, text=True, timeout=max(0.1, cas))
     except (OSError, subprocess.SubprocessError):
         return None
     return v.stdout.strip() if v.returncode == 0 else None
@@ -707,24 +802,32 @@ def _slozka(cesta, zaklad):
 
 
 def riziko_pushe(pushe, cwd):
-    """Popis rizika pro push, který jde do aktuální větve, když je jí main/master, nebo None."""
+    """Popis rizika pro push, který jde do aktuální větve, když je jí main/master, nebo None.
+    Každá složka se ověří jednou; ověřování má strop CAS_PUSHU_S, aby hook stihl svůj limit (review #131)."""
+    konec_casu, overene = time.monotonic() + CAS_PUSHU_S, set()
     for p in pushe:
         if p.get("popis"):
             return p["popis"]
         if p.get("neznama"):
-            return "push bez cílové větve s --git-dir/--work-tree (nejde ověřit aktuální větev)"
+            return "push bez cílové větve se složkou nebo cílem z prostředí (nejde ověřit aktuální větev)"
         slozka = cwd
         for cesta, prom in p.get("slozky", []):
             if prom or cesta == "-":
                 return "push bez cílové větve ze složky, kterou nejde zjistit (proměnná, cd -)"
             slozka = _slozka(cesta, slozka)
-        vetev = _git(slozka, "rev-parse", "--abbrev-ref", "HEAD")
+        if (slozka, p.get("vychozi")) in overene:
+            continue
+        if time.monotonic() > konec_casu:
+            return "příliš mnoho pushů bez cílové větve k ověření"
+        overene.add((slozka, p.get("vychozi")))
+        vetev = _git(slozka, "rev-parse", "--abbrev-ref", "HEAD", cas=konec_casu - time.monotonic())
         if vetev is None:
             return "push bez cílové větve, aktuální větev nejde zjistit (mimo repozitář nebo bez commitu)"
         if vetev in HLAVNI_VETVE:
             return f"push do {vetev} (aktuální větev; push bez cílové větve jde do ní)"
         if p.get("vychozi"):
-            cil = _git(slozka, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{push}")
+            cil = _git(slozka, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{push}",
+                       cas=konec_casu - time.monotonic())
             if cil and cil.split("/", 1)[-1] in HLAVNI_VETVE:
                 return f"push do {cil} (nastavený cíl pushe aktuální větve)"
     return None
@@ -968,8 +1071,10 @@ def riziko_nastroje(data, v_podprocesu=True):
     """Posoudí volání nástroje. Vrátí (None, None), ("deny", důvod) pro zákaz bez možnosti potvrzení,
     nebo ("potvrzeni", popis) pro akci, která chce souhlas uživatele. Testy volají v_podprocesu=False."""
     vstup = data.get("tool_input") or {}
+    if not isinstance(vstup, dict):
+        vstup = {}
     # Codex a jiní agenti nemusí posílat tool_name; příkaz v tool_input.command znamená shell.
-    nastroj = data.get("tool_name") or ("Bash" if vstup.get("command") else "")
+    nastroj = str(data.get("tool_name") or ("Bash" if vstup.get("command") else ""))
 
     if nastroj == "Grep":
         cil = os.path.basename(str(vstup.get("path", ""))) + " " + str(vstup.get("glob", ""))
@@ -1003,7 +1108,8 @@ def riziko_nastroje(data, v_podprocesu=True):
             return "deny", ENV_SHELL
         # Push do main/master chce potvrzení v každém repu, i v agent-kitu a šabloně (Brixyy/agent-kit#95).
         # Push bez cílové větve jde do aktuální větve: tu zjistí git ve složce příkazu (Brixyy/agent-kit#123).
-        popis = popis or riziko_pushe(pushe, data.get("cwd") or os.getcwd())
+        cwd = data.get("cwd")
+        popis = popis or riziko_pushe(pushe, cwd if isinstance(cwd, str) and cwd else os.getcwd())
         return ("potvrzeni", popis) if popis else (None, None)
 
     if nastroj.startswith("mcp__"):
@@ -1028,8 +1134,8 @@ def main():
         vystup("deny", popis)
     if druh is None:
         sys.exit(0)
-    vstup = data.get("tool_input") or {}
-    nastroj = data.get("tool_name") or ("Bash" if vstup.get("command") else "")
+    vstup = data.get("tool_input") if isinstance(data.get("tool_input"), dict) else {}
+    nastroj = str(data.get("tool_name") or ("Bash" if vstup.get("command") else ""))
     davka = potvrzeno_davkou(nastroj + " " + json.dumps(vstup, ensure_ascii=False))
     if davka:
         sys.exit(0)
