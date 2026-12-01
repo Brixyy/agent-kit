@@ -574,13 +574,14 @@ PUSH_PRIPADY = [
     *[(p, VETEV, "deny") for p in (
         f"(cd {VETEV}) && cd {MAIN} && git push", f"pushd {MAIN}; popd; git push", f"cd {MAIN} && bash -c 'git push'",
         f"env -C {MAIN} git push", f"GIT_DIR={MAIN}/.git git push")],
-    *[(p, MAIN, "PROJDE") for p in (
+    (f"(cd {MAIN}) && cd {VETEV} && git push", MAIN, "PROJDE"),
+]
+if os.name == "nt":  # Git Bash píše C:/Users jako /c/Users; cesta se zpětnými lomítky je jen na Windows
+    PUSH_PRIPADY.append((f"cd /{MAIN[0].lower()}{MAIN[2:]} && git push", VETEV, "deny"))
+    PUSH_PRIPADY += [(p, MAIN, "PROJDE") for p in (
         f'cd "{VETEV.replace("/", chr(92))}" && git push -u origin HEAD',
         f'Set-Location "{VETEV.replace("/", chr(92))}"; git push -u origin HEAD',
-        f'git -C "{VETEV.replace("/", chr(92))}" push -u origin HEAD', f"(cd {MAIN}) && cd {VETEV} && git push")],
-]
-if os.name == "nt":  # Git Bash píše C:/Users jako /c/Users
-    PUSH_PRIPADY.append((f"cd /{MAIN[0].lower()}{MAIN[2:]} && git push", VETEV, "deny"))
+        f'git -C "{VETEV.replace("/", chr(92))}" push -u origin HEAD')]
 
 # Railway, Vercel a díry z auditu (Brixyy/agent-kit#124, #125): projde čtení, ostatní chce souhlas.
 PRIPADY += [
