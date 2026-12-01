@@ -7,7 +7,10 @@ nespoléhá na paměť koordinátora:
   (`refs/remotes/origin/HEAD`, záložně `gh repo view`).
 - Zjistí poslední dokončený běh každého workflow na výchozí větvi (`gh run list`, jedno volání API).
   Počítají se jen běhy z pushe a plánu (stav kódu na větvi); ruční úlohy a běhy Dependabota ne.
-  Červená = poslední takový běh některého workflow skončil failure, timed_out nebo startup_failure.
+  Červená = poslední rozhodnutý běh některého workflow (success/neutral, nebo failure, timed_out,
+  startup_failure) je červený; zrušené a přeskočené běhy stav nemění (concurrency ruší starší běhy).
+  Okno je 30 posledních běhů větve: zřídka běžící workflow z něj může vypadnout a přejmenovaný
+  workflow, který naposledy selhal, hlásí červenou, dokud z okna nevypadne.
 - Šetrnost k API (Levné CI, bod 5): výsledek na repozitář drží mezipaměť ~/.agents/stav/hlavni_vetev.json
   10 minut (i neúspěch dotazu), takže zprávy uživatele API většinou vůbec nevolají.
 - Při startu session vloží výzvu vždy, když je větev červená; při zprávě uživatele jen jednou na každý
@@ -27,6 +30,7 @@ STROP = 3.0  # s, celý hook; start session se nesmí zdržet
 PLATNOST = 600  # s, mezipaměť výsledku na repozitář
 STARI = 2 * 24 * 3600  # záznamy starší 2 dní se smažou
 CERVENE = {"failure", "timed_out", "startup_failure"}
+ZELENE = {"success", "neutral"}
 UDALOSTI = {"push", "schedule"}  # běhy, které ukazují stav kódu na větvi
 GITHUB = re.compile(r"github\.com[:/]+([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$")
 ZACATEK = time.monotonic()
@@ -114,7 +118,8 @@ def zjisti(repo, koren):
         return None
     posledni = {}
     for beh in behy:  # gh vrací od nejnovějšího
-        if isinstance(beh, dict) and beh.get("status") == "completed" and beh.get("event") in UDALOSTI:
+        if (isinstance(beh, dict) and beh.get("status") == "completed" and beh.get("event") in UDALOSTI
+                and beh.get("conclusion") in CERVENE | ZELENE):
             posledni.setdefault(beh.get("workflowName"), beh)
     cervene = [{"workflow": b.get("workflowName") or "CI", "url": b.get("url") or ""}
                for b in posledni.values() if b.get("conclusion") in CERVENE]

@@ -54,6 +54,7 @@ git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
 CERVENA_URL = "https://github.com/Brixyy/zkouska/actions/runs/2"
 CERVENA = [
     {"workflowName": "testy", "event": "push", "status": "in_progress", "conclusion": "", "url": ".../3"},
+    {"workflowName": "testy", "event": "push", "status": "completed", "conclusion": "cancelled", "url": ".../7"},
     {"workflowName": "testy", "event": "schedule", "status": "completed", "conclusion": "failure",
      "url": CERVENA_URL},
     {"workflowName": "nasazeni", "event": "push", "status": "completed", "conclusion": "success", "url": ".../1"},
@@ -137,8 +138,8 @@ try:
          CERVENA_URL in text and "`main`" in text and "Brixyy/zkouska" in text)
     over("výzva říká opravu jako první úkol a jen opravná PR",
          "první úkol" in text and "jen PR, která ji opravují" in text)
-    over("červená = poslední dokončený běh workflow, starší zelený ani běžící to nemění",
-         ".../1" not in text and ".../3" not in text)
+    over("červená = poslední rozhodnutý běh workflow; zrušený, běžící ani starší zelený ji neschová",
+         CERVENA_URL in text and ".../1" not in text and ".../3" not in text and ".../7" not in text)
     over("v run list se ptá na výchozí větev repozitáře",
          any("run list -R Brixyy/zkouska --branch main" in v for v in volani()))
     over("stejný červený stav se při zprávě v téže session znovu neohlásí", spust() == "")
