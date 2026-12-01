@@ -96,6 +96,7 @@ Kontroly úměrné změně: během práce rychlé a cílené, plná sada jednou 
   - **Změna testu není důkaz:** zelené testy po úpravě testu samy nic nedokazují; zeslabení kontroly (i zúžené tvrzení, změněná očekávaná hodnota, zmizelý případ) zvedá riziko na vysoké, viz agent `reviewer`, bod 5 (Brixyy/asistent#383: Anthropic při přepisu svého API do Rustu našel víc než 100 testů upravených tak, aby špatný kód prošel; https://www.anthropic.com/research/migrating-api-to-rust, 25. 11. 2026).
   - **Úklid ve stejném PR:** při změně chování zastaralé a zdvojené testy smaž nebo slouč v tomtéž PR, ne „někdy později“.
   - **Vrstvy:** rychlé jednotkové testy běží v PR (celá sada PR cílí do ~5 minut); pomalé a e2e jen na kritické cesty. Nestabilní test se opraví, nikdy se neopakuje (viz Levné CI, bod 5).
+  - **Čas v testech:** test nesmí záviset na dnešním datu ani hodinách. Kód dostane „teď“ parametrem (nebo test nastaví hodiny, např. `vi.setSystemTime`, `freezegun`) a test s datem účinnosti zkouší obě strany hranice. Pevné datum, které jednou proběhne, z testu udělá časovanou bombu: 1. 12. 2026 tak současně zčervenalo CI Elyonu (3 testy brány, `live_dsr_from`) a hubu (4 testy spotřeby od 26. 11., Brixyy/hub#318), takže nešlo sloučit ani bezpečnostní opravy (audit portfolia 2026-12-01).
   - **Zbytečný test poznáš tak,** že nikdy nepadl a totéž hlídá jiný test, testuje mock místo kódu, nebo jen zdvojuje kontrolu typů či lintu. Takový test smaž (s důvodem v PR).
 
 ## Levné CI
