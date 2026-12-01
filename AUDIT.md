@@ -28,4 +28,4 @@ Projektová část skillu `audit` (`skills/audit/SKILL.md`). Repo je veřejné: 
 
 ## Kontroly kódu (v dočasném worktree)
 - Testy jako CI (`.github/workflows/testy.yml`): `python -I tests/<soubor>.py` pro každý test, který workflow pouští; navíc `claude plugin validate .`.
-- Lint ani typy projekt nemá; pro přehled `uvx ruff check .`. Závislosti projekt nemá. Mrtvý kód: `uvx vulture hooks scripts tests --min-confidence 80` (jen přehled, nálezy ověř ručně; neověřeno, že projde bez nastavení).
+- Lint ani typy projekt nemá; pro přehled `uvx ruff check .`. Závislosti projekt nemá. Mrtvý kód: `uvx vulture hooks scripts tests --min-confidence 80` (jen přehled, nálezy ověř ručně; bez nastavení projde, ověřeno 1. 12. 2026).
