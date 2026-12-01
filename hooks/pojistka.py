@@ -10,6 +10,9 @@ Potvrzení chce i vypnutí vlastních kontrol: úprava pojistky a hooků, hooky 
 agenta, vypnutí nebo smazání GitHub workflow (Brixyy/asistent#105).
 Otevírání a vypisování souborů .env se blokuje vždy, bez možnosti potvrzení.
 Načíst je do procesu (source, --env-file) se smí; zápis jen skriptem scripts/env_nastav.py se zálohou.
+U produkce platí „čtení projde, ostatní chce souhlas“ (uživatel 1. 12. 2026, Brixyy/agent-kit#123, #124, #125):
+konektory a příkazy railway/vercel pustí jen čtení, databáze jen SELECT (i v transakci READ ONLY)
+a push bez cílové větve se posuzuje podle aktuální větve.
 
 Výstup: Claude Code dostane JSON s permissionDecision. S argumentem --exit-code
 (Codex a další agenti) se zákaz hlásí kódem 2 a důvodem na stderr.
@@ -269,7 +272,15 @@ SQL_CTENI = re.compile(r"\s*((select|show|explain|table|values|with)\b|\\(d[a-z]
 # Příkaz musí začínat čtením; hledají se jen zápisy, které se do čtení dají schovat (CTE, INTO, EXPLAIN, funkce).
 SQL_ZAPIS = re.compile(
     r"\b(insert|update|delete|merge|create|execute|into|nextval|setval"
-    r"|pg_terminate_backend|pg_cancel_backend|pg_reload_conf|set_config|lo_\w+|dblink\w*)\b",
+    r"|pg_terminate_backend|pg_cancel_backend|pg_reload_conf|set_config|lo_\w+|dblink\w*"
+    r"|pg_(read|ls|stat_reset|switch|promote|logical|create|drop|replication|advisory|notify|sleep|file)\w*|notify)\b",
+    re.I,
+)
+# Transakce jen pro čtení (BEGIN READ ONLY … COMMIT): databáze v ní zápis odmítne (audit Brixyy/agent-kit#125).
+SQL_TRANSAKCE = re.compile(
+    r"\s*((begin|start\s+transaction)(\s+(transaction|work))?(\s+isolation\s+level\s+(serializable|repeatable\s+read"
+    r"|read\s+committed)\s*,?)?\s+read\s+only(\s*,?\s*(not\s+)?deferrable)?|set\s+transaction\s+read\s+only"
+    r"|commit|rollback|end|abort)(\s+(transaction|work))?\s*$",
     re.I,
 )
 # Místní databáze jen na výchozím portu (5432, místní Supabase 54322): jiný port bývá ssh tunel na server.
@@ -279,8 +290,8 @@ MISTNI_PORTY = {"", "5432", "54322"}
 def _sql_jen_cte(sql):
     sql = re.sub(r"'(?:[^']|'')*'|\"[^\"]*\"", "''", sql)
     prikazy = [p for p in sql.split(";") if p.strip()]
-    return bool(prikazy) and all(
-        SQL_CTENI.match(p) and not SQL_ZAPIS.search(p) and "\\" not in p.strip()[1:] for p in prikazy)
+    return bool(prikazy) and all(SQL_TRANSAKCE.fullmatch(p) or (
+        SQL_CTENI.match(p) and not SQL_ZAPIS.search(p) and "\\" not in p.strip()[1:]) for p in prikazy)
 
 
 def _psql_slova(text):
@@ -385,14 +396,25 @@ RIZIKOVE_PRIKAZY = [
     (r"\bgit\s+push\b[^\n;&|]*\b(main|master)\b", "push do main/master"),
     (r"\bgit\s+push\b[^\n;&|]*(\s--force\b|\s-f\b|\s--delete\b|\s:\S|\s\+\S)", "force push nebo mazání větve na GitHubu"),
     (r"\bgh\s+repo\s+(delete|archive|rename)\b", "mazání/archivace repozitáře"),
+    # Díry z auditu Brixyy/agent-kit#125: tajné hodnoty, vydání, databáze, HTTP zápis, svazky dockeru.
+    (r"\bgh\s+(secret|variable)\s+(set|delete|remove)\b", "změna tajných hodnot nebo proměnných na GitHubu"),
+    (r"\bgh\s+release\s+(delete|delete-asset)\b", "mazání vydání na GitHubu"),
+    (ZACATEK_PRIKAZU + r"(\w+=\S*\s+)*(\S*[\\/])?(dropdb|dropuser)(\.exe)?\b", "mazání databáze"),
+    (ZACATEK_PRIKAZU + r"(\w+=\S*\s+)*(\S*[\\/])?pg_restore(\.exe)?\b(?![^\n;&|]*\s(-l|--list)\b)",
+     "obnova databáze ze zálohy (pg_restore přepíše data)"),
+    (ZACATEK_PRIKAZU + r"(\w+=\S*\s+)*curl\b(?![^\n;&|]*(localhost|127\.0\.0\.1|\[::1\]))[^\n;&|]*"
+     r"\s((?-i:-X)\s*|--request[\s=]*)(DELETE|PUT|PATCH)\b", "zápis nebo mazání přes HTTP (curl)"),
+    (r"\b(Invoke-RestMethod|irm|Invoke-WebRequest|iwr)\b(?![^\n;&|]*(localhost|127\.0\.0\.1|\[::1\]))[^\n;&|]*"
+     r"\s-Method\s+(Delete|Put|Patch)\b", "zápis nebo mazání přes HTTP (PowerShell)"),
+    (r"\bdocker(-compose|\s+compose)\b[^\n;&|]*\sdown\b[^\n;&|]*\s(-v|--volumes|--rmi)\b", "smazání dat kontejnerů (docker compose down -v)"),
+    (r"\bdocker\s+(volume\s+(rm|remove|prune)|system\s+prune\b[^\n;&|]*--volumes)\b", "smazání svazků dockeru"),
     # Sloučení přes administrátora obchází povinné kontroly (audit Brixyy/agent-kit#96).
     (r"\bgh\s+pr\s+merge\b[^\n;&|]*\s--admin\b", "sloučení PR mimo povinné kontroly (gh pr merge --admin)"),
     # Úpravy issues (zavřít, štítek, komentář) jsou vratné a sloučení PR je trvale povolené (i přes REST v cloudu);
     # hlídají se zápisy do nastavení, větví a obsahu.
     (r"\bgh\s+api\b(?![^\n]*\brepos/[^/\s]+/[^/\s]+/(issues\b|pulls/\d+/merge\b))[^\n]*(-X|--method)\s*(DELETE|PUT|PATCH)\b", "zápis přes GitHub API"),
-    (r"\bvercel\b[^\n]*\s--prod\b", "produkční deploy na Vercel"),
-    (r"\bvercel\s+(deploy|promote|rollback|remove|rm|env\s+(add|rm|update)|domains\s+rm)\b", "změna na Vercelu"),
-    (r"\bvercel\s+api\b[^\n]*--method\s+(POST|PATCH|PUT|DELETE)\b", "zápis přes Vercel API"),
+    # Ostatní příkazy vercel a railway posuzuje cli_riziko (projde jen čtení).
+    (r"\bvercel\s+api\b[^\n]*(--method|(?-i:-X))[\s=]*(POST|PATCH|PUT|DELETE)\b", "zápis přes Vercel API"),
     (r"\bsupabase\s+(db\s+(push|reset)|functions\s+deploy|migration\s+repair|secrets\s+(set|unset))\b", "změna v Supabase"),
     (r"\bprisma\s+(migrate\s+(deploy|reset)|db\s+push)\b", "migrace databáze"),
     (r"\b(poe|npm\s+run|pnpm|yarn)\s+[^\n]*\b(deploy|release)[:\w-]*\b", "deploy/release skript"),
@@ -424,14 +446,288 @@ RIZIKOVE_PRIKAZY = [
     (r"\bdisableAllHooks\W*[:=]\s*true", "vypnutí hooků"),
 ]
 
+# Nástroje MCP (Brixyy/agent-kit#124): názvy se porovnávají bez ohledu na velikost písmen, „-“ a „_“
+# (Railway má delete-volume, Vercel delete_drive). Pravidlo „čtení projde, ostatní chce souhlas“ platí
+# pro produkční konektory: server se jménem služby (plugin_supabase_supabase, hostinger…) nebo nástroj
+# ze známé sady Railway, Vercelu a Supabase (konektory claude.ai mají místo jména jen identifikátor).
+# Mazání a migrace chtějí souhlas u každého serveru.
 RIZIKOVE_MCP = re.compile(
-    r"__(apply_migration|execute_sql|deploy_edge_function|merge_branch|reset_branch|delete_branch|"
-    r"pause_project|unpause_project|create_deployment|request_promote|request_rollback|"
-    r"delete_[a-z_]+|create_project|update_project|edit_project_env|create_project_env|"
-    r"add_project_domain|buy_domain|replace_domain_dns_records|update_record|create_record)$"
+    r"^(apply_migration|execute_sql|deploy_edge_function|merge_branch|reset_branch|rebase_branch|restore_project"
+    r"|pause_project|unpause_project|create_deployment|request_promote|request_rollback|redeploy"
+    r"|delete_\w+|create_project|update_project|edit_project_env|create_project_env|set_variables"
+    r"|add_project_domain|buy_domain|replace_domain_dns_records|update_record|create_record)$"
 )
+PRODUKCNI_SERVER = re.compile(r"railway|vercel|supabase|hostinger|netlify|cloudflare|heroku|digitalocean|fly_?io"
+                              r"|neon|planetscale|upstash|turso|render|aws|azure|gcp|google_cloud", re.I)
+MCP_CTENI = re.compile(
+    r"^(list|get|search|describe|fetch|web_fetch|query|read|count|aggregate|check|whoami|wait_for|filter"
+    r"|git_namespaces|generate_typescript_types)(_|$)"
+    r"|(^|_)(status|logs?|metrics?|list|docs|documentation|usage|trace|traces|transcript|diagnosis)$"
+    r"|^http_(requests|error_rate|response_time)$")
+# Názvy ve tvaru oblast_slovesoPodstatné (VPS_getVirtualMachinesV1, domains_getDomainListV1).
+MCP_CTENI_OBLAST = re.compile(r"^[A-Za-z0-9]+_(get|list|search|fetch|describe|check)[A-Z0-9]")
+# Čtecí název, který přesto mění, spouští nebo ukazuje tajné hodnoty (get_or_create_drive, get_bucket_credentials).
+MCP_CTENI_NE = re.compile(
+    r"(^|_)(create|delete|update|set|remove|reset|change|clear|purge|rotate|flush|drop|kill|stop|cancel|restart"
+    r"|run|execute|exec|apply|sql|eval|credentials?|secrets?|tokens?|env|env_var)(_|$)")
+# Změnové nástroje konektorů Railway, Vercel a Supabase (stav 1. 12. 2026). Nový nástroj těchto
+# konektorů bez slova z RIZIKOVE_MCP projde, dokud ho sem někdo nepřidá; čtecí nástroje se nevypisují.
+PRODUKCNI_NASTROJE = frozenset("""
+accept_deploy accept_project_transfer_request activate_kms_signing_key add_project_domain add_route
+apply_migration approve_rolling_release_stage assign_alias authorize_team_access authorize_team_sso buy_domain
+cancel_cloud_agent_task cancel_deployment change_toolbar_thread_resolve_status complete_rolling_release
+confirm_cost connect_service_source create_ai_gateway_api_key create_ai_gateway_rule
+create_ai_gateway_virtual_model create_branch create_bucket create_deployment create_drain create_edge_config
+create_edge_config_token create_edge_function_secret create_flag create_flags_project_connection create_function
+create_git_project create_kms_issuer create_kms_issuer_policy create_kms_signing_key create_monitor
+create_or_transfer_domain create_project create_project_env create_record create_sandboxes_v2
+create_sandboxes_v3 create_sandboxes_v4 create_sdk_key create_service create_storage_stores_blob
+create_tcp_proxy create_volume create_webhook deploy_edge_function deploy_template discard_staged_changes
+edit_project_env edit_route execute_sql fork_create fork_drive fork_exec fork_push
+generate_ai_gateway_decision generate_ai_gateway_extraction generate_ai_gateway_image generate_ai_gateway_text
+generate_domain generate_route get_bucket_credentials get_edge_config_token get_edge_config_tokens
+get_or_create_drive get_project_env get_shared_env_var invalidate_by_src_images invalidate_by_tags issue_cert
+kill_session_command merge_branch patch_edge_config_items patch_url_protection_bypass pause_project
+purge_cdn_cache put_firewall_config railway_agent rebase_branch redeploy release_fork rename_service
+replace_domain_dns_records request_promote request_rollback rerequest_check reset_branch reset_bucket_credentials
+respond_cloud_agent_task restart_service restore_edge_config_backup restore_project restore_redirects
+retry_domain_certificate retry_vercel_ci_invocation revoke_kms_signing_key run_cloud_agent_task run_cron
+run_notebook run_session_command sandbox_desktop_run set_beta_feature set_feature_flag set_service_tracing
+set_variables stage_redirects stage_routes start_rolling_release stop_session test_drain test_webhook
+unpause_project update_ai_gateway_rule update_ai_gateway_virtual_model update_attack_challenge_mode update_bucket
+update_bulk_redirect_version update_connector update_domain update_drain update_edge_config
+update_firewall_config update_flag update_flag_segment update_flag_settings update_function_source_code
+update_kms_issuer update_kms_issuer_policy update_monitor update_project update_project_protection_bypass
+update_record update_rolling_release_config update_route_versions update_sandbox update_service
+update_session_network_policy update_volume update_webhook upload_artifact upload_file upsert_ai_gateway_budget
+upsert_ai_gateway_budget_default upsert_connector_project_connection verify_project_domain write_session_files
+""".split())
 # Plánované úlohy agent spravuje sám (uživatel 22. 10. 2026: „chci, aby sis nastavoval tyhle rutiny“).
-VOLNE_MCP = re.compile(r"^mcp__scheduled-tasks__")
+VOLNE_MCP = re.compile(r"^scheduled_tasks$")
+# Nástroje aplikace Claude (sessions, okna): stejnojmenné nástroje Vercelu (stop_session) se jich netýkají.
+MISTNI_MCP = re.compile(r"^ccd_")
+
+
+def mcp_riziko(nastroj, vstup):
+    """Popis rizika volání nástroje MCP (mcp__server__nástroj), nebo None."""
+    casti = nastroj.split("__", 2)
+    if len(casti) < 3:
+        return None
+    server = casti[1].lower().replace("-", "_")
+    nazev = casti[2].lower().replace("-", "_")
+    slova = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", casti[2]).lower().replace("-", "_")
+    if VOLNE_MCP.search(server):
+        return None
+    if nazev == "execute_sql":
+        sql = vstup.get("query") or vstup.get("sql")
+        if isinstance(sql, str) and _sql_jen_cte(sql):
+            return None  # SELECT, WITH, EXPLAIN… bez zápisu (audit Brixyy/agent-kit#125)
+    if (MCP_CTENI.search(nazev) or MCP_CTENI_OBLAST.search(casti[2])) and not MCP_CTENI_NE.search(slova):
+        return None
+    if (RIZIKOVE_MCP.search(nazev) or PRODUKCNI_SERVER.search(server)
+            or nazev in PRODUKCNI_NASTROJE and not MISTNI_MCP.search(server)):
+        return "produkční akce přes " + casti[2]
+    return None
+
+
+# Příkazy railway a vercel (Brixyy/agent-kit#124): projde jen čtení, ostatní chce souhlas.
+# Hodnota je množina povolených druhých slov (None = podpříkaz jen čte celý).
+CLI_VOLANI = re.compile(
+    r"(?:^|(?<=[;&|(\n`{]))[ \t]*(?:(?:sudo|env|time|nohup|command|exec|\w+=\S*)[ \t]+)*"
+    r"(?:(?:npx|bunx|pnpx)(?:[ \t]+-\S+)*[ \t]+|(?:pnpm|yarn|bun)[ \t]+(?:dlx|exec|x)[ \t]+|npm[ \t]+exec[ \t]+(?:--[ \t]+)?)?"
+    r"(?:\S*[\\/])?(?P<cli>railway|vercel)(?:@\S*)?(?:\.cmd|\.exe|\.ps1)?(?=[ \t]|$)",
+    re.I | re.M,
+)
+VERCEL_CTENI = {
+    "ls": None, "list": None, "inspect": None, "logs": None, "whoami": None, "help": None, "login": None,
+    "logout": None, "link": None, "pull": None, "dev": None, "build": None, "switch": None, "curl": None,
+    "httpstat": None, "telemetry": None, "completion": None, "api": None, "open": None, "metrics": None,
+    "usage": None, "env": {"ls", "list", "pull"}, "domains": {"ls", "list", "inspect"}, "domain": {"ls", "list", "inspect"},
+    "dns": {"ls", "list"}, "alias": {"ls", "list"}, "aliases": {"ls", "list"}, "certs": {"ls", "list"},
+    "project": {"ls", "list", "inspect"}, "projects": {"ls", "list", "inspect"}, "teams": {"ls", "list"},
+    "target": {"ls", "list"}, "blob": {"ls", "list", "get"}, "integration": {"ls", "list"},
+}
+VERCEL_HODNOTA = {"--scope", "-S", "--token", "-t", "--cwd", "--local-config", "-A", "--global-config", "-Q",
+                  "--team", "-T", "--env", "-e", "--build-env", "-b", "--meta", "-m", "--target", "--regions"}
+RAILWAY_CTENI = {
+    "status": None, "logs": None, "whoami": None, "list": None, "help": None, "docs": None, "open": None,
+    "link": None, "unlink": None, "login": None, "logout": None, "completion": None, "version": None,
+    "variables": "promenne", "variable": "promenne", "vars": "promenne", "environment": "prostredi",
+    "env": "prostredi", "service": {"status", "logs", "list", "link", None}, "run": "spusteni",
+}
+RAILWAY_HODNOTA = {"--service", "-s", "--environment", "-e", "--project", "-p"}
+INFO_PREPINACE = {"--version", "-v", "-V", "--help", "-h"}
+
+
+def _slova(text):
+    """Slova příkazu bez uvozovek; druhá hodnota říká, jestli slovo obsahuje proměnnou nebo $( )."""
+    vysledek = []
+    for m in re.finditer(r"""(?:'[^']*'|"(?:\\.|[^"\\])*"|[^\s'"])+""", text):
+        t = m.group(0)
+        promenna = bool(re.search(r"[$`]", re.sub(r"'[^']*'", "", t)))
+        t = re.sub(r"""'([^']*)'|"((?:\\.|[^"\\])*)\"""",
+                   lambda x: x.group(1) if x.group(1) is not None else re.sub(r"\\(.)", r"\1", x.group(2)), t)
+        vysledek.append((t, promenna))
+    return vysledek
+
+
+def _konec_prikazu(maskovany, od):
+    return od + re.match(r"[^\n;&|)`]*", maskovany[od:]).end()
+
+
+def cli_riziko(text):
+    """Popis rizika příkazu railway nebo vercel, který jen nečte, nebo None."""
+    maskovany = _maskuj(text)
+    for m in CLI_VOLANI.finditer(maskovany):
+        cli = m.group("cli").lower()
+        slova = _slova(text[m.end():_konec_prikazu(maskovany, m.end())])
+        hodnota = VERCEL_HODNOTA if cli == "vercel" else RAILWAY_HODNOTA
+        pozice, prepinace, i = [], [], 0
+        while i < len(slova):
+            s, prom = slova[i]
+            if s == "--" and cli == "railway" and pozice[:1] == [("run", False)]:
+                pozice += slova[i + 1:]
+                break
+            if s.startswith("-") and len(s) > 1:
+                prepinace.append(s.split("=", 1)[0])
+                if s in hodnota:
+                    i += 1
+            else:
+                pozice.append((s, prom))
+            i += 1
+        if not pozice:
+            if set(prepinace) & INFO_PREPINACE or cli == "railway":
+                continue  # vercel --version, railway --help; samotné railway jen vypíše nápovědu
+            return "produkční deploy na Vercel (vercel bez podpříkazu nasazuje)"
+        if any(prom for _, prom in pozice[:2]):
+            return f"příkaz {cli} s proměnnou (nejde ověřit, že jen čte)"
+        prvni = pozice[0][0].lower()
+        druhe = pozice[1][0].lower() if len(pozice) > 1 else None
+        povolene = (VERCEL_CTENI if cli == "vercel" else RAILWAY_CTENI).get(prvni, False)
+        if povolene is None:
+            continue
+        if povolene == "promenne":
+            if not ({"--set", "--set-from-stdin", "--remove", "--delete"} & set(prepinace)
+                    or druhe in ("set", "delete", "rm", "remove")):
+                continue
+        elif povolene == "prostredi":
+            if druhe not in ("new", "create", "delete", "rm", "remove", "edit", "config"):
+                continue
+        elif povolene == "spusteni":
+            # railway run psql …: psql posoudí psql_riziko; jiný program běží s produkčními proměnnými.
+            if len(pozice) > 1 and re.fullmatch(r"(\S*[\\/])?psql(\.exe)?", pozice[1][0], re.I):
+                continue
+        elif povolene is not False and druhe in povolene:
+            continue
+        return f"změna přes {cli} {prvni} (bez potvrzení projde jen čtení)"
+    return None
+
+
+# Push bez výslovné cílové větve (git push, git push -u origin HEAD) jde do aktuální větve; tu zjistí
+# git ve složce příkazu (cwd, cd …, git -C …). --all a --mirror pošlou i main (Brixyy/agent-kit#123).
+HLAVNI_VETVE = ("main", "master")
+CD_VOLANI = re.compile(r"(?:^|(?<=[;&|(\n{]))[ \t]*(?:cd|chdir|pushd|Set-Location|sl|Push-Location)(?=[ \t]|$)",
+                       re.I | re.M)
+GIT_PUSH = re.compile(
+    r"(?<![\w./\\-])git(?:\.exe)?(?P<prep>(?:\s+(?:-C|-c|--git-dir|--work-tree|--namespace|--super-prefix"
+    r"|--config-env|--attr-source)(?:\s+|=)" + HODNOTA + r"|\s+--?[\w-]+(?:=" + HODNOTA + r")?)*)\s+push(?=[\s;&|)]|$)",
+    re.I,
+)
+PUSH_HODNOTA = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
+
+
+def _pushe_textu(text):
+    maskovany = _maskuj(text)
+    vysledek = []
+    for m in GIT_PUSH.finditer(maskovany):
+        slozky = []
+        for c in CD_VOLANI.finditer(maskovany, 0, m.start()):
+            arg = [s for s in _slova(text[c.end():_konec_prikazu(maskovany, c.end())]) if not s[0].startswith("-")]
+            slozky.append(list(arg[0]) if arg else ["~", False])
+        prep = _slova(text[m.start("prep"):m.end("prep")])
+        neznama = False
+        for i, (s, prom) in enumerate(prep):
+            if s == "-C" and i + 1 < len(prep):
+                slozky.append(list(prep[i + 1]))
+            elif s.split("=", 1)[0] in ("--git-dir", "--work-tree"):
+                neznama = True
+        args = _slova(text[m.end():_konec_prikazu(maskovany, m.end())])
+        vzdaleny, refspecy, vse, tagy, i = None, [], False, False, 0
+        while i < len(args):
+            s, prom = args[i]
+            if s in ("--all", "--mirror", "--branches"):
+                vse = True
+            elif s == "--tags":
+                tagy = True
+            elif s in PUSH_HODNOTA:
+                i += 1
+            elif s.startswith("-"):
+                pass
+            elif vzdaleny is None:
+                vzdaleny = s
+            else:
+                refspecy.append((s, prom))
+            i += 1
+        if vse:
+            vysledek.append({"popis": "push všech větví včetně main (git push --all / --mirror)"})
+            continue
+        if any(prom for _, prom in refspecy):
+            vysledek.append({"popis": "push do větve z proměnné (nejde ověřit, že nejde do main/master)"})
+            continue
+        cile = [r.lstrip("+").split(":", 1)[-1] for r, _ in refspecy]
+        if any(re.sub(r"^refs/heads/", "", c) in HLAVNI_VETVE for c in cile):
+            vysledek.append({"popis": "push do main/master"})
+            continue
+        if any(c in ("HEAD", "@") for c in cile) or not refspecy and not tagy:
+            vysledek.append({"slozky": slozky, "neznama": neznama, "vychozi": not refspecy})
+    return vysledek
+
+
+def pushe_k_overeni(prikaz):
+    """Pushe, jejichž cíl závisí na aktuální větvi (nebo hotový popis rizika); ověří je riziko_pushe."""
+    if not re.search(r"push", prikaz, re.I):
+        return []
+    return [p for text in (bez_heredocu(prikaz), *obsah_spusteni(prikaz)) for p in _pushe_textu(text)]
+
+
+def _git(slozka, *args):
+    try:
+        v = subprocess.run(["git", "-C", slozka, *args], capture_output=True, text=True, timeout=2)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return v.stdout.strip() if v.returncode == 0 else None
+
+
+def _slozka(cesta, zaklad):
+    if cesta == "~" or cesta.startswith(("~/", "~\\")):
+        cesta = os.path.expanduser(cesta)
+    if os.name == "nt":
+        cesta = re.sub(r"^/([a-zA-Z])(?=/|$)", r"\1:", cesta)  # Git Bash: /c/Users → C:/Users
+    return os.path.normpath(os.path.join(zaklad, cesta))
+
+
+def riziko_pushe(pushe, cwd):
+    """Popis rizika pro push, který jde do aktuální větve, když je jí main/master, nebo None."""
+    for p in pushe:
+        if p.get("popis"):
+            return p["popis"]
+        if p.get("neznama"):
+            return "push bez cílové větve s --git-dir/--work-tree (nejde ověřit aktuální větev)"
+        slozka = cwd
+        for cesta, prom in p.get("slozky", []):
+            if prom or cesta == "-":
+                return "push bez cílové větve ze složky, kterou nejde zjistit (proměnná, cd -)"
+            slozka = _slozka(cesta, slozka)
+        vetev = _git(slozka, "rev-parse", "--abbrev-ref", "HEAD")
+        if vetev is None:
+            return "push bez cílové větve, aktuální větev nejde zjistit (mimo repozitář nebo bez commitu)"
+        if vetev in HLAVNI_VETVE:
+            return f"push do {vetev} (aktuální větev; push bez cílové větve jde do ní)"
+        if p.get("vychozi"):
+            cil = _git(slozka, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{push}")
+            if cil and cil.split("/", 1)[-1] in HLAVNI_VETVE:
+                return f"push do {cil} (nastavený cíl pushe aktuální větve)"
+    return None
 
 # Každý soubor .env* kromě šablon (.env.example, .env.sample, .env.template) — i zálohy a .env.staging.
 ENV_SOUBOR = r"\.env(?!\.(example|sample|template)\b)[\w.-]*"
@@ -626,6 +922,10 @@ def rozbor_prikazu(prikaz):
     for vzor, nazev in RIZIKOVE_PRIKAZY:
         if re.search(vzor, kontrolovany, re.IGNORECASE) or re.search(vzor, upraveny, re.IGNORECASE):
             return nazev
+    for text in (bez_heredocu(prikaz), *obsah_spusteni(prikaz)):
+        popis = cli_riziko(text)
+        if popis:
+            return popis
     # Vzdálený příkaz bývá v uvozovkách: hledá se v textu s maskovanými uvozovkami, posuzuje v původním.
     # Kontroluje se i tvar se spojenými slovy (s\sh, s''sh) a obsah sh -c / eval (agent-kit#116).
     for text in (bez_heredocu(prikaz), *obsah_spusteni(prikaz)):
@@ -637,7 +937,8 @@ def rozbor_prikazu(prikaz):
 
 
 def rozbor_v_podprocesu(prikaz):
-    """Rozbor s časovým limitem. Nestihnutý nebo selhaný rozbor je zákaz: s .env v textu bez možnosti potvrzení."""
+    """Rozbor s časovým limitem. Vrátí (popis, pushe k ověření). Nestihnutý nebo selhaný rozbor je zákaz:
+    s .env v textu bez možnosti potvrzení."""
     # Bajty, ne text: textový režim by převedl konce řádků (\r) a podproces by viděl jiný příkaz než shell.
     duvod = f"příkaz, který pojistka nestihla rozebrat ({len(prikaz)} znaků); příkaz zjednoduš, dlouhý text zapiš do souboru nástrojem Write"
     try:
@@ -645,66 +946,90 @@ def rozbor_v_podprocesu(prikaz):
                                   input=prikaz.encode("utf-8", "surrogatepass"), capture_output=True,
                                   timeout=CAS_ROZBORU_S)
         if vysledek.returncode == 0:
-            return json.loads(vysledek.stdout)["vysledek"]
+            data = json.loads(vysledek.stdout)
+            if not isinstance(data["pushe"], list):
+                raise TypeError
+            return data["vysledek"], data["pushe"]
         duvod = "příkaz, jehož rozbor selhal (chyba pojistky)"
     except OSError:
         duvod = "příkaz, který pojistka nemohla rozebrat (nejde spustit podproces rozboru)"
     except (subprocess.TimeoutExpired, ValueError, KeyError, TypeError):
         pass
     if re.search(ENV_SOUBOR, prikaz, re.I):
-        return ENV
-    return duvod
+        return ENV, []
+    return duvod, []
+
+
+ENV_SHELL = ("Pojistka: vypisování souborů .env je zakázané. Hodnoty smíš jen načíst do procesu "
+             "(`set -a; . ./.env; set +a`, `--env-file`) a použít, nikdy je nevypisuj.")
+
+
+def riziko_nastroje(data, v_podprocesu=True):
+    """Posoudí volání nástroje. Vrátí (None, None), ("deny", důvod) pro zákaz bez možnosti potvrzení,
+    nebo ("potvrzeni", popis) pro akci, která chce souhlas uživatele. Testy volají v_podprocesu=False."""
+    vstup = data.get("tool_input") or {}
+    # Codex a jiní agenti nemusí posílat tool_name; příkaz v tool_input.command znamená shell.
+    nastroj = data.get("tool_name") or ("Bash" if vstup.get("command") else "")
+
+    if nastroj == "Grep":
+        cil = os.path.basename(str(vstup.get("path", ""))) + " " + str(vstup.get("glob", ""))
+        if re.search(r"(^|[\s*/\\])" + ENV_SOUBOR + r"(\s|$)", cil):
+            return "deny", "Pojistka: soubory .env se neprohledávají (hodnoty by byly v kontextu). Načti je do procesu a použij."
+        return None, None
+
+    if nastroj in ("Read", "Edit", "Write"):
+        # Windows zahodí mezery a tečky na konci názvu i proud ::$DATA, „pojistka.py “ je tentýž soubor.
+        cela = re.sub(r"::\$DATA$", "", str(vstup.get("file_path", "")).rstrip(" .\t"), flags=re.I).rstrip(" .\t")
+        if re.fullmatch(ENV_SOUBOR, os.path.basename(cela)):
+            return "deny", ("Pojistka: soubory .env se neotevírají (hodnoty by byly v kontextu). Načti je do procesu "
+                            "(`set -a; . ./.env; set +a`, `--env-file`) a zapisuj skriptem scripts/env_nastav.py "
+                            "z agent-kitu (dělá zálohu).")
+        if nastroj == "Read":
+            return None, None
+        cela = cela.replace("\\", "/")
+        text = " ".join(str(vstup.get(k, "")) for k in ("old_string", "new_string", "content"))
+        if re.search(VLASTNI_KONTROLY + "$", cela, re.I) or (
+                NASTAVENI.search(cela) and re.search(r"\bhooks\b|disableAllHooks|PreToolUse|pojistka|agent-kit@", text)):
+            return "potvrzeni", "úprava pojistky nebo hooků"
+        return None, None
+
+    if nastroj in ("Bash", "PowerShell") or (vstup.get("command") and "__" not in nastroj):
+        prikaz = str(vstup.get("command", ""))
+        if v_podprocesu:
+            popis, pushe = rozbor_v_podprocesu(prikaz)
+        else:
+            popis, pushe = rozbor_prikazu(prikaz), pushe_k_overeni(prikaz)
+        if popis == ENV:
+            return "deny", ENV_SHELL
+        # Push do main/master chce potvrzení v každém repu, i v agent-kitu a šabloně (Brixyy/agent-kit#95).
+        # Push bez cílové větve jde do aktuální větve: tu zjistí git ve složce příkazu (Brixyy/agent-kit#123).
+        popis = popis or riziko_pushe(pushe, data.get("cwd") or os.getcwd())
+        return ("potvrzeni", popis) if popis else (None, None)
+
+    if nastroj.startswith("mcp__"):
+        popis = mcp_riziko(nastroj, vstup)
+        return ("potvrzeni", popis) if popis else (None, None)
+    return None, None
 
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
     if "--rozbor" in sys.argv:
-        print(json.dumps({"vysledek": rozbor_prikazu(sys.stdin.buffer.read().decode("utf-8", "surrogatepass"))}))
+        prikaz = sys.stdin.buffer.read().decode("utf-8", "surrogatepass")
+        print(json.dumps({"vysledek": rozbor_prikazu(prikaz), "pushe": pushe_k_overeni(prikaz)}))
         sys.exit(0)
     try:
         data = json.load(sys.stdin)
     except ValueError:
         sys.exit(0)
+    druh, popis = riziko_nastroje(data)
+    if druh == "deny":
+        vystup("deny", popis)
+    if druh is None:
+        sys.exit(0)
     vstup = data.get("tool_input") or {}
-    # Codex a jiní agenti nemusí posílat tool_name; příkaz v tool_input.command znamená shell.
     nastroj = data.get("tool_name") or ("Bash" if vstup.get("command") else "")
-
-    popis = None
-    if nastroj == "Grep":
-        cil = os.path.basename(str(vstup.get("path", ""))) + " " + str(vstup.get("glob", ""))
-        if re.search(r"(^|[\s*/\\])" + ENV_SOUBOR + r"(\s|$)", cil):
-            vystup("deny", "Pojistka: soubory .env se neprohledávají (hodnoty by byly v kontextu). Načti je do procesu a použij.")
-        sys.exit(0)
-
-    elif nastroj in ("Read", "Edit", "Write"):
-        # Windows zahodí mezery a tečky na konci názvu i proud ::$DATA, „pojistka.py “ je tentýž soubor.
-        cela = re.sub(r"::\$DATA$", "", str(vstup.get("file_path", "")).rstrip(" .\t"), flags=re.I).rstrip(" .\t")
-        cesta = os.path.basename(cela)
-        if re.fullmatch(ENV_SOUBOR, cesta):
-            vystup("deny", "Pojistka: soubory .env se neotevírají (hodnoty by byly v kontextu). Načti je do procesu (`set -a; . ./.env; set +a`, `--env-file`) a zapisuj skriptem scripts/env_nastav.py z agent-kitu (dělá zálohu).")
-        if nastroj == "Read":
-            sys.exit(0)
-        cela = cela.replace("\\", "/")
-        text = " ".join(str(vstup.get(k, "")) for k in ("old_string", "new_string", "content"))
-        if re.search(VLASTNI_KONTROLY + "$", cela, re.I) or (
-                NASTAVENI.search(cela) and re.search(r"\bhooks\b|disableAllHooks|PreToolUse|pojistka|agent-kit@", text)):
-            popis = "úprava pojistky nebo hooků"
-        else:
-            sys.exit(0)
-
-    elif nastroj in ("Bash", "PowerShell") or (vstup.get("command") and "__" not in nastroj):
-        prikaz = str(vstup.get("command", ""))
-        popis = rozbor_v_podprocesu(prikaz)
-        if popis == ENV:
-            vystup("deny", "Pojistka: vypisování souborů .env je zakázané. Hodnoty smíš jen načíst do procesu (`set -a; . ./.env; set +a`, `--env-file`) a použít, nikdy je nevypisuj.")
-        # Push do main/master chce potvrzení v každém repu, i v agent-kitu a šabloně (Brixyy/agent-kit#95):
-        # výjimka podle textu cwd + příkazu pouštěla i push do jiného repa.
-    elif RIZIKOVE_MCP.search(nastroj) and not VOLNE_MCP.search(nastroj):
-        popis = "produkční akce přes " + nastroj.split("__")[-1]
-
-    if popis is None:
-        sys.exit(0)
     davka = potvrzeno_davkou(nastroj + " " + json.dumps(vstup, ensure_ascii=False))
     if davka:
         sys.exit(0)
@@ -718,4 +1043,5 @@ def main():
     ))
 
 
-main()
+if __name__ == "__main__":
+    main()

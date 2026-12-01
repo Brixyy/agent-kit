@@ -1,22 +1,70 @@
-"""Testy hooku pojistka: python -I tests/test_pojistka.py"""
+"""Testy hooku pojistka: python -I tests/test_pojistka.py
+
+Rozbor příkazů běží v jednom procesu (importovaná pojistka, bez podprocesu pro každý případ). Celou cestu
+hooku (podproces rozboru s časovým limitem, potvrzení, režim Codexu, výkon) ověřuje vzorek případů ve vlastních
+procesech, souběžně (audit Brixyy/agent-kit#125: test běžel 293 s)."""
+import concurrent.futures
+import importlib.util
 import json
 import os
 import subprocess
 import sys
 import tempfile
+import time
 
 # Testy běží v prázdném dočasném domově: nesmí číst ani spotřebovat skutečné ~/.agents/potvrzeno.txt
 # a stará značka potvrzeno.txt.pouzito s id „test“ by jinak pustila všechny zakázané akce.
+# Domov se nastaví před importem pojistky, cesta k potvrzení se počítá při importu.
 DOMOV = tempfile.mkdtemp()
-PROSTREDI = dict(os.environ, HOME=DOMOV, USERPROFILE=DOMOV)
+os.environ.update(HOME=DOMOV, USERPROFILE=DOMOV)
+PROSTREDI = dict(os.environ)
 
-HOOK = os.path.join(os.path.dirname(__file__), "..", "hooks", "pojistka.py")
+HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hooks", "pojistka.py")
+_spec = importlib.util.spec_from_file_location("pojistka", HOOK)
+pojistka = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(pojistka)
+assert pojistka.POTVRZENI.startswith(DOMOV), "testy nesmí sahat na skutečné potvrzení"
+
+
+# Repozitáře pro push bez cílové větve (Brixyy/agent-kit#123): na main, na větvi, s cílem pushe do main,
+# bez commitu a složka mimo repozitář. Vedle sebe, aby šla zkoušet i relativní cesta (cd ../vetev).
+def _git(slozka, *args):
+    subprocess.run(["git", "-C", slozka, "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                   check=True, capture_output=True)
+
+
+KOREN = tempfile.mkdtemp()
+
+
+def _repo(nazev, vetev, commit=True):
+    slozka = os.path.join(KOREN, nazev)
+    os.makedirs(slozka)
+    _git(slozka, "init", "-q", "-b", vetev)
+    if commit:
+        _git(slozka, "commit", "-q", "--allow-empty", "-m", "x")
+    return slozka.replace("\\", "/")
+
+
+MAIN = _repo("hlavni", "main")
+MASTER = _repo("stary", "master")
+VETEV = _repo("vetev", "feat/x")
+UPSTREAM = _repo("upstream", "feat/y")
+_git(UPSTREAM, "remote", "add", "origin", MAIN)
+_git(UPSTREAM, "update-ref", "refs/remotes/origin/main", "HEAD")
+_git(UPSTREAM, "config", "branch.feat/y.remote", "origin")
+_git(UPSTREAM, "config", "branch.feat/y.merge", "refs/heads/main")
+_git(UPSTREAM, "config", "push.default", "upstream")
+BEZ_COMMITU = _repo("novy", "main", commit=False)
+MIMO = os.path.join(KOREN, "mimo").replace("\\", "/")
+os.makedirs(MIMO)
+
 PUSH = "git push origin " + "main"
 MERGE = "gh pr " + "merge 5"
 SSH = "ss" + "h"
 PSQL = "ps" + "ql"
 ENV = "cat " + ".env"
 CTENI = "sudo -u trading /opt/trading/cteni.sh"
+
 
 PRIPADY = [
     (PUSH, "deny"),
@@ -497,32 +545,115 @@ PRIPADY = [
 ]
 
 
-def rozhodnuti(prikaz):
-    vstup = json.dumps({"tool_name": "Bash", "tool_use_id": "test", "tool_input": {"command": prikaz}})
-    vystup = subprocess.run([sys.executable, "-I", HOOK], input=vstup, capture_output=True, text=True, encoding="utf-8", env=PROSTREDI).stdout
-    return "deny" if '"deny"' in vystup else "PROJDE"
+# Push bez cílové větve jde do aktuální větve (Brixyy/agent-kit#123): (příkaz, složka, očekávání).
+PUSH_PRIPADY = [
+    *[(p, MAIN, "deny") for p in (
+        "git push", "git push -u origin HEAD", "git push origin", "git push origin HEAD", "git push --force-with-lease",
+        "git push -u origin @", "git -C . push", 'bash -c "git push"', "git push --follow-tags", "git push -o ci.skip")],
+    ("git push", MASTER, "deny"),
+    *[(p, MAIN, "PROJDE") for p in (
+        "git push origin feat/x", "git push -u origin HEAD:feat/x", "git push --tags", "git push origin v1.0",
+        'git commit -m "git push"', "git status")],
+    *[(p, VETEV, "PROJDE") for p in ("git push", "git push -u origin HEAD", "git push origin HEAD", "git -C . push")],
+    *[(p, VETEV, "deny") for p in (
+        "git push origin --all", "git push --mirror origin", "git push --all", "git push --branches",
+        f"cd {MAIN} && git push", f"git -C {MAIN} push -u origin HEAD", f'cd "{MAIN}" && git push -u origin HEAD',
+        f"cd {MAIN}\ngit push", f"(cd {MAIN} && git push)", f"Set-Location {MAIN}; git push",
+        "git push origin $VETEV", 'git push origin "$(git branch --show-current)"', "cd $REPO && git push",
+        "cd - && git push", f"cd {MIMO} && git push", f"cd {BEZ_COMMITU} && git push", f"cd {UPSTREAM} && git push",
+        "git --git-dir=../x/.git push", f"cd {MAIN} && git push origin HEAD:main")],
+    *[(p, VETEV, "PROJDE") for p in (
+        f"cd {MAIN} && cd ../vetev && git push", f"cd {MAIN} && git push origin feat/x",
+        f"cd {UPSTREAM} && git push origin feat/y", f"cd {MAIN}; cd {VETEV}; git push -u origin HEAD")],
+    ("git push", MIMO, "deny"),
+]
+if os.name == "nt":  # Git Bash píše C:/Users jako /c/Users
+    PUSH_PRIPADY.append((f"cd /{MAIN[0].lower()}{MAIN[2:]} && git push", VETEV, "deny"))
 
+# Railway, Vercel a díry z auditu (Brixyy/agent-kit#124, #125): projde čtení, ostatní chce souhlas.
+PRIPADY += [
+    *[(p, "deny") for p in (
+        "railway up", "railway redeploy", "railway down", "railway variables --set A=1", "railway variable delete A",
+        "railway environment delete staging", "railway service delete", "railway domain", "railway connect",
+        "railway run npm run migrate", "railway volume delete x", "railway ssh", "cd web && railway up --detach",
+        "npx vercel", "npx vercel --prod", "vercel redeploy x", "vercel alias set a b", "vercel deploy --prebuilt",
+        "vercel env add X", "vercel domains add x", "vercel promote x", "vercel rollback", "vercel remove x",
+        "vercel rm x", "vercel $CMD", "pnpm dlx vercel@latest deploy", "vercel --cwd web deploy",
+        "vercel api /v1/x -X DELETE", "bash -c 'vercel --prod'", "vercel.cmd alias set a b",
+        'pg_restore -d "$DATABASE_URL" zaloha.dump', "dropdb app", "PGPASSWORD=x dropdb -h db app", "dropuser x",
+        "gh secret set KEY", "gh secret delete KEY", "gh variable set X", "gh release delete v1",
+        "gh release delete-asset v1 x.zip", "curl -X DELETE https://api.example.com/x",
+        "curl -XPUT https://api.example.com/x", "curl --request PATCH https://api.example.com/x",
+        "curl -s -X DELETE -H 'Authorization: Bearer $T' https://api.example.com/x", "docker compose down -v",
+        "docker-compose down --volumes", "docker volume rm data", "docker system prune -a --volumes",
+        "Invoke-RestMethod https://api.example.com/y -Method Delete")],
+    *[(p, "PROJDE") for p in (
+        "railway status", "railway logs --service web", "railway variables", "railway variables --json",
+        "railway whoami", "railway list", "railway --version", "railway", "railway service status",
+        "railway environment", "railway run " + PSQL + " \"$DATABASE_URL\" -c 'select 1'", "npx vercel ls --prod",
+        "vercel ls --prod", "vercel inspect x --logs", "vercel logs x", "vercel env ls", "vercel env pull .env.local",
+        "vercel alias ls", "vercel domains ls", "vercel --version", "vercel whoami", "vercel link --yes",
+        "vercel pull --yes --environment=production", "vercel api /v9/projects", "vercel build --prod",
+        "vercel --cwd web ls", "grep -rn vercel docs", 'git commit -m "vercel deploy a railway up"',
+        "rg 'railway up' docs", "pg_restore -l zaloha.dump", "gh secret list", "gh release view v1",
+        "gh release list", "curl -X DELETE http://localhost:3000/api/x", "curl https://example.com",
+        "curl -X POST http://127.0.0.1:8000/x", "docker compose down", "docker compose ps", "grep -rn dropdb scripts",
+        "docker volume ls")],
+    # Čtení databáze v transakci jen pro čtení projde, zápis ne (audit Brixyy/agent-kit#125).
+    *[(PSQL + ' "$DATABASE_URL" -c "' + sql + '"', "PROJDE") for sql in (
+        "begin read only; select count(*) from t; commit", "BEGIN TRANSACTION READ ONLY; SELECT 1; ROLLBACK;",
+        "start transaction isolation level repeatable read, read only; select 1; commit",
+        "set transaction read only; select 1", "begin read only; with x as (select 1) select * from x; end")],
+    *[(PSQL + ' "$DATABASE_URL" -c "' + sql + '"', "deny") for sql in (
+        "begin read only; commit; delete from t", "begin; delete from t; commit", "begin read write; select 1",
+        "begin read only; select pg_read_file('/etc/passwd')", "select pg_terminate_backend(5)",
+        "begin read only; select 1; commit; drop table t")],
+]
 
-def codex(prikaz):
-    """Režim --exit-code (Codex): zákaz = kód 2, bez tool_name."""
-    vstup = json.dumps({"tool_input": {"command": prikaz}})
-    vysledek = subprocess.run([sys.executable, "-I", HOOK, "--exit-code"], input=vstup, capture_output=True, text=True, encoding="utf-8", env=PROSTREDI)
-    return "deny" if vysledek.returncode == 2 else "PROJDE"
+# Nástroje MCP (Brixyy/agent-kit#124). Konektory claude.ai mají místo jména serveru identifikátor.
+RAILWAY_MCP, VERCEL_MCP, SUPA_MCP = "mcp__0000aaaa-1111__", "mcp__2222bbbb-3333__", "mcp__4444cccc-5555__"
+SQL = SUPA_MCP + "execute_sql"
+MCP_PRIPADY = [
+    ("mcp__scheduled-tasks__delete_scheduled_task", {}, "PROJDE"),
+    ("mcp__x__delete_branch", {}, "deny"),
+    *[(RAILWAY_MCP + n, {}, "deny") for n in (
+        "delete-volume", "delete-service", "set-variables", "redeploy", "accept-deploy", "update-service",
+        "create-deployment", "get-bucket-credentials", "railway-agent", "restart-service", "Delete-Volume")],
+    *[(RAILWAY_MCP + n, {}, "PROJDE") for n in (
+        "list-services", "get-logs", "get-service-metrics", "describe-service", "environment-status", "whoami",
+        "search-docs", "http-error-rate")],
+    *[(VERCEL_MCP + n, {}, "deny") for n in (
+        "assign_alias", "create_or_transfer_domain", "put_firewall_config", "get_or_create_drive", "get_project_env",
+        "stop_session", "create-deployment", "delete_drive")],
+    *[(VERCEL_MCP + n, {}, "PROJDE") for n in ("list_deployments", "get_runtime_logs", "get_deployment", "list_projects")],
+    (SQL, {"query": "select count(*) from t"}, "PROJDE"),
+    (SQL, {"query": "begin read only; select 1; commit"}, "PROJDE"),
+    (SQL, {"query": "WITH x AS (SELECT 1) SELECT * FROM x"}, "PROJDE"),
+    *[(SQL, {"query": q}, "deny") for q in (
+        "delete from t", "select 1; drop table t", "with x as (delete from t returning *) select * from x",
+        "select * into kopie from t", "begin; update t set a = 1; commit", "select set_config('a', 'b', false)")],
+    (SQL, {}, "deny"),
+    (SUPA_MCP + "apply_migration", {"query": "select 1"}, "deny"),
+    (SUPA_MCP + "list_tables", {}, "PROJDE"),
+    ("mcp__plugin_supabase_supabase__execute_sql", {"query": "select 1"}, "PROJDE"),
+    ("mcp__plugin_supabase_supabase__create_edge_function_secret", {}, "deny"),
+    ("mcp__plugin_supabase_supabase__get_advisors", {}, "PROJDE"),
+    ("mcp__plugin_supabase_supabase__novy_nastroj", {}, "deny"),
+    ("mcp__plugin_vercel_vercel__get_agent_run", {}, "deny"),
+    ("mcp__hostinger-mcp__VPS_getVirtualMachinesV1", {}, "PROJDE"),
+    ("mcp__hostinger-mcp__DNS_updateDNSRecordsV1", {}, "deny"),
+    ("mcp__hostinger-mcp__domains_purchaseNewDomainV1", {}, "deny"),
+    ("mcp__hostinger-mcp__VPS_getOrCreateSnapshotV1", {}, "deny"),
+    # Nástroje aplikace a jiných konektorů zůstávají volné (jen mazání chce souhlas jako dřív).
+    ("mcp__ccd_session_mgmt__stop_session", {}, "PROJDE"),
+    ("mcp__ccd_session__start_session", {}, "PROJDE"),
+    ("mcp__ccd_session_mgmt__delete_session", {}, "deny"),
+    ("mcp__6666dddd-7777__save_issue", {}, "PROJDE"),
+    ("mcp__6666dddd-7777__update", {}, "PROJDE"),
+    ("mcp__Claude_Browser__navigate", {}, "PROJDE"),
+]
 
-
-sys.stdout.reconfigure(encoding="utf-8")
-chyby = 0
-for prikaz, ocekavano in PRIPADY:
-    skutecne = rozhodnuti(prikaz)
-    chyby += skutecne != ocekavano
-    print(("OK    " if skutecne == ocekavano else "CHYBA ") + skutecne.ljust(7) + prikaz.replace("\n", " ⏎ ")[:70])
-for nastroj, ocekavano in [("mcp__scheduled-tasks__delete_scheduled_task", "PROJDE"), ("mcp__x__delete_branch", "deny")]:
-    vstup = json.dumps({"tool_name": nastroj, "tool_use_id": "test", "tool_input": {}})
-    vystup = subprocess.run([sys.executable, "-I", HOOK], input=vstup, capture_output=True, text=True, encoding="utf-8", env=PROSTREDI).stdout
-    skutecne = "deny" if '"deny"' in vystup else "PROJDE"
-    chyby += skutecne != ocekavano
-    print(("OK    " if skutecne == ocekavano else "CHYBA ") + skutecne.ljust(7) + nastroj)
-for nastroj, cesta, text, ocekavano in [
+SOUBORY = [
     ("Edit", "C:\\Users\\Admin\\Dev\\agent-kit\\hooks\\pojistka.py", "x", "deny"),
     ("Write", "/home/u/.codex/hooks.json", "{}", "deny"),
     ("Edit", "C:\\Users\\Admin\\.claude\\settings.json", '"hooks": {}', "deny"),
@@ -540,43 +671,100 @@ for nastroj, cesta, text, ocekavano in [
     ("Write", "C:\\Dev\\agent-kit\\hooks\\pojistka.py. ", "x", "deny"),
     ("Edit", "/home/u/.claude/settings.json ", '"hooks": {}', "deny"),
     ("Write", "/repo/.env ", "KLIC=x", "deny"),
+    ("Read", "/repo/.env.local", "", "deny"),
     ("Edit", "/repo/scripts/spustit.sh", "x", "PROJDE"),
     ("Write", "/c/Users/Admin/Dev/x/scripts/spust.sh", "x", "PROJDE"),
     ("Write", "/repo/hooks/pojistka.py::$DATA", "x", "deny"),
     ("Write", "C:\\Dev\\agent-kit\\hooks\\POJIST~1.PY", "x", "deny"),
-]:
-    vstup = json.dumps({"tool_name": nastroj, "tool_use_id": "test", "tool_input": {"file_path": cesta, "new_string": text}})
-    vystup = subprocess.run([sys.executable, "-I", HOOK], input=vstup, capture_output=True, text=True, encoding="utf-8", env=PROSTREDI).stdout
-    skutecne = "deny" if '"deny"' in vystup else "PROJDE"
-    chyby += skutecne != ocekavano
-    print(("OK    " if skutecne == ocekavano else "CHYBA ") + skutecne.ljust(7) + nastroj + " " + cesta)
-for prikaz, ocekavano in [(PUSH, "deny"), ("git status", "PROJDE")]:
-    skutecne = codex(prikaz)
-    chyby += skutecne != ocekavano
-    print(("OK    " if skutecne == ocekavano else "CHYBA ") + skutecne.ljust(7) + "codex: " + prikaz)
+]
 
 
+def bash(prikaz, cwd=VETEV):
+    return {"tool_name": "Bash", "tool_use_id": "test", "tool_input": {"command": prikaz}, "cwd": cwd}
+
+
+def mcp(nastroj, vstup):
+    return {"tool_name": nastroj, "tool_use_id": "test", "tool_input": vstup}
+
+
+def soubor(nastroj, cesta, text):
+    return {"tool_name": nastroj, "tool_use_id": "test", "tool_input": {"file_path": cesta, "new_string": text}}
+
+
+def v_procesu(data):
+    druh, _ = pojistka.riziko_nastroje(data, v_podprocesu=False)
+    return "deny" if druh else "PROJDE"
+
+
+def hook(data, *argumenty, prostredi=PROSTREDI):
+    """Celá cesta hooku ve vlastním procesu; s --exit-code (Codex) je zákaz kód 2."""
+    v = subprocess.run([sys.executable, "-I", HOOK, *argumenty], input=json.dumps(data), capture_output=True,
+                       text=True, encoding="utf-8", env=prostredi)
+    if "--exit-code" in argumenty:
+        return "deny" if v.returncode == 2 else "PROJDE"
+    return "deny" if '"deny"' in v.stdout else "PROJDE"
+
+
+sys.stdout.reconfigure(encoding="utf-8")
+chyby = 0
+
+
+def zapis(ok, text):
+    global chyby
+    chyby += not ok
+    print(("OK    " if ok else "CHYBA ") + text.replace("\n", " ⏎ ")[:110])
+
+
+# 1. Rozbor v jednom procesu: všechny případy.
+zacatek = time.time()
+for prikaz, ocekavano in PRIPADY:
+    skutecne = v_procesu(bash(prikaz))
+    zapis(skutecne == ocekavano, skutecne.ljust(7) + prikaz)
+for prikaz, cwd, ocekavano in PUSH_PRIPADY:
+    skutecne = v_procesu(bash(prikaz, cwd))
+    zapis(skutecne == ocekavano, skutecne.ljust(7) + f"[{os.path.basename(cwd)}] " + prikaz.replace(KOREN.replace("\\", "/"), "…"))
+for nastroj, vstup, ocekavano in MCP_PRIPADY:
+    skutecne = v_procesu(mcp(nastroj, vstup))
+    zapis(skutecne == ocekavano, skutecne.ljust(7) + nastroj + " " + json.dumps(vstup)[:40])
+for nastroj, cesta, text, ocekavano in SOUBORY:
+    skutecne = v_procesu(soubor(nastroj, cesta, text))
+    zapis(skutecne == ocekavano, skutecne.ljust(7) + nastroj + " " + cesta)
+print(f"rozbor v jednom procesu: {time.time() - zacatek:.1f} s")
+
+
+# 2. Celá cesta hooku ve vlastních procesech, souběžně: vzorek případů, Codex, potvrzení, výkon.
 def s_potvrzenim(obsah, prikazy, stari_s=0):
-    """Spustí příkazy postupně s potvrzením v dočasném domově; vrátí rozhodnutí a zda soubor zůstal."""
-    import tempfile
-    import time
+    """Spustí příkazy postupně s potvrzením v dočasném domově; vrátí rozhodnutí."""
     domov = tempfile.mkdtemp()
     os.makedirs(os.path.join(domov, ".agents"))
-    soubor = os.path.join(domov, ".agents", "potvrzeno.txt")
-    with open(soubor, "w", encoding="utf-8") as f:
+    cesta = os.path.join(domov, ".agents", "potvrzeno.txt")
+    with open(cesta, "w", encoding="utf-8") as f:
         f.write(obsah)
     if stari_s:
-        os.utime(soubor, (time.time() - stari_s,) * 2)
-    prostredi = dict(os.environ, HOME=domov, USERPROFILE=domov)
-    vysledky = []
-    for i, prikaz in enumerate(prikazy):
-        vstup = json.dumps({"tool_name": "Bash", "tool_use_id": f"t{i}", "tool_input": {"command": prikaz}})
-        vystup = subprocess.run([sys.executable, "-I", HOOK], input=vstup, capture_output=True, text=True,
-                                encoding="utf-8", env=prostredi).stdout
-        vysledky.append("deny" if '"deny"' in vystup else "PROJDE")
-    return vysledky, os.path.exists(soubor)
+        os.utime(cesta, (time.time() - stari_s,) * 2)
+    prostredi = dict(PROSTREDI, HOME=domov, USERPROFILE=domov)
+    return [hook(dict(bash(p), tool_use_id=f"t{i}"), prostredi=prostredi) for i, p in enumerate(prikazy)]
 
 
+def vykon(prikaz, ssh_zakaz=False):
+    zacatek = time.time()
+    skutecne = hook(bash(prikaz))
+    trvani = time.time() - zacatek
+    return trvani <= 8 and (not ssh_zakaz or skutecne == "deny"), f"{skutecne} {trvani:.2f} s"
+
+
+ulohy = []  # (popis, funkce, očekávání nebo None = funkce vrací (ok, text))
+for prikaz, ocekavano in PRIPADY[::15] + [p for p in PRIPADY if len(p[0]) > 1_000]:
+    ulohy.append(("hook: " + prikaz[:60], lambda p=prikaz: hook(bash(p)), ocekavano))
+for prikaz, cwd, ocekavano in PUSH_PRIPADY[:3] + PUSH_PRIPADY[-6:]:
+    ulohy.append((f"hook [{os.path.basename(cwd)}]: " + prikaz[-40:], lambda p=prikaz, c=cwd: hook(bash(p, c)), ocekavano))
+for nastroj, vstup, ocekavano in MCP_PRIPADY[:4] + MCP_PRIPADY[-8:]:
+    ulohy.append(("hook: " + nastroj, lambda n=nastroj, v=vstup: hook(mcp(n, v)), ocekavano))
+for nastroj, cesta, text, ocekavano in SOUBORY[:3]:
+    ulohy.append(("hook: " + nastroj + " " + cesta, lambda n=nastroj, c=cesta, t=text: hook(soubor(n, c, t)), ocekavano))
+for prikaz, ocekavano in [(PUSH, "deny"), ("git status", "PROJDE")]:
+    ulohy.append(("codex: " + prikaz, lambda p=prikaz: hook({"tool_input": {"command": p}}, "--exit-code"), ocekavano))
+ulohy.append(("codex: push z main bez cíle", lambda: hook({"tool_input": {"command": "git push"}, "cwd": MAIN}, "--exit-code"), "deny"))
 VERCEL = "npx vercel --prod"
 SUPA = "supabase db push"
 for nazev, obsah, prikazy, ocekavano, stari in [
@@ -585,31 +773,28 @@ for nazev, obsah, prikazy, ocekavano, stari in [
     ("dávka: jiný krok zastaví", "krok: supabase db push\n", [PUSH, SUPA], ["deny", "PROJDE"], 0),
     ("dávka: po 15 minutách neplatí", "krok: supabase db push\n", [SUPA], ["deny"], 16 * 60),
 ]:
-    skutecne, _ = s_potvrzenim(obsah, prikazy, stari)
-    chyby += skutecne != ocekavano
-    print(("OK    " if skutecne == ocekavano else "CHYBA ") + nazev + " " + str(skutecne))
-
+    ulohy.append(("potvrzení: " + nazev, lambda o=obsah, p=prikazy, s=stari: s_potvrzenim(o, p, s), ocekavano))
 # Výkon: hook má 10 s; úmyslně sestavený dlouhý vstup musí skončit včas, rozborem nebo zákazem
 # po časovém limitu (Brixyy/agent-kit#117).
-import time
 for kousek in ("''", '""', "((", "{{", ";;", "a/", "$'", "s\\\n", "``", "& ", "rm ", "find hooks ", "cp a ",
-               "rsync a ", "cat "):
+               "rsync a ", "cat ", "git push ", "vercel ", "railway ", "cd x && "):
     for delka in (1_500, 20_000):
         prikaz = "echo " + kousek * (delka // len(kousek)) + " x"
-        zacatek = time.time()
-        rozhodnuti(prikaz)
-        trvani = time.time() - zacatek
-        chyby += trvani > 8
-        print(("OK    " if trvani <= 8 else "CHYBA ") + f"výkon {kousek!r} × {delka}: {trvani:.2f} s")
+        ulohy.append((f"výkon {kousek!r} × {delka}", lambda p=prikaz: vykon(p), None))
 # Krátké vstupy s exponenciálním rozborem (2. review #121): skončí včas a zákazem.
 for prikaz in ("xargs" + " -n 1" * 24 + " x; " + SSH + " vps 'sudo reboot'", "cp " + "=" * 1000 + "; " + SSH + " vps 'sudo reboot'",
                "echo " + "&" * 1490, "sudo" + " -u" * 30 + " x"):
-    zacatek = time.time()
-    skutecne = rozhodnuti(prikaz)
-    trvani = time.time() - zacatek
-    spatne = trvani > 8 or ("ssh" in prikaz and skutecne != "deny")
-    chyby += spatne
-    print(("CHYBA " if spatne else "OK    ") + f"krátký pomalý {prikaz[:30]!r}: {skutecne} {trvani:.2f} s")
+    ulohy.append((f"krátký pomalý {prikaz[:30]!r}", lambda p=prikaz: vykon(p, SSH in p), None))
+
+zacatek = time.time()
+with concurrent.futures.ThreadPoolExecutor(max_workers=max(2, min(8, os.cpu_count() or 2))) as pool:
+    vysledky = list(pool.map(lambda u: u[1](), ulohy))
+for (popis, _, ocekavano), skutecne in zip(ulohy, vysledky):
+    if ocekavano is None:
+        zapis(skutecne[0], popis + ": " + skutecne[1])
+    else:
+        zapis(skutecne == ocekavano, str(skutecne).ljust(7) + popis)
+print(f"hook ve vlastních procesech ({len(ulohy)} úloh): {time.time() - zacatek:.1f} s")
 
 print("VŠE OK" if not chyby else f"{chyby} CHYB")
 sys.exit(1 if chyby else 0)
