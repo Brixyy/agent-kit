@@ -16,6 +16,7 @@ description: Podrobný postup práce na úkolu v projektech Brixyy — ticket (G
 - Větev z aktuální výchozí větve: `<cislo-issue>-<kratky-popis>`, např. `12-stranky-sluzeb`. PR, které úkol dokončuje, má v popisu `Closes #12` (issue se zavře při sloučení); průběžné PR k témuž úkolu `Refs #12`.
 - Jedno PR = jeden účel, ideálně do pár set řádků; drobnosti s nízkým rizikem jdou v dávce (PODROBNOSTI, „Drobnosti v jednom PR“). Míří vždy do výchozí větve, nikdy na jinou feature větev.
 - PR zakládej jako koncept (`gh pr create --draft`); v repech se vzorem ze šablony na něj CI neběží (kontrola je `skipped`, to není zelená). Za hotové ho označ (`gh pr ready <č>`) až po dokončení práce a místním ověření; do hotového PR nepushuj mezikroky zbytečně často (podrobnosti, Levné CI).
+- Větev posílej na GitHub jen s PR (aspoň konceptem); PR zavírané bez sloučení zavři i s větví (`gh pr close <č> --delete-branch`). PODROBNOSTI, Úklid, Větve na GitHubu.
 - Popis PR předávej souborem (`gh pr create --body-file popis.md`), ne dlouhým textem v příkazu.
 - Popis PR (česky):
   - **Co a proč** (2–3 věty pro laika),
