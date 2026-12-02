@@ -15,6 +15,8 @@ Pracovní kopie (`git worktree list`, kromě hlavní složky):
 - bez `room-cli` (seznam vláken nebo prostředí) → nechat (nejde ověřit, že ji nepoužívá vlákno);
 - používá ji neuzavřené vlákno Cloudroomu (`environmentPath`, `archivedAt` null) → nechat; s `--provest` se to
   ověří znovu těsně před odstraněním (stav Cloudroomu se čte pro každé repo zvlášť);
+- rozdělaný rebase nebo bisect (`rebase-merge`, `rebase-apply`, `BISECT_START` v gitdiru kopie) → nechat, i s větví
+  z `head-name` (u bisectu z `BISECT_START`): kopie hlásí odpojenou HEAD, ale ta větev je otevřená;
 - neuložené změny (`git status --porcelain --untracked-files=normal`) nebo soubory skryté před gitem
   (skip-worktree, assume-unchanged) → nechat;
 - ignorované soubory, které nejdou znovu vytvořit (třeba `_local/`, `.backups/`; ne `node_modules`, `.venv`,
@@ -203,6 +205,40 @@ class Repo:
         return nazev
 
 
+def _precti(cesta):
+    try:
+        with open(cesta, encoding="utf-8", errors="replace") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def rozdelano(cesta):
+    """Rozdělaný rebase/bisect v kopii: None, když žádný; jinak jméno jeho větve ("" když ji nejde zjistit).
+    Kopie v takovém stavu hlásí odpojenou HEAD, větev je ale otevřená (bez ní by rebase nešel dokončit)."""
+    p = git(cesta, "rev-parse", "--absolute-git-dir")
+    if p.returncode != 0:
+        return None
+    gitdir = p.stdout.strip()
+    vetev, nalezeno = None, False
+    for slozka in ("rebase-merge", "rebase-apply"):
+        if os.path.isdir(os.path.join(gitdir, slozka)):
+            nalezeno = True
+            text = _precti(os.path.join(gitdir, slozka, "head-name"))
+            if text.startswith("refs/heads/"):
+                vetev = text[len("refs/heads/"):]
+    if os.path.isfile(os.path.join(gitdir, "BISECT_START")):
+        nalezeno = True
+        if vetev is None:
+            vetev = _precti(os.path.join(gitdir, "BISECT_START"))
+    return (vetev or "") if nalezeno else None
+
+
+def otevrene_vetve(k):
+    """Větve otevřené v kopii: checkoutnutá a ta z rozdělaného rebase/bisectu."""
+    return {v for v in (k["vetev"], k.get("rozdelano")) if v}
+
+
 def kopie(repo):
     """Záznamy `git worktree list --porcelain` bez hlavní složky + hlavní složka zvlášť."""
     zaznamy, aktualni = [], None
@@ -218,6 +254,8 @@ def kopie(repo):
             aktualni["vetev"] = radek[18:]
         elif radek.split(" ", 1)[0] in ("locked", "prunable", "bare"):
             aktualni[radek.split(" ", 1)[0]] = True
+    for z in zaznamy:
+        z["rozdelano"] = rozdelano(z["cesta"]) if not z["vetev"] and os.path.isdir(z["cesta"]) else None
     return zaznamy[0], zaznamy[1:]
 
 
@@ -283,6 +321,8 @@ def rozhodni_kopii(repo, k, hlavni, zive, okamzik):
     vlakno = zive_vlakno(k["cesta"], zive)
     if vlakno:
         return "nechat", "používá ji neuzavřené vlákno", vlakno
+    if k.get("rozdelano") is not None:
+        return "nechat", "rozdělaný rebase/bisect", k["rozdelano"]
     # Nesledované soubory vždy, i když repo má status.showUntrackedFiles=no (`worktree remove` by je smazal).
     zmeny = git_text(k["cesta"], "status", "--porcelain", "--untracked-files=normal").splitlines()
     if zmeny:
@@ -325,7 +365,7 @@ def uklid_repa(cesta, provest, okamzik, vlakna, prostredi):
     # Bez seznamu prostředí by po odstranění kopie zůstal její záznam a Cloudroom by ji dál nabízel.
     zive = zive_cesty(vlakna) if vlakna is not None and prostredi is not None else None
     hlavni, ostatni = kopie(cesta)
-    obsazene = {hlavni["vetev"]} if hlavni["vetev"] else set()
+    obsazene = otevrene_vetve(hlavni)
     prune = []
     for k in ostatni:
         try:
@@ -333,8 +373,8 @@ def uklid_repa(cesta, provest, okamzik, vlakna, prostredi):
         except Chyba as e:
             akce, duvod, detail = "chyba", str(e), ""
             v.chyby.append(f"{k['cesta']}: {e}")
-        if akce in ("nechat", "chyba") and k["vetev"]:
-            obsazene.add(k["vetev"])
+        if akce in ("nechat", "chyba"):
+            obsazene |= otevrene_vetve(k)
         if akce == "prune":
             prune.append(k)
             continue
@@ -345,8 +385,7 @@ def uklid_repa(cesta, provest, okamzik, vlakna, prostredi):
             if cerstva is None or vlakno:
                 v.pridej("kopie", k["cesta"], "nechat", "používá ji neuzavřené vlákno" if vlakno
                          else "room-cli nedostupné (nejde ověřit vlákna a prostředí)", vlakno or "")
-                if k["vetev"]:
-                    obsazene.add(k["vetev"])
+                obsazene |= otevrene_vetve(k)
                 continue
             try:
                 if akce == "archivovat":
@@ -357,8 +396,7 @@ def uklid_repa(cesta, provest, okamzik, vlakna, prostredi):
             except Chyba as e:
                 v.chyby.append(f"{k['cesta']}: {e}")
                 v.pridej("kopie", k["cesta"], "chyba", duvod, f"{detail}; {e}")
-                if k["vetev"]:
-                    obsazene.add(k["vetev"])
+                obsazene |= otevrene_vetve(k)
                 continue
         v.pridej("kopie", k["cesta"], akce, duvod, (k["vetev"] or "odpojená HEAD") + (f"; {detail}" if detail else ""))
         if akce in ("smazat", "archivovat"):
@@ -415,7 +453,7 @@ def uklid_vetvi(repo, obsazene, prostredi, provest, okamzik, v):
                 # Běh trvá minuty: větev, kterou mezitím otevřela některá kopie, nechat (`update-ref -d`
                 # na rozdíl od `git branch -D` otevřenou větev nehlídá).
                 hlavni, ostatni = kopie(repo.cesta)
-                if any(k["vetev"] == jmeno for k in [hlavni, *ostatni]):
+                if any(jmeno in otevrene_vetve(k) for k in [hlavni, *ostatni]):
                     v.pridej("vetev", jmeno, "nechat", "checkoutnutá v ponechané kopii", "otevřena během běhu")
                     continue
                 if akce == "archivovat":
