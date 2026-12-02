@@ -1,4 +1,4 @@
-"""Stop: delší závěrečná zpráva musí končit tabulkou s řádky 👉 Na tobě, 💡 Příležitost a ⏳ Dělám dál (output style `pro-tebe`).
+"""Stop: delší závěrečná zpráva musí končit tabulkou s řádky ✅ Výsledek, 👉 Na tobě, 💡 Příležitost a ⏳ Dělám dál; buňka nejvýš BUNKA znaků (output style `pro-tebe`).
 
 Uživatel 14. 11. 2026 (Brixyy/agent-kit#31): v session je moc obsahu a část „pro mě“ zapadne.
 Jen když je zapnutý styl STYL: zprávu delší než LIMIT znaků bez těchto řádků na konci vrátí jednou agentovi,
@@ -12,14 +12,21 @@ import os
 import sys
 
 LIMIT = 500  # kratší odpověď (krátká otázka, potvrzení) tabulku na konci nepotřebuje
-KONEC = 5  # tolik posledních neprázdných řádků se hledá (záhlaví, oddělovač, 👉 Na tobě, 💡 Příležitost, ⏳ Dělám dál)
+KONEC = 6  # tolik posledních neprázdných řádků se hledá (záhlaví, oddělovač, ✅, 👉, 💡, ⏳)
+BUNKA = 250  # nejdelší text buňky; uživatel čte jen tabulku, chce v ní krátké věty (2. 12. 2026)
+ZNAKY = ("✅", "👉", "💡", "⏳")
 STYL = "agent-kit:Pro tebe"  # hodnota outputStyle; jinde (cloudové rutiny, jiný styl) hook nic nevynucuje
 
 DUVOD = (
     "Závěrečná zpráva nekončí tabulkou stylu. Napiš teď jen krátký doplněk: prázdný řádek, záhlaví `| | |` "
-    "a `|---|---|`, pak řádky `| 👉 **Na tobě** | … |` (co čeká na uživatele, nebo „nic“), "
-    "`| 💡 **Příležitost** | … |` (nebo „nic“) a `| ⏳ **Dělám dál** | … |` (co, nebo „nic“). Podrobnosti neopakuj, "
-    "jsou výše. Nic dalšího nedělej."
+    "a `|---|---|`, pak řádky `| ✅ **Výsledek** | … |` (co se stalo a kde to uvidí), `| 👉 **Na tobě** | … |` (co čeká na uživatele, nebo „nic“), "
+    "`| 💡 **Příležitost** | … |` (nebo „nic“) a `| ⏳ **Dělám dál** | … |` (co, nebo „nic“). Každá buňka nejvýš dvě krátké "
+    "věty. Podrobnosti neopakuj, jsou výše. Nic dalšího nedělej."
+)
+DUVOD_DELKA = (
+    "Buňka závěrečné tabulky je delší než " + str(BUNKA) + " znaků. Napiš teď jen tabulku znovu (záhlaví `| | |`, "
+    "`|---|---|` a řádky ✅ Výsledek, 👉 Na tobě, 💡 Příležitost, ⏳ Dělám dál), každou buňku nejvýš dvěma krátkými "
+    "větami. Nic dalšího nedělej."
 )
 
 
@@ -49,7 +56,7 @@ def ma_ramecek(text):
     radky = [r.strip() for r in text.splitlines() if r.strip()]
     konec = [r.lstrip("|* ") for r in radky[-KONEC:] if r.startswith("|")]
     oddelovac = any(r.startswith(("---", ":--")) for r in konec)  # bez něj Markdown tabulku nevykreslí
-    if oddelovac and all(any(r.startswith(z) for r in konec) for z in ("👉", "💡", "⏳")):
+    if oddelovac and all(any(r.startswith(z) for r in konec) for z in ZNAKY):
         return True
     for radek in text.splitlines():
         radek = radek.strip()
@@ -58,13 +65,27 @@ def ma_ramecek(text):
     return False
 
 
+def dlouha_bunka(text):
+    """Má některý řádek závěrečné tabulky (✅ 👉 💡 ⏳) text delší než BUNKA?"""
+    radky = [r.strip() for r in text.splitlines() if r.strip()][-KONEC:]
+    for r in radky:
+        bunky = [b.strip() for b in r.strip("|").split("|")]
+        if len(bunky) >= 2 and bunky[0].lstrip("* ").startswith(ZNAKY) and len("|".join(bunky[1:])) > BUNKA:
+            return True
+    return False
+
+
 def rozhodni(vstup, styl=None):
     if vstup.get("stop_hook_active") or styl != STYL:
         return None
     zprava = vstup.get("last_assistant_message")
-    if not isinstance(zprava, str) or len(zprava) < LIMIT or ma_ramecek(zprava):
+    if not isinstance(zprava, str) or len(zprava) < LIMIT:
         return None
-    return {"decision": "block", "reason": DUVOD}
+    if not ma_ramecek(zprava):
+        return {"decision": "block", "reason": DUVOD}
+    if dlouha_bunka(zprava):
+        return {"decision": "block", "reason": DUVOD_DELKA}
+    return None
 
 
 if __name__ == "__main__":
