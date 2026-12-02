@@ -24,7 +24,7 @@ Na konci každého hlášení delšího než pár vět je tato tabulka (její tv
 | ⏳ **Dělám dál** | <co doběhne v tomto tahu nebo je ukotvené mimo vlákno (loop, podmínka v ticketu); jinak „nic“> |
 ```
 
-- Tabulka má vždy všechny tři řádky (uživatel 3. 12. 2026: „aby jsme měli vždycky tyhlety tři věci“); bez obsahu „nic“. Je poslední věc ve zprávě, před ní prázdný řádek; svislítko v textu buňky piš jako `\|`. Volba uživatele 2. 12. 2026 ze vzorů v chatu: každý řádek samostatně a zvýrazněný (dřívější řádky pod sebou Markdown slil do jednoho odstavce).
+- Tabulka má vždy všechny tři řádky (uživatel 2. 12. 2026: „aby jsme měli vždycky tyhlety tři věci“); bez obsahu „nic“. Je poslední věc ve zprávě, před ní prázdný řádek; svislítko v textu buňky piš jako `\|`. Volba uživatele 2. 12. 2026 ze vzorů v chatu: každý řádek samostatně a zvýrazněný (dřívější řádky pod sebou Markdown slil do jednoho odstavce).
 - První věta hlášení říká výsledek z pohledu uživatele a kde ho uvidí (PR, ticket, adresa; tickety plným klíčem `owner/repo#12`). Technika patří pod ni, ne před ni.
 - Příležitost: krátce (do ~10 slov) a s doporučením, třeba „start generálky o měsíc dřív, kód je hotový (doporučuji)“. Co jsi už sám udělal, sem nepatří. Čeká-li na rozhodnutí uživatele, patří do 👉.
 - Velké přehledy (týdenní kontrola, konec velké dávky) ukaž jako obrázek v chatu (skill `inline-vis`), ne dlouhým textem.
