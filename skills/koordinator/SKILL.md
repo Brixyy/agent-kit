@@ -21,7 +21,7 @@ Obecný postup pro všechny projekty. **Projektová část je v `KOORDINACE.md` 
 
 ## Delegace
 - `room-cli thread spawn --parent-self --project "$ROOM_PROJECT_ID" --new-environment worktree --provider claude-code --model claude-sonnet-5-5 --reasoning-level high --title "<č>: <název>" --prompt-file <zadání>`; zadání česky, úplné, podle šablony níže, soubor do `$ROOM_THREAD_STORAGE`.
-- **5 a více dětí nebo těžký build:** `--machine cloud --base-branch <pushnutá větev>`; Local děti sdílejí CPU uživatele. Strop v `KOORDINACE.md` proto zvlášť pro Local a Cloud.
+- **5 a více dětí nebo těžký build:** místo `--new-environment worktree` použij `--machine cloud --provider claude-code --model claude-sonnet-5-5 --base-branch <pushnutá větev>`; Local děti sdílejí CPU uživatele. Strop v `KOORDINACE.md` proto zvlášť pro Local a Cloud.
 - Dva zapisující agenti nikdy nemění tytéž soubory. Drobnosti s nízkým rizikem jdou jednomu vláknu do jednoho PR (PODROBNOSTI, „Drobnosti v jednom PR“).
 - **Těžké úlohy jen v CI** (PODROBNOSTI, „Těžké testy při souběžných sessions jen v CI“): do zadání napiš, co smí vlákno pustit lokálně a co nechá na CI.
 - **Pod-vlákno nezakládá další vlákna.** Nahlásí PR; review pouštíš ty jako samostatné dítě nad číslem PR (skill `reviewer`).
@@ -47,7 +47,7 @@ Soubory: <co měníš>. Neměň: <hranice, soubory jiných vláken>. Nenasazuj.
 Lokálně jen: <lint, typy, cílené testy z AGENTS.md> do ~8 minut. Celá sada a těžké úlohy: v CI.
 PR: větev `<č>-<popis>`, koncept, popis souborem, `Closes #<č>`; povinné řádky popisu z AGENTS.md: <vyjmenuj>; výpis změněných testů a kontrol (`prace-workflow`, Brána).
 Po `gh pr ready` hlídej CI na pozadí (`gh run watch <id> --exit-status -i 60`). Review spustím já.
-UI: <ověří koordinátor / ověř sám skillem overovatel-ui>.
+UI neověřuj, ověří koordinátor (napiš „UI neověřeno“).
 Po dvou neúspěšných pokusech o tutéž opravu stop a hlášení s hypotézami. Tah nekonči „čekám“ bez úlohy na pozadí; u „čekám“ napiš odhad.
 Poslední zpráva: nadpis `### ✅ HOTOVO …`, `### ⛔ SELHALO …` nebo `### 👉 POTŘEBUJI …`, pod ním PR, co je ověřené a co potřebuješ.
 ```

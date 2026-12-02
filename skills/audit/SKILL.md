@@ -25,7 +25,7 @@ Audit odpovídá na tři otázky: **Míří aplikace tam, kam má? Funguje oprav
 
 ## Postup
 1. **Příprava.** Přečti `AGENTS.md`, `AUDIT.md` a **předchozí audit** (místo určuje `AUDIT.md`). Vypiš si jeho nálezy a doporučení: u každého v tomto auditu zjistíš, jestli se vyřešil, zhoršil nebo trvá.
-2. **Oblasti auditu.** Rozděl práci mezi nezávislá čtecí pod-vlákna (`room-cli thread spawn --parent-self --prompt-file …`, každé jednu až dvě oblasti z tabulky; při 5 a více vláknech kvůli CPU `--machine cloud --base-branch <pushnutý pevný commit>`). Každé dostane: oblast, otázky z tabulky i z `AUDIT.md`, pevný commit, přístupy z `AUDIT.md`, požadovaný tvar nálezu a zákaz cokoli měnit (spawn nemá režim jen pro čtení, drží ho text zadání). Výsledek každého přečti celý (`room-cli thread output <id>`), ne jen shrnutí; hotová vlákna archivuj.
+2. **Oblasti auditu.** Rozděl práci mezi nezávislá čtecí pod-vlákna (`room-cli thread spawn --parent-self --project "$ROOM_PROJECT_ID" --prompt-file …`, každé jednu až dvě oblasti z tabulky; při 5 a více vláknech kvůli CPU `--machine cloud --provider <id> --model <model> --base-branch <pushnutá větev>` a pevný commit uveď v zadání). Každé dostane: oblast, otázky z tabulky i z `AUDIT.md`, pevný commit, přístupy z `AUDIT.md`, požadovaný tvar nálezu a zákaz cokoli měnit (spawn nemá režim jen pro čtení, drží ho text zadání). Výsledek každého přečti celý (`room-cli thread output <id>`), ne jen shrnutí; hotová vlákna archivuj.
 3. **Ověření.** Každý nález se závažností kritická nebo vysoká předej dalšímu čtecímu pod-vláknu, které se ho pokusí **vyvrátit** (dostane jen tvrzení a důkaz). Co neobstojí, sniž nebo vyřaď. U výpočtů aspoň jeden kontrolní přepočet z dat.
 4. **Velké otázky.** Sám odpověz na otázky v části níže a na projektové otázky z `AUDIT.md`. Odpověď opři o nálezy, ne o dojem.
 5. **Výstup** (viz níže). Pak **probrání s uživatelem**: velké otázky po jedné, s tvým názorem a doporučením; uživatel je oponent. Jeho rozhodnutí zapiš tam, kam projekt zapisuje rozhodnutí, a z dohodnutých kroků udělej tickety.
@@ -45,7 +45,7 @@ Audit odpovídá na tři otázky: **Míří aplikace tam, kam má? Funguje oprav
 | 10. Proces | Rychlost a velikost PR, reverty a opakované opravy téhož, stáří a štítky issues, zaseknuté úkoly, opakované chyby agentů, co čeká na uživatele a jak dlouho. |
 | 11. Náklady | Kolik projekt stojí a jaký je trend proti minulému auditu: CI runnery (minuty, zrušené a opakované běhy), hosting, databáze, AI a další placené služby. Co platíme a nic to nedává? |
 | 12. Expirace | Kdy vyprší domény, certifikáty, předplatná, tokeny a klíče? Co vyprší do příštích dvou auditů a hlídá to něco? |
-| 13. Soulad s agent-kitem a šablonou | Řídí se repo globálními pravidly (levné CI, štítky, `AGENTS.md`, `DESIGN.md`: napojený projekt na aktuální verzi Brixyy/design, odpojený jen soulad s vlastním `DESIGN.md`) a odpovídá šabloně `Brixyy/project-template` (CI, struktura `AGENTS.md`, `.env.example`, `scripts/cloud-setup.sh`)? Co chybí nebo se rozešlo? |
+| 13. Soulad s agent-kitem a šablonou | Řídí se repo globálními pravidly (levné CI, štítky, `AGENTS.md`, `DESIGN.md`: napojený projekt na aktuální verzi Brixyy/design, odpojený jen soulad s vlastním `DESIGN.md`) a odpovídá šabloně `Brixyy/project-template` (CI, struktura `AGENTS.md`, `.env.example`)? Co chybí nebo se rozešlo? |
 
 ## Velké otázky (vždy)
 1. Kdybychom začínali dnes s tím, co víme, postavili bychom to stejně? Co ne?
