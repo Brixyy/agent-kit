@@ -39,7 +39,7 @@ pripady = [
     ("tři řádky na konci projdou", pusti({"last_assistant_message": DLOUHY + "\n\n👉 schval PR\n💡 `Dělám dál` nic"})),
     ("„nic“ na konci projde", pusti({"last_assistant_message": DLOUHY + "\n👉 nic\n💡 `Dělám dál` nic"})),
     ("jen 👉 bez Dělám dál se vrátí", blokuje({"last_assistant_message": DLOUHY + "\n👉 nic"})),
-    ("👉 jen nahoře nestačí", blokuje({"last_assistant_message": "👉 úvod\n💡 `Dělám dál` nic\n" + DLOUHY})),
+    ("👉 jen nahoře nestačí", blokuje({"last_assistant_message": "👉 úvod\n💡 `Dělám dál` nic\n" + DLOUHY + "\n" + "Další řádek.\n" * 5})),
     ("zpráva nad limitem bez řádků se vrátí", blokuje({"last_assistant_message": "Podrobnost. " * 50})),
     ("starý nadpis sekce už nestačí", blokuje({"last_assistant_message": "### ✅ Hotovo, PR je sloučené\n" + DLOUHY})),
     ("starý rámeček Pro tebe už nestačí", blokuje({"last_assistant_message": "> 📌 **Pro tebe:** x\n" + DLOUHY})),
