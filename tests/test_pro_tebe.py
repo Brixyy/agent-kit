@@ -8,7 +8,7 @@ import tempfile
 sys.stdout.reconfigure(encoding="utf-8")
 HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hooks", "pro_tebe.py")
 DLOUHY = "Podrobnost. " * 60
-TABULKA = "| | |\n|---|---|\n| 👉 **Na tobě** | schval PR |\n| ⏳ **Dělám dál** | nic |"
+TABULKA = "| | |\n|---|---|\n| ✅ **Výsledek** | hotovo |\n| 👉 **Na tobě** | schval PR |\n| 💡 **Příležitost** | nic |\n| ⏳ **Dělám dál** | nic |"
 ZAPNUTO = tempfile.mkdtemp()  # projekt se zapnutým stylem; má přednost před ~/.claude/settings.json
 VYPNUTO = tempfile.mkdtemp()  # projekt s jiným stylem
 for slozka, styl in [(ZAPNUTO, "agent-kit:Pro tebe"), (VYPNUTO, "default")]:
@@ -58,13 +58,19 @@ def pusti(vstup, config=None):
 pripady = [
     ("dlouhá zpráva bez tabulky se vrátí", blokuje({"last_assistant_message": DLOUHY})),
     ("tabulka na konci projde", pusti({"last_assistant_message": DLOUHY + "\n\n" + TABULKA})),
-    ("tabulka s Příležitostí projde", pusti({"last_assistant_message": DLOUHY + "\n\n| | |\n|---|---|\n"
-                                            "| 👉 **Na tobě** | nic |\n| 💡 **Příležitost** | x |\n| ⏳ **Dělám dál** | nic |"})),
-    ("jen 👉 bez Dělám dál se vrátí", blokuje({"last_assistant_message": DLOUHY + "\n\n| | |\n|---|---|\n| 👉 **Na tobě** | nic |"})),
+    ("Příležitost s obsahem projde", pusti({"last_assistant_message": DLOUHY + "\n\n| | |\n|---|---|\n"
+                                            "| ✅ **Výsledek** | hotovo |\n| 👉 **Na tobě** | nic |\n| 💡 **Příležitost** | x |\n| ⏳ **Dělám dál** | nic |"})),
+    ("bez řádku Příležitost se vrátí", blokuje({"last_assistant_message": DLOUHY + "\n\n| | |\n|---|---|\n"
+                                              "| ✅ **Výsledek** | hotovo |\n| 👉 **Na tobě** | nic |\n| ⏳ **Dělám dál** | nic |"})),
+    ("bez řádku Výsledek se vrátí", blokuje({"last_assistant_message": DLOUHY + "\n\n| | |\n|---|---|\n"
+                                           "| 👉 **Na tobě** | nic |\n| 💡 **Příležitost** | nic |\n| ⏳ **Dělám dál** | nic |"})),
+    ("dlouhá buňka se vrátí", blokuje({"last_assistant_message": DLOUHY + "\n\n" + TABULKA.replace("schval PR", "x" * 260)})),
+    ("buňka do limitu projde", pusti({"last_assistant_message": DLOUHY + "\n\n" + TABULKA.replace("schval PR", "x" * 240)})),
+    ("jen 👉 bez Dělám dál se vrátí", blokuje({"last_assistant_message": DLOUHY + "\n\n| | |\n|---|---|\n| ✅ **Výsledek** | hotovo |\n| 👉 **Na tobě** | nic |"})),
     ("řádky bez oddělovače |---| se vrátí (nevykreslí se jako tabulka)",
      blokuje({"last_assistant_message": DLOUHY + "\n\n| 👉 **Na tobě** | nic |\n| ⏳ **Dělám dál** | nic |"})),
     ("emoji uvnitř tučného písma projde", pusti({"last_assistant_message": DLOUHY + "\n\n| | |\n|---|---|\n"
-                                                "| **👉 Na tobě** | nic |\n| **⏳ Dělám dál** | nic |"})),
+                                                "| **✅ Výsledek** | hotovo |\n| **👉 Na tobě** | nic |\n| **💡 Příležitost** | nic |\n| **⏳ Dělám dál** | nic |"})),
     ("tabulka jen nahoře nestačí", blokuje({"last_assistant_message": TABULKA + "\n" + DLOUHY + "\n" + "Další řádek.\n" * 5})),
     ("staré řádky mimo tabulku už nestačí", blokuje({"last_assistant_message": DLOUHY + "\n👉 nic\n💡 `Příležitost` x\n⏳ `Dělám dál` nic"})),
     ("zpráva nad limitem bez tabulky se vrátí", blokuje({"last_assistant_message": "Podrobnost. " * 50})),
