@@ -5,6 +5,7 @@ repozitáři: návratové kódy 0 a 1 a českou hlášku.
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -79,6 +80,10 @@ zapis(k.PLUGIN, json.dumps({"name": "x", "version": "2.46.0"}))
 zapis("global/AGENTS.md", "ještě novější pravidla")
 commit("pravidla s verzí")
 over("běh: pravidla se zvýšenou verzí → 0", spust().returncode == 0)
+g("mv", "global/AGENTS.md", "docs.md")
+commit("přesun ven z pluginu")
+over("běh: přesun souboru ven z pluginu bez verze → 1", spust().returncode == 1)
+shutil.rmtree(repo, ignore_errors=True)
 
 print(f"\n{'Vše prošlo' if not chyby else f'Chyb: {chyby}'}")
 sys.exit(1 if chyby else 0)

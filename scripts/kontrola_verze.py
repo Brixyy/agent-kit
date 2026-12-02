@@ -52,7 +52,7 @@ def verze(ref):
 def main(argv):
     zaklad = argv[1] if len(argv) > 1 else "HEAD^1"
     try:
-        zmenene = [n for n in git("diff", "--name-only", "-z", zaklad, "HEAD").split("\0") if n]
+        zmenene = [n for n in git("diff", "--name-only", "--no-renames", "-z", zaklad, "HEAD").split("\0") if n]
         hlaska = posoudit(zmenene, verze(zaklad), verze("HEAD"))
     except (subprocess.CalledProcessError, OSError, ValueError, KeyError) as e:
         print(f"Kontrolu verze nejde provést: {e}", file=sys.stderr)
