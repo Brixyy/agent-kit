@@ -21,6 +21,11 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # HEAD^1 = základní větev slučovacího commitu PR, na main předchozí commit
+      # Bez zvýšení verze Claude Code nový obsah pluginu nestáhne (Brixyy/agent-kit#141). Běží vždy, je levná.
+      - name: Verze pluginu
+        run: python3 -I scripts/kontrola_verze.py HEAD^1
       # PR testuje slučovací commit; jeho strom je po sloučení (bez mezitím sloučeného PR) shodný se stromem na main.
       - name: Otestovaný strom
         id: strom
