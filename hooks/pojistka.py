@@ -8,7 +8,9 @@ výslovně schválil v chatu. Dva druhy:
   nástroje obsahuje text některého kroku; jiná riziková akce se zastaví.
 Potvrzení chce i vypnutí vlastních kontrol: úprava pojistky a hooků, hooky v nastavení
 agenta, vypnutí nebo smazání GitHub workflow (Brixyy/asistent#105).
-Potvrzení chce i správa Cloudroomu přes room-cli: Loops (create, update, delete), instrukce agentů,
+Stejně pro nástroj Edit/Write i pro zápis z terminálu (přesměrování, sed -i, cp, Set-Content, python -c,
+heredoc pro python/node/perl, Brixyy/agent-kit#162). Obsah hotového skriptu (python skript.py) pojistka nevidí.
+Potvrzení chce i správa Cloudroomu přes room-cli: Loops (create, delete; update projde), instrukce agentů,
 nastavení cloudu a pluginů a archivace cizího vlákna. Bez potvrzení projde archivace --self a vlastních dětí
 (když je nejde rozlišit, i ostatní: je vratná), smazání proběhlého jednorázového Loopu a `room-cli secret request`.
 Otevírání a vypisování souborů .env se blokuje vždy, bez možnosti potvrzení.
@@ -66,7 +68,9 @@ def je_nastaveni_agenta(cesta):
 
 # Příkazy, které soubor mažou, přesouvají, přepisují nebo vrací do jiné verze.
 MENI_SOUBOR = (
-    r"(?<![\w-])(rm|rmdir|rd|del|erase|Remove-Item|mv|move|Move-Item|ren|rni|Rename-Item|tee|truncate|sed\s+-i"
+    r"(?<![\w-])(rm|rmdir|rd|del|erase|Remove-Item|mv|move|Move-Item|ren|rni|Rename-Item|tee|truncate|patch"
+    # Úprava na místě: sed -i, sed -ni, sed -E -i.bak, sed --in-place, perl -pi, ruby -i (Brixyy/agent-kit#162).
+    r"|sed\s+(-\S+\s+)*(-[a-zA-Z]*i[\w.]*|--in-place\S*)|(perl|ruby)\s+(-\S+\s+)*-[a-zA-Z]*i[\w.]*"
     r"|git\s+(rm|mv|checkout|restore))\b"
 )
 # Zápis obsahu v PowerShellu (i zkratky); hlídá se jen u vlastních kontrol, nové workflow v PR projdou.
@@ -501,6 +505,9 @@ RIZIKOVE_PRIKAZY = [
      + r"|" + KOPIRUJE + r"[^\n;&|]*-(Destination|-?target-directory)[\s=]+\S*" + CIL_KONTROLY,
      "úprava pojistky nebo hooků"),
     (r"(?<![\w-])dd\b[^\n;&|]*\bof=\S*" + CIL_KONTROLY, "úprava pojistky nebo hooků"),
+    # PowerShell přes .NET: [IO.File]::WriteAllText('hooks\pojistka.py', …) (Brixyy/agent-kit#162).
+    (r"File\]::(Write|Append|Copy|Move|Delete|Replace|Create|OpenWrite|SetAttributes)\w*[^\n;&|]*("
+     + VLASTNI_KONTROLY + r"|" + HOOKS_AK + r"[\\/])", "úprava pojistky nebo hooků"),
     (r"(?<![\w-])find\b[^\n;&|]*(" + VLASTNI_KONTROLY + r"|" + GLOB_KONTROLY + r"|" + HOOKS_AK + r"\b)[^\n;&|]*"
      r"\s(-delete\b|-(exec|execdir|ok)\s+" + FIND_MENI + r")", "úprava pojistky nebo hooků"),
     (r"(?<![\w-])find\b[^\n;&]*(" + VLASTNI_KONTROLY + r"|" + GLOB_KONTROLY + r"|" + HOOKS_AK + r"\b)[^\n;&]*"
@@ -678,6 +685,9 @@ PRESMEROVANI = re.compile(r"(?<![^ \t\n;&|()])(?:[12]?>&[12]|[12]?>>?[ \t]*/dev/
 
 
 def _bez_presmerovani(text):
+    # Po řádcích: heredoc nebo přesměrování na jiném řádku nesmí zabránit úpravě řádku s room-cli (Brixyy/agent-kit#162).
+    if "\n" in text:
+        return "\n".join(_bez_presmerovani(radek) for radek in text.split("\n"))
     maskovany = _maskuj(text)
     if "#" in maskovany or maskovany.count("'") % 2 or maskovany.count('"') % 2 or re.search(r"[^\S \t\n]", text):
         return text
@@ -686,7 +696,8 @@ def _bez_presmerovani(text):
         for i in range(m.start(), m.end()):
             znaky[i] = " "
     vysledek = "".join(znaky)
-    return text if re.search(r"[<>]", _maskuj(vysledek)) else vysledek
+    # Značka vynechaného heredocu (bez_heredocu) není přesměrování výstupu; rozbor se u ní zastaví jako u „<“.
+    return text if re.search(r"[<>]", _maskuj(vysledek).replace("<<HEREDOC", "")) else vysledek
 
 
 def _konec_prikazu(maskovany, od):
@@ -842,7 +853,8 @@ def _cizi_vlakno(id_vlakna):
 
 def room_riziko(text):
     """Popis rizika příkazu room-cli, který spravuje Cloudroom, nebo None."""
-    text = _bez_presmerovani(text)
+    # Značka heredocu není konec příkazu: argumenty za <<EOF na stejném řádku patří k příkazu (review #170).
+    text = _bez_presmerovani(text).replace("<<HEREDOC", " " * len("<<HEREDOC"))
     maskovany = _maskuj(text)
     for m in ROOM_VOLANI.finditer(maskovany):
         slova = _slova(text[m.end():_konec_prikazu(maskovany, m.end())])
@@ -865,8 +877,9 @@ def room_riziko(text):
         p = [s for s, _ in pozice]
         if p[:1] == ["automation"]:
             p[0] = "loop"
-        if p[:2] in (["loop", "create"], ["loop", "update"]):
-            return f"založení nebo změna Loopu (room-cli loop {p[1]})"
+        # Změna existujícího Loopu (loop update) je vratná a projde (uživatel 2. 12. 2026, Brixyy/agent-kit#166).
+        if p[:2] == ["loop", "create"]:
+            return "založení Loopu (room-cli loop create)"
         if p[:2] == ["loop", "delete"]:
             if len(p) > 2 and not any(prom for _, prom in pozice[2:]) and all(
                     _probehly_jednorazovy_loop(i, projekt) for i in p[2:]):
@@ -1111,10 +1124,11 @@ def _zacatek_heredocu(radek, stav):
     return nalez
 
 
-def bez_heredocu(prikaz):
+def bez_heredocu(prikaz, telesa=None):
     """Vynechá těla heredoců (po řádek začínající ukončovacím slovem). Zbytek prvního řádku
     (cat <<EOF > soubor) zůstává ke kontrole. Po řádcích a přes rejstřík, aby dlouhý text
-    s „<<“ (C++, bitový posun) nebyl pomalý a nepřekročil časový limit hooku."""
+    s „<<“ (C++, bitový posun) nebyl pomalý a nepřekročil časový limit hooku.
+    Do seznamu telesa (je-li zadán) přidá dvojice (první řádek, tělo) vynechaných heredoců."""
     radky = prikaz.split("\n")
     zacatky = {}
     for i, radek in enumerate(radky):
@@ -1129,6 +1143,8 @@ def bez_heredocu(prikaz):
         indexy = zacatky.get(m.group(2), []) if m else []
         k = bisect.bisect_right(indexy, i)
         if k < len(indexy):
+            if telesa is not None:
+                telesa.append((radky[i], "\n".join(radky[i + 1:indexy[k]])))
             vysledek.append(radky[i][:m.start()] + "<<HEREDOC" + radky[i][m.end():])
             i = indexy[k] + 1
             continue
@@ -1142,6 +1158,95 @@ def bez_textu(prikaz):
     prikaz = bez_heredocu(prikaz)
     prikaz = re.sub(r"'[^']*'", _uvozovky, prikaz)
     return re.sub(r'"(\\.|[^"\\])*"', _uvozovky, prikaz)
+
+
+# Zápis do vlastních kontrol kódem interpretu (python -c, node -e, heredoc pro python/perl…) chce stejné potvrzení
+# jako nástroj Edit (Brixyy/agent-kit#162: Edit byl zablokovaný, skript přes Bash prošel). Kontroluje se jen kód,
+# který je vidět v příkazu (-c/-e, heredoc); obsah hotového skriptu (python skript.py) pojistka nevidí.
+INTERPRET = _volani(r"(?P<nazev>((uv|poetry|pipenv|pdm|hatch|rye)[ \t]+run[ \t]+(-\S+[ \t]+)*)?"
+                    r"(python[\d.]*|pythonw|py|node(js)?|deno|bun|perl|ruby|php|lua|Rscript))(\.exe)?")
+# Volání, které zapisuje, přesouvá, maže nebo spouští jiný program. Čtení (open(p).read(), read_text,
+# readFileSync) projde; při pochybnosti (subprocess, os.system) se ptá.
+ZAPIS_KODEM = re.compile(
+    r"\.\s*(write\w*|append\w*|truncate\w*|unlink\w*|rename\w*|chmod\w*|touch|rmtree|rmdir\w*|rm\w*|remove\w*"
+    r"|copy\w*|cp\w*|move\w*|symlink\w*|hardlink\w*|link\w*|createWriteStream|syswrite)\s*\("
+    r"|(?<![\w.])(unlink|rename|truncate|system|exec\w*|spawn\w*|Popen|syswrite)\s*\("
+    r"|\b(shutil|subprocess|child_process|fileinput|os\s*\.\s*(remove|rename|replace|unlink|system|popen|exec\w*"
+    r"|spawn\w*|truncate|chmod|write|open))\b"
+    # Režim zápisu: open(p, "w"), open(p, mode="a+"), Path(p).open("wb"), File.open(p, "w"), fs.openSync(p, "w").
+    # Uvozovky i escapované (\"w\" v textu pro jq nebo echo).
+    r"|\bopen\w*\s*\(([^()]*?(,|mode\s*=))?\s*[fbr]?\\?['\"][rbtU]*[wax+][bt+]*\\?['\"]"
+    # Perl: open(F, ">soubor"), open(my $f, '>', $p), open(F, "| příkaz").
+    r"|\bopen\s*\([^()]*,\s*['\"]\s*(\+<|>|\|)"
+)
+
+
+def _do_konce_prikazu(text, od):
+    """Text jednoho příkazu od pozice do ; & | ) ` nebo nového řádku mimo uvozovky (kód v uvozovkách celý)."""
+    uvozovka, i = None, od
+    while i < len(text):
+        c = text[i]
+        if uvozovka:
+            if c == "\\" and uvozovka == '"':
+                i += 1
+            elif c == uvozovka:
+                uvozovka = None
+        elif c in "'\"":
+            uvozovka = c
+        elif c == "\\":
+            i += 1
+        elif c in ";&|)`\n" or c == "#" and (i == od or text[i - 1] in " \t"):  # i shellový komentář
+            break
+        i += 1
+    return text[od:i]
+
+
+# Cíl zápisu v kódu: jen cesta k vlastní kontrole, ne holé slovo „hooks“ (React hooks, git hooks; review #170).
+CIL_V_KODU = re.compile(r"(" + VLASTNI_KONTROLY + r"|" + HOOKS_AK + r"[\\/])", re.I)
+
+
+def _zapis_do_kontrol(kod, prikaz):
+    """Kód zapisuje do vlastní kontroly. Nastavení s hooky: složka (.claude, profil Cloudroomu, CLAUDE_CONFIG_DIR)
+    kdekoli v kódu nebo v celém příkazu (Path.home() / '.claude' / 'settings.json', cd ~/.claude && …; review #170)."""
+    if not ZAPIS_KODEM.search(kod):
+        return False
+    return bool(CIL_V_KODU.search(kod) or (
+        re.search(r"settings(\.local)?\.json", kod, re.I)
+        and re.search(r"\.claude|\.gui-cloudroom|CLAUDE_CONFIG_DIR", kod + "\n" + prikaz, re.I)
+        and re.search(r"\bhooks\b|disableAllHooks|PreToolUse|agent-kit@", kod)))
+
+
+# Příkazy, které do roury jen vypisují (grep "os.remove" pojistka.py | python …): jejich argumenty nejsou kód.
+# Ne s textem z příkazu (cat <<< "…", git log --format="…"); jq vypisuje vlastní text vždy (review #170, kolo 3).
+VYPIS_DO_ROURY = re.compile(r"\s*(sudo\s+)?(grep|egrep|fgrep|rg|git|cat|head|tail|wc|Get-Content|gc|type)(\.exe)?(\s|$)", re.I)
+VYPIS_S_TEXTEM = re.compile(r"<<<|--format|--pretty|\bformat:", re.I)
+BEZ_UVOZOVEK = re.compile(r"'[^']*'|\"(\\.|[^\"\\])*\"")
+
+
+def zapis_interpretem(prikaz, hloubka=0, cely=None):
+    """True, když kód interpretu v příkazu (-c/-e, heredoc, roura do interpretu, i uvnitř sh -c) zapisuje
+    do vlastních kontrol."""
+    cely = cely if cely is not None else prikaz
+    telesa = []
+    text = bez_heredocu(prikaz, telesa)
+    maskovany = _maskuj(text)
+    kody = []
+    for m in INTERPRET.finditer(maskovany):
+        kody.append(_do_konce_prikazu(text, m.end()))
+        # Kód z roury (echo "…" | python): posoudí se text předchozích příkazů téže roury, kromě výpisů (grep, cat…).
+        pred = maskovany[:m.start()].rstrip()
+        if pred.endswith("|") and not pred.endswith("||"):
+            bez_uvozovek = BEZ_UVOZOVEK.sub(lambda u: " " * len(u.group(0)), pred[:-1])
+            zacatek = max(bez_uvozovek.rfind(z) for z in ";&\n(") + 1
+            hranice = [zacatek] + [i + 1 for i, z in enumerate(bez_uvozovek) if z == "|" and i >= zacatek] + [len(pred)]
+            for od, do in zip(hranice, hranice[1:]):
+                usek = text[od:do].rstrip("|")
+                if not VYPIS_DO_ROURY.match(usek) or VYPIS_S_TEXTEM.search(usek):
+                    kody.append(usek)
+    kody += [telo for prvni, telo in telesa if INTERPRET.search(_maskuj(prvni))]
+    if any(_zapis_do_kontrol(k, cely) for k in kody):
+        return True
+    return hloubka < 2 and any(zapis_interpretem(t, hloubka + 1, cely) for t in obsah_spusteni(prikaz))
 
 
 def vystup(rozhodnuti, duvod):
@@ -1226,6 +1331,8 @@ def rozbor_prikazu(prikaz):
     for vzor, nazev in RIZIKOVE_PRIKAZY:
         if re.search(vzor, kontrolovany, re.IGNORECASE) or re.search(vzor, upraveny, re.IGNORECASE):
             return nazev
+    if zapis_interpretem(prikaz):
+        return "úprava pojistky nebo hooků"
     for text in (bez_heredocu(prikaz), *obsah_spusteni(prikaz)):
         popis = cli_riziko(text) or room_riziko(text)
         if popis:
