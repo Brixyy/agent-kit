@@ -4,14 +4,14 @@ Bez `--provest` jen vypíše, co by udělal; s ním maže a archivuje (jen přes
 Pro každou větev mimo výchozí:
 - otevřené PR, chráněná větev nebo cíl otevřeného PR → nechat;
 - sloučené PR → smazat (obsah je ve výchozí větvi);
-- PR zavřené bez sloučení před víc než 14 dny → smazat (obnoví tlačítko Restore branch v PR);
+- PR zavřené bez sloučení → smazat hned (obnoví tlačítko Restore branch v PR);
 - bez PR a poslední commit starší než 30 dní → značka `archiv/<větev>` na posledním commitu, ověřit,
   pak smazat; když je obsah celý ve výchozí větvi (compare ahead_by = 0), jen smazat;
 - čerstvější → nechat.
 Má-li větev po posledním PR další commity, nebo bylo PR sloučené jinam než do výchozí větve,
 posuzuje se jako větev bez PR (nové commity PR neobnoví, obsah nemusí být ve výchozí větvi).
 Návratový kód: 0 hotovo, 2 chyba API nebo špatné argumenty (výsledek je pak neúplný).
-Pravidlo: global/podrobnosti/uklid.md (Pracovní složky a větve), Brixyy/agent-kit#134.
+Pravidlo: global/podrobnosti/uklid.md (Pracovní složky a větve), Brixyy/agent-kit#134, #186.
 """
 import json
 import subprocess
@@ -20,7 +20,6 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
 UCET = "Brixyy"
-ZAVRENE_PR_DNI = 14
 BEZ_PR_DNI = 30
 NA_STRANKU = 100
 
@@ -94,10 +93,7 @@ def rozhodni(repo, vychozi, vetev, prs, cil_pr, ted):
         cislo = posledni["number"]
         if posledni.get("merged_at"):
             return "smazat", f"sloučené PR #{cislo}"
-        zavreno = _cas(posledni["closed_at"])
-        if ted - zavreno > timedelta(days=ZAVRENE_PR_DNI):
-            return "smazat", f"PR #{cislo} zavřené bez sloučení {zavreno:%Y-%m-%d}"
-        return "nechat", f"PR #{cislo} zavřené bez sloučení {zavreno:%Y-%m-%d} (méně než {ZAVRENE_PR_DNI} dní)"
+        return "smazat", f"PR #{cislo} zavřené bez sloučení {_cas(posledni['closed_at']):%Y-%m-%d}"
     if not posledni:
         proc = "bez PR"
     elif posledni["head"]["sha"] != sha:

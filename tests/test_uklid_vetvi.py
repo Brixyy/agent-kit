@@ -141,7 +141,7 @@ over("chráněná větev zůstane", akce["chranena"] == "nechat")
 over("větev s otevřeným PR zůstane", akce["otevrene-pr"] == "nechat")
 over("větev sloučeného PR se smaže", akce["sloucene-pr"] == "smazat")
 over("PR zavřené bez sloučení před 15 dny: smazat", akce["zavrene-stare"] == "smazat")
-over("PR zavřené bez sloučení před 13 dny: nechat", akce["zavrene-cerstve"] == "nechat")
+over("PR zavřené bez sloučení před 13 dny: smazat hned, bez lhůty", akce["zavrene-cerstve"] == "smazat")
 over("bez PR, commit starší 30 dní, práce mimo main: archivovat", akce["bez-pr-stara"] == "archivovat")
 over("bez PR, starší 30 dní, obsah celý v main: jen smazat", akce["bez-pr-stara-ve-main"] == "smazat")
 over("bez PR, commit mladší 30 dní: nechat", akce["bez-pr-cerstva"] == "nechat")
@@ -155,8 +155,8 @@ over("cíl otevřeného PR (i z forku) zůstane, i když je stará a bez vlastn�
      vysledek["cil-otevreneho-pr"] == ("nechat", "cíl otevřeného PR #8"))
 over("PR sloučené jinam než do výchozí větve: posoudit jako bez PR (archiv)",
      akce["slouceno-jinam"] == "archivovat" and "sloučené do cil-otevreneho-pr" in vysledek["slouceno-jinam"][1])
-over("víc PR jedné větve: rozhoduje nejnovější (zavřené před 5 dny → nechat, ne starší sloučené)",
-     akce["vice-pr"] == "nechat" and "PR #11" in vysledek["vice-pr"][1])
+over("víc PR jedné větve: rozhoduje nejnovější (PR #11 zavřené bez sloučení, ne starší sloučené)",
+     akce["vice-pr"] == "smazat" and "PR #11 zavřené bez sloučení" in vysledek["vice-pr"][1])
 over("výpis bez --provest nic nemaže ani nezakládá", gh.zapisy() == [])
 over("stáří a srovnání se ptá jen u větví bez platného PR",
      {c.rsplit("/", 1)[1] for m, c in gh.volani if "/commits/" in c} == set(COMMITY))
@@ -231,7 +231,7 @@ vystup = io.StringIO()
 with contextlib.redirect_stdout(vystup):
     kod = u.main(["demo"])
 over("výpis: krátké jméno repa, souhrn počtů, kód 0",
-     kod == 0 and f"## {REPO}: smazat 3, archivovat a smazat 3, ponechat 8" in vystup.getvalue())
+     kod == 0 and f"## {REPO}: smazat 5, archivovat a smazat 3, ponechat 6" in vystup.getvalue())
 u.gh = FalesneGh([], [])
 with contextlib.redirect_stderr(io.StringIO()):
     kody = (u.main(["--smaz", REPO]), u.main([]))
