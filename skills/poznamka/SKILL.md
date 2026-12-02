@@ -1,6 +1,7 @@
 ---
 name: poznamka
 description: Zapiš myšlenku, nápad, podnět, stížnost nebo fakt o uživateli do schránky osobního asistenta (Brixyy/asistent) a vrať se k práci. Použij vždy, když uživatel řekne „poznamenej si“, „zapamatuj si“, „podnět“, „nápad“, „stížnost“, „do asistenta“, nebo když chce změnit globální pravidla a není ve vlákně asistenta.
+user-invocable: false
 ---
 
 # Poznámka do asistenta

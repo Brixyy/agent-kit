@@ -1,6 +1,7 @@
 ---
 name: prace-workflow
-description: Podrobný postup práce na úkolu v projektech Brixyy — ticket (GitHub Issue), větev, PR, kontrola, předávka. Použij na začátku každé implementační úlohy, při zakládání PR a při přerušení práce.
+description: Podrobný postup práce na úkolu v projektech Brixyy — ticket (GitHub Issue), větev, PR, kontrola, sloučení, zápis nedokončené práce. Použij na začátku každé implementační úlohy, při zakládání PR a při přerušení práce.
+user-invocable: false
 ---
 
 # Postup práce na úkolu
@@ -33,11 +34,11 @@ description: Podrobný postup práce na úkolu v projektech Brixyy — ticket (G
 - **Sloučení** je trvale povolené, uživatele se neptej. Postup a příkazy jsou jen v `podrobnosti/riziko-a-slouceni.md`, „Sloučení PR“. Po sloučení projdi ostatní otevřená PR v repu a konflikt vyřeš nebo ohlas vlastníkovi podle `podrobnosti/orchestrace.md` (PR hlídá jeho vlastník).
 
 ## 4. Cloud vlákno
-- Cloud vlákno klonuje repo a pouští globální setup Cloudroomu z agent-kitu (`cloudroom/setup.sh`, ne soubor projektu); výsledek odevzdej jako větev + PR, předávku napiš do ticketu.
+- Cloud vlákno klonuje repo a pouští globální setup Cloudroomu z agent-kitu (`cloudroom/setup.sh`, ne soubor projektu); výsledek odevzdej jako větev + PR, stav nedokončené práce napiš do ticketu (bod 6).
 - Když `gh` přes GraphQL hlásí HTTP 403 (`gh issue list`, `gh pr view` …), použij REST: `gh api repos/Brixyy/<repo>/issues`, `gh api repos/Brixyy/<repo>/pulls`. `gh` může při 403 skončit kódem 0, kontroluj výstup (v Cloudroom cloudu neověřeno).
 
 ## 5. Když se to nedaří
 - Po dvou neúspěšných cílených pokusech zastav. Napiš: co jsi zkusil, co se stalo, 2–3 hypotézy, co navrhuješ. Polož jednu otázku.
 
-## 6. Předávka
-Při přerušení nebo konci práce použij skill `predavka` (zápis do ticketu nebo PR).
+## 6. Přerušená práce
+Nedokončenou práci zapiš komentářem do ticketu: co je hotové, co zbývá, kde je větev a PR. Historii vláken drží Cloudroom a pod-vlákna hlásí výsledek sama, žádný další soubor ani zápis není potřeba.

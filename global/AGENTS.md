@@ -52,7 +52,7 @@ Vždy upřesni úroveň: **celé portfolio** → agent-kit (`global/`), **jeden 
    - **Co se dohodne, zapiš hned:** úkol jako ticket, pravidlo projektu a trvalý souhlas do `AGENTS.md` projektu. Opakovanou chybu řeš pravidlem, kontrolou nebo skriptem.
 4. Dvakrát neúspěšná oprava → zastav se, popiš hypotézy, zeptej se. Nestav diagnostickou ani „důkazní“ infrastrukturu.
 5. Audity a průzkumy jen čtou: nic neopravuj, nenasazuj a neměň data bez souhlasu.
-6. Při přerušení nebo konci session předávka (skill `predavka`).
+6. Nedokončenou práci zapiš komentářem do ticketu (`prace-workflow`).
 7. **Osobní asistent** (`Brixyy/asistent`) drží paměť o uživateli a schránku podnětů. „Poznamenej si / podnět / nápad / stížnost“ nebo změna globálních pravidel mimo session asistenta → skill `poznamka`.
 8. **Rutiny jen jako Cloudroom Loops** (`room-cli loop`), ne rutiny Claude, `CronCreate` ani cron. **Novou jen se souhlasem uživatele:** slíbenou kontrolu navrhni a po jeho „ano“ založ. Proběhlou jednorázovou smaž (podrobnosti).
 

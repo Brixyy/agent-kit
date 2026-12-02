@@ -1,6 +1,7 @@
 ---
 name: koordinator
-description: Hlavní koordinační vlákno projektu – odpracovává zásobník úkolů podle priority, deleguje samostatné kroky do pod-vláken, hlídá PR do sloučení, nasazuje, ověřuje a archivuje hotová vlákna. Použij, když uživatel napíše /koordinator nebo chce „koordinátora“ projektu.
+description: Hlavní koordinační vlákno projektu – odpracovává zásobník úkolů podle priority, deleguje samostatné kroky do pod-vláken, hlídá PR do sloučení, nasazuje, ověřuje a archivuje hotová vlákna. Použij, když uživatel řekne „rozjeď projekt“, „!start“, „koordinuj“, „koordinátor“ nebo „odpracuj zásobník“, a také když hlavní vlákno rozděluje práci do pod-vláken.
+user-invocable: false
 ---
 
 # Koordinátor projektu
@@ -37,7 +38,7 @@ Obecný postup pro všechny projekty. **Projektová část je v `KOORDINACE.md` 
 ## Úklid a hlášení
 - Hotové vlákno (PR sloučené a ověřené, nebo výsledek v ticketu) archivuj hned: `room-cli thread archive <id>`. Pomocné větve smaž, servery zastav; zbylé větve uklidí `<klon agent-kitu>/scripts/uklid_vetvi.py`.
 - Hlášení ve stylu odpovědí: úkoly (ticket, stav, kde), vlákna jako `@thread:<id>`, neověřené jako „neověřeno“, řádek „běží N z M, připraveno X, čeká na tebe K“ (v krátkém ozvání jen když N < M a X > 0).
-- Konec nebo plný kontext: skill `predavka`, komentář do stálého issue předávek.
+- Konec nebo plný kontext: stav (co je hotové, co běží, co zbývá, kde jsou větve a PR) zapiš komentářem do stálého issue předávek.
 
 ## Šablona zadání pod-vlákna
 Vyplň každý řádek (Brixyy/agent-kit#128).

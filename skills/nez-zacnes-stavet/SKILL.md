@@ -1,6 +1,7 @@
 ---
 name: nez-zacnes-stavet
-description: Ve chvíli, kdy uživatel navrhne novou funkci, produkt nebo větší změnu, okamžitě pojmenuj 1–3 zásadní volby skryté v nápadu a postup k úplné specifikaci. Použij dřív, než začneš cokoli číst nebo programovat.
+description: Ve chvíli, kdy uživatel navrhne novou funkci, produkt nebo větší změnu (řekne „!funkce“, „chci novou funkci“, „chci appku“, „přidej funkci“, „nápad na produkt“), okamžitě pojmenuj 1–3 zásadní volby skryté v nápadu a postup k úplné specifikaci. Použij dřív, než začneš cokoli číst nebo programovat.
+user-invocable: false
 ---
 
 # Než začneš stavět

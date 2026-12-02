@@ -1,6 +1,7 @@
 ---
 name: reviewer
 description: Nezávislé review PR před sloučením jako pod-vlákno. Použij před každým sloučením PR nebo když uživatel chce druhý názor na změnu. Reviewer jen čte, nic nemění.
+user-invocable: false
 ---
 
 # Review PR jako pod-vlákno
