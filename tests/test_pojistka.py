@@ -890,6 +890,11 @@ PRIPADY += [
     (f"grep -n \"os.remove\" {_H} | python -c \"import sys; print(len(sys.stdin.read()))\"", "PROJDE"),
     (f"cat {_H} | grep -n \"open(\" | python -c \"import sys; print(sys.stdin.read())\"", "PROJDE"),
     (f"grep x y | echo \"open('{_H}','w')\" | python", "deny"),
+    # Výpis s textem z příkazu je kód (review #170, kolo 3).
+    (f"cat <<< \"open('{_H}','w').write('')\" | python", "deny"),
+    (f"head -1 <<< \"open('{_H}','w').write('')\" | python", "deny"),
+    (f"git log -1 --format=\"open('{_H}','w').write('')\" | python", "deny"),
+    (f"jq -rn '\"open(\\\"{_H}\\\",\\\"w\\\")\"' | python", "deny"),
 ]
 
 # Dotazy na Cloudroom (archivace vlákna, smazání Loopu) nahradí odpověď z testu.

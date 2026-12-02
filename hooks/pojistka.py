@@ -1174,7 +1174,8 @@ ZAPIS_KODEM = re.compile(
     r"|\b(shutil|subprocess|child_process|fileinput|os\s*\.\s*(remove|rename|replace|unlink|system|popen|exec\w*"
     r"|spawn\w*|truncate|chmod|write|open))\b"
     # Režim zápisu: open(p, "w"), open(p, mode="a+"), Path(p).open("wb"), File.open(p, "w"), fs.openSync(p, "w").
-    r"|\bopen\w*\s*\(([^()]*?(,|mode\s*=))?\s*[fbr]?['\"][rbtU]*[wax+][bt+]*['\"]"
+    # Uvozovky i escapované (\"w\" v textu pro jq nebo echo).
+    r"|\bopen\w*\s*\(([^()]*?(,|mode\s*=))?\s*[fbr]?\\?['\"][rbtU]*[wax+][bt+]*\\?['\"]"
     # Perl: open(F, ">soubor"), open(my $f, '>', $p), open(F, "| příkaz").
     r"|\bopen\s*\([^()]*,\s*['\"]\s*(\+<|>|\|)"
 )
@@ -1216,7 +1217,9 @@ def _zapis_do_kontrol(kod, prikaz):
 
 
 # Příkazy, které do roury jen vypisují (grep "os.remove" pojistka.py | python …): jejich argumenty nejsou kód.
-VYPIS_DO_ROURY = re.compile(r"\s*(sudo\s+)?(grep|egrep|fgrep|rg|git|cat|head|tail|wc|jq|Get-Content|gc|type)(\.exe)?(\s|$)", re.I)
+# Ne s textem z příkazu (cat <<< "…", git log --format="…"); jq vypisuje vlastní text vždy (review #170, kolo 3).
+VYPIS_DO_ROURY = re.compile(r"\s*(sudo\s+)?(grep|egrep|fgrep|rg|git|cat|head|tail|wc|Get-Content|gc|type)(\.exe)?(\s|$)", re.I)
+VYPIS_S_TEXTEM = re.compile(r"<<<|--format|--pretty|\bformat:", re.I)
 BEZ_UVOZOVEK = re.compile(r"'[^']*'|\"(\\.|[^\"\\])*\"")
 
 
@@ -1238,7 +1241,7 @@ def zapis_interpretem(prikaz, hloubka=0, cely=None):
             hranice = [zacatek] + [i + 1 for i, z in enumerate(bez_uvozovek) if z == "|" and i >= zacatek] + [len(pred)]
             for od, do in zip(hranice, hranice[1:]):
                 usek = text[od:do].rstrip("|")
-                if not VYPIS_DO_ROURY.match(usek):
+                if not VYPIS_DO_ROURY.match(usek) or VYPIS_S_TEXTEM.search(usek):
                     kody.append(usek)
     kody += [telo for prvni, telo in telesa if INTERPRET.search(_maskuj(prvni))]
     if any(_zapis_do_kontrol(k, cely) for k in kody):
