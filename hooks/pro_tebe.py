@@ -1,8 +1,8 @@
-"""Stop: delší závěrečná zpráva musí končit řádky `👉 …` a `💡 …` (output style `pro-tebe`).
+"""Stop: delší závěrečná zpráva musí končit tabulkou s řádky 👉 Na tobě a ⏳ Dělám dál (output style `pro-tebe`).
 
 Uživatel 14. 11. 2026 (Brixyy/agent-kit#31): v session je moc obsahu a část „pro mě“ zapadne.
 Jen když je zapnutý styl STYL: zprávu delší než LIMIT znaků bez těchto řádků na konci vrátí jednou agentovi,
-aby 3 řádky na konci doplnil (bez opakování podrobností). Zpráva začínající kódem nebo JSON projde.
+aby tabulku na konci doplnil (bez opakování podrobností). Zpráva začínající kódem nebo JSON projde.
 Podruhé (stop_hook_active) už pustí, aby se agent nezacyklil. Při jakékoli chybě pustí.
 Nastavení stylu se čte z CLAUDE_CONFIG_DIR (Cloudroom dává každému účtu vlastní složku), jinak z ~/.claude.
 Test: python -I tests/test_pro_tebe.py
@@ -11,14 +11,15 @@ import json
 import os
 import sys
 
-LIMIT = 500  # kratší odpověď (krátká otázka, potvrzení) tři řádky na konci nepotřebuje
-KONEC = 4  # tolik posledních neprázdných řádků se hledá (👉, volitelná Příležitost, Dělám dál)
+LIMIT = 500  # kratší odpověď (krátká otázka, potvrzení) tabulku na konci nepotřebuje
+KONEC = 5  # tolik posledních neprázdných řádků se hledá (záhlaví, oddělovač, 👉, volitelná 💡 Příležitost, ⏳ Dělám dál)
 STYL = "agent-kit:Pro tebe"  # hodnota outputStyle; jinde (cloudové rutiny, jiný styl) hook nic nevynucuje
 
 DUVOD = (
-    "Závěrečná zpráva nekončí třemi řádky stylu. Napiš teď jen krátký doplněk: "
-    "řádek začínající 👉 (co čeká na uživatele, nebo „nic“), volitelně řádek 💡 Příležitost a řádek "
-    "💡 Dělám dál (co, nebo „nic“). Podrobnosti neopakuj, jsou výše. Nic dalšího nedělej."
+    "Závěrečná zpráva nekončí tabulkou stylu. Napiš teď jen krátký doplněk: prázdný řádek, záhlaví `| | |` "
+    "a `|---|---|`, pak řádky `| 👉 **Na tobě** | … |` (co čeká na uživatele, nebo „nic“), volitelně "
+    "`| 💡 **Příležitost** | … |` a `| ⏳ **Dělám dál** | … |` (co, nebo „nic“). Podrobnosti neopakuj, "
+    "jsou výše. Nic dalšího nedělej."
 )
 
 
@@ -46,8 +47,9 @@ def aktivni_styl(cwd):
 
 def ma_ramecek(text):
     radky = [r.strip() for r in text.splitlines() if r.strip()]
-    konec = radky[-KONEC:]
-    if any(r.startswith("👉") for r in konec) and any(r.startswith("💡") for r in konec):
+    konec = [r.lstrip("|* ") for r in radky[-KONEC:] if r.startswith("|")]
+    oddelovac = any(r.startswith(("---", ":--")) for r in konec)  # bez něj Markdown tabulku nevykreslí
+    if oddelovac and any(r.startswith("👉") for r in konec) and any(r.startswith("⏳") for r in konec):
         return True
     for radek in text.splitlines():
         radek = radek.strip()

@@ -127,6 +127,18 @@ def postav():
     commit(k["nova"], "h.txt", "nová\n", pred=timedelta(hours=1))
     k["chybi"] = kopie(r, "chybi", "k-chybi")
     shutil.rmtree(k["chybi"])
+    k["nesledovane"] = kopie(r, "nesledovane", "k-nesledovane")
+    g(k["nesledovane"], "config", "status.showUntrackedFiles", "no")  # repo skrývá nové soubory
+    zapis(os.path.join(k["nesledovane"], "nova.txt"), "nový soubor\n")
+    k["skryte"] = kopie(r, "skryte", "k-skryte")
+    g(k["skryte"], "update-index", "--skip-worktree", "a.txt")
+    zapis(os.path.join(k["skryte"], "a.txt"), "úprava skrytá před gitem\n")
+    k["build_v_datech"] = kopie(r, "build_v_datech", "k-build-v-datech")
+    zapis(os.path.join(k["build_v_datech"], "_local", "build", "vysledek.csv"), "1\n")
+    k["zamcena"] = kopie(r, "zamcena", "k-zamcena")
+    g(r, "worktree", "lock", k["zamcena"])
+    shutil.rmtree(k["zamcena"])
+    k["pozdni"] = kopie(r, "pozdni", "k-pozdni")
     k["odpojena"] = kopie(r, "odpojena")
     sha["odpojena"] = commit(k["odpojena"], "i.txt", "odpojená\n", pred=timedelta(days=40))
     vlakna = [{"id": "thr_zive", "environmentPath": k["zive"], "archivedAt": None},
@@ -155,7 +167,7 @@ v = u.uklid_repa(r, False, TED, vlakna, prostredi)
 vys = radky(v)
 over("výpis nic nezmění (větve, značky, kopie, prostředí)",
      g(r, "for-each-ref", "--format=%(refname) %(objectname)") == pred_vypisem
-     and all(os.path.isdir(c) for n, c in k.items() if n != "chybi") and not smazana_prostredi)
+     and all(os.path.isdir(c) for n, c in k.items() if n not in ("chybi", "zamcena")) and not smazana_prostredi)
 over("výpis: sloučená squashem → smazat", vys[("vetev", "squash")] == ("smazat", "obsah je v main (sloučeno squashem)"))
 over("výpis: sloučené PR (merge-tree nestačí) → smazat", vys[("vetev", "pr")] == ("smazat", "sloučené PR #7"))
 over("výpis: předek main → smazat", vys[("vetev", "predek")][0] == "smazat")
@@ -173,12 +185,24 @@ over("výpis: kopie s ignorovanými daty → nechat",
 over("výpis: kopie s commitem 3 dny → archivovat", vys[("kopie", "archiv")][0] == "archivovat")
 over("výpis: kopie s commitem 1 h → nechat", vys[("kopie", "nova")][0] == "nechat")
 over("výpis: chybějící složka → prune", vys[("kopie", "chybi")][0] == "prune")
+over("výpis: nový soubor při status.showUntrackedFiles=no → nechat",
+     vys[("kopie", "nesledovane")] == ("nechat", "neuložené změny"))
+over("výpis: úprava souboru se skip-worktree → nechat",
+     vys[("kopie", "skryte")][1] == "soubory skryté před gitem (skip-worktree, assume-unchanged)")
+over("výpis: build/ uvnitř ignorovaných dat → nechat",
+     vys[("kopie", "build_v_datech")] == ("nechat", "ignorované soubory, které nejdou obnovit"))
+over("výpis: zamčená kopie s chybějící složkou → nechat (ne prune)", vys[("kopie", "zamcena")] == ("nechat", "zamčená kopie"))
 over("výpis: odpojená HEAD se starým commitem → archivovat", vys[("kopie", "odpojena")][0] == "archivovat")
 over("výpis: větev odstraňované kopie se posoudí (ne „checkoutnutá“)", vys[("vetev", "k-hotova")][0] == "smazat")
 over("výpis: hlásí smazání záznamů prostředí jen u odstraněných kopií",
      {co for druh, co, *_ in v.radky if druh == "prostredi"} == {"env_hotova", "env_chybi"})
 
+over("výpis bez seznamu prostředí: kopie nechá", all(
+    a == "nechat" for d, co, a, *_ in u.uklid_repa(r, False, TED, vlakna, None).radky if d == "kopie" and a != "prune"))
+
 # --- Provedení ---
+# Těsně před odstraněním se vlákna čtou znovu: mezitím vzniklé vlákno v kopii „pozdni“ ji ochrání.
+u.room_vlakna = lambda: vlakna + [{"id": "thr_pozdni", "environmentPath": k["pozdni"], "archivedAt": None}]
 v = u.uklid_repa(r, True, TED, vlakna, prostredi)
 vys = radky(v)
 over("provedení bez chyb", not v.chyby)
@@ -192,6 +216,12 @@ over("čerstvá, uložená a větev špinavé kopie zůstaly",
      all(ref(r, f"refs/heads/{n}") for n in ("cerstva", "ulozena", "k-spinava", "k-zive", "k-data", "k-nova")))
 over("kopie s neuloženými změnami, živého vlákna, s daty a nová zůstaly",
      all(os.path.isdir(k[n]) for n in ("spinava", "zive", "data", "nova")))
+over("nový soubor při skrytém hlášení a úprava se skip-worktree zůstaly",
+     os.path.isfile(os.path.join(k["nesledovane"], "nova.txt")) and os.path.isfile(os.path.join(k["skryte"], "a.txt")))
+over("zamčená kopie zůstala v seznamu kopií", "zamcena" in g(r, "worktree", "list"))
+over("vlákno vzniklé během běhu: kopie zůstala i s větví",
+     os.path.isdir(k["pozdni"]) and ref(r, "refs/heads/k-pozdni") is not None
+     and radky(v)[("kopie", "pozdni")] == ("nechat", "používá ji neuzavřené vlákno"))
 with open(os.path.join(k["spinava"], "a.txt"), encoding="utf-8") as f:
     over("neuložená práce nedotčena", f.read() == "rozdělaná práce\n")
 over("hotová kopie odstraněna a její větev smazána",
@@ -205,6 +235,25 @@ over("chybějící kopie pročištěna", "chybi" not in g(r, "worktree", "list")
 over("smazány jen záznamy prostředí odstraněných kopií (ne hlavní složky ani řízené)",
      sorted(smazana_prostredi) == ["env_chybi", "env_hotova"])
 over("značky jen lokálně: repo nemá žádný remote", g(r, "remote") == "")
+g(r, "branch", "posunuta", sha["predek"])
+puvodni_git_text = u.git_text
+
+
+def posun_pred_smazanim(repo, *args):
+    if args[:2] == ("update-ref", "-d") and args[2] == "refs/heads/posunuta":
+        g(r, "branch", "-f", "posunuta", "cerstva")  # někdo mezitím větev posunul
+    return puvodni_git_text(repo, *args)
+
+
+u.git_text = posun_pred_smazanim
+v = u.uklid_repa(r, True, TED, vlakna, prostredi)
+u.git_text = puvodni_git_text
+over("větev posunutá mezi posouzením a smazáním zůstala", ref(r, "refs/heads/posunuta") == sha["cerstva"]
+     and radky(v)[("vetev", "posunuta")][0] == "chyba")
+g(r, "tag", "stejne-jmeno", sha["predek"])
+g(r, "branch", "stejne-jmeno", sha["cerstva"])
+over("větev se jménem jako značka se posoudí pod svým jménem",
+     radky(u.uklid_repa(r, False, TED, vlakna, prostredi))[("vetev", "stejne-jmeno")][0] == "nechat")
 
 # --- room-cli nedostupné ---
 smazana_prostredi.clear()
@@ -217,10 +266,11 @@ vetev(r, "sloucena", "j.txt", "j\n", timedelta(days=60))
 commit(r, "j.txt", "j\n", pred=timedelta(days=59))  # stejný obsah v main (jako squash) → merge-tree
 hotova = kopie(r, "hotova", "k-hotova")
 u.gh_sloucene = lambda cesta: None
+u.room_vlakna = lambda: None
 v = u.uklid_repa(r, True, TED, None, None)
 vys = radky(v)
 over("bez room-cli: čistou kopii nemaže", os.path.isdir(hotova)
-     and vys[("kopie", "hotova")] == ("nechat", "room-cli nedostupné (nejde ověřit vlákna)"))
+     and vys[("kopie", "hotova")] == ("nechat", "room-cli nedostupné (nejde ověřit vlákna a prostředí)"))
 over("bez room-cli: nesloučenou starou větev nechá", ref(r, "refs/heads/stara") == sha_stara
      and ref(r, "refs/tags/archiv/stara") is None)
 over("bez room-cli: větev s obsahem v main smaže", ref(r, "refs/heads/sloucena") is None)
@@ -228,7 +278,7 @@ over("bez room-cli: větev kopie zůstala", ref(r, "refs/heads/k-hotova") is not
 
 # --- Prázdné složky Cloudroomu ---
 koren = os.path.join(TMP, ".gui-cloudroom", "plugins", "environment-git-worktree", "host-data", "worktrees")
-for jmeno in ("thr_aaa-1", "thr_bbb-1", "thr_ccc-1", ".spare-1"):
+for jmeno in ("thr_aaa-1", "thr_bbb-1", "thr_ccc-1", "thr_ddd-1", ".spare-1"):
     os.makedirs(os.path.join(koren, jmeno, "repo"))
 zapis(os.path.join(koren, "thr_ccc-1", "repo", "soubor.txt"), "x\n")
 vlakna = [{"id": "thr_aaa", "archivedAt": 1, "environmentPath": os.path.join(koren, "thr_aaa-1", "repo")},
@@ -237,6 +287,7 @@ v = u.slozky_cloudroomu(False, None)
 over("složky Cloudroomu bez room-cli: nic", all(r_[2] == "nechat" for r_ in v.radky) and os.path.isdir(koren + "/thr_aaa-1"))
 v = u.slozky_cloudroomu(True, vlakna)
 over("prázdná složka archivovaného vlákna smazána", not os.path.exists(os.path.join(koren, "thr_aaa-1")))
+over("prázdná složka vlákna, které v seznamu chybí, zůstala", os.path.isdir(os.path.join(koren, "thr_ddd-1")))
 over("prázdná složka s neuzavřeným vláknem zůstala", os.path.isdir(os.path.join(koren, "thr_bbb-1", "repo")))
 over("složka se souborem a .spare zůstaly", os.path.isfile(os.path.join(koren, "thr_ccc-1", "repo", "soubor.txt"))
      and os.path.isdir(os.path.join(koren, ".spare-1")))

@@ -13,11 +13,13 @@
 - **Local thread na PC** (Windows 11): tvůj shell je Git Bash, ale příkaz, který má spustit uživatel, piš v PowerShellu (blok `powershell`, cesty `C:\...`). Projekty jsou v `C:\Users\<uživatel>\Dev`.
 
 ## Tvar odpovědí
-- Česky, krátce a pro laika. Na konci každého delšího hlášení jsou tyto řádky (Příležitost jen když je):
+- Česky, krátce a pro laika. Na konci každého delšího hlášení je tato tabulka (před ní prázdný řádek, svislítko v textu jako `\|`):
 ```
-👉 <co čeká na uživatele, nebo „nic“>
-💡 `Příležitost` <rychlejší, přesnější nebo levnější cesta k cíli s doporučením; jen když ji vidíš>
-💡 `Dělám dál` <co doběhne v tomto tahu, nebo „nic“>
+| | |
+|---|---|
+| 👉 **Na tobě** | <co čeká na uživatele, nebo „nic“> |
+| 💡 **Příležitost** | <rychlejší, přesnější nebo levnější cesta k cíli s doporučením; řádek jen když ji vidíš> |
+| ⏳ **Dělám dál** | <co doběhne v tomto tahu, nebo „nic“> |
 ```
 - Rozhodnutí pro uživatele dej jako klikací otázku (nástroj pro otázky s volbami, v Claude Code AskUserQuestion): doporučená volba první, bez interních pojmů, aby dávala smysl i bez čtení předchozích zpráv. V sérii bodů „3 z 5: název“.
 

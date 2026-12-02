@@ -10,13 +10,16 @@ Obsah je ve výchozí větvi, když: commit je její předek; nebo je hlavou slo
 nebo `git merge-tree --write-tree <výchozí> <commit>` dá strom výchozí větve (sloučení squashem).
 
 Pracovní kopie (`git worktree list`, kromě hlavní složky):
-- chybějící složka → `git worktree prune`;
+- zamčená (`git worktree lock`) → nechat; chybějící složka → `git worktree prune`;
 - kopie Cloudroomu (`.gui-cloudroom/…/worktrees/`) → nechat, uklízí je Cloudroom;
-- bez `room-cli` → nechat (nejde ověřit, že ji nepoužívá vlákno); zamčená → nechat;
-- používá ji neuzavřené vlákno Cloudroomu (`environmentPath`, `archivedAt` null) → nechat;
-- neuložené změny (`git status --porcelain`) → nechat;
+- bez `room-cli` (seznam vláken nebo prostředí) → nechat (nejde ověřit, že ji nepoužívá vlákno);
+- používá ji neuzavřené vlákno Cloudroomu (`environmentPath`, `archivedAt` null) → nechat; s `--provest` se to
+  ověří znovu těsně před odstraněním (stav Cloudroomu se čte pro každé repo zvlášť);
+- neuložené změny (`git status --porcelain --untracked-files=normal`) nebo soubory skryté před gitem
+  (skip-worktree, assume-unchanged) → nechat;
 - ignorované soubory, které nejdou znovu vytvořit (třeba `_local/`, `.backups/`; ne `node_modules`, `.venv`,
-  `.next`, mezipaměti a `.env*` shodné s hlavní složkou) → nechat, `git worktree remove` by je smazal;
+  `.next`, mezipaměti a `.env*` shodné s hlavní složkou; rozhoduje název ignorované položky) → nechat,
+  `git worktree remove` by je smazal;
 - obsah ve výchozí větvi → `git worktree remove`; jinak commit mladší 24 h → nechat; jinak značka
   `archiv/<větev>` (u odpojené HEAD `archiv/wt-<složka>`), ověřit, `git worktree remove`;
 - po odstranění (i po `prune`) se smaže záznam neřízeného prostředí Cloudroomu se stejnou cestou
@@ -26,10 +29,11 @@ Větve (`refs/heads` kromě výchozí a větví checkoutnutých v ponechané kop
 - obsah ve výchozí větvi → `git branch -D`;
 - větev uložené práce Cloudroomu (`branchName` neodstraněného prostředí) → nechat;
 - bez `room-cli` → nechat (nejde ověřit předchozí bod);
-- poslední commit starší 30 dní → značka `archiv/<větev>`, ověřit, `git branch -D`; čerstvější → nechat.
+- poslední commit starší 30 dní → značka `archiv/<větev>`, ověřit, smazat; čerstvější → nechat.
+Větev se maže `git update-ref -d <větev> <posouzený commit>`: posunula-li se mezitím, smazání selže.
 Značky `archiv/*` jen lokálně (žádný push); existující značka na jiném commitu → přípona `-2`, `-3`…
-Nakonec prázdné složky `host-data/worktrees/thr_*` Cloudroomu (bez jediného souboru), jejichž vlákna jsou
-všechna archivovaná, smaže (`os.rmdir`, neprázdnou složku smazat nejde).
+Nakonec prázdné složky `host-data/worktrees/thr_*` Cloudroomu (bez jediného souboru), jejichž vlákno je v seznamu
+Cloudroomu archivované a žádné neuzavřené vlákno v nich nemá prostředí, smaže (`os.rmdir`, neprázdnou složku smazat nejde).
 Návratový kód: 0 hotovo, 2 chyba nebo špatné argumenty (výsledek je pak neúplný, ostatní repa proběhla).
 Pravidlo: global/podrobnosti/uklid.md (Pracovní složky a větve), Brixyy/agent-kit#169.
 """
@@ -219,12 +223,14 @@ def kopie(repo):
 def neobnovitelne(cesta, hlavni):
     """Ignorované soubory kopie, které nejdou znovu vytvořit (a `remove` by je smazal)."""
     vysledek = []
-    for radek in git_text(cesta, "status", "--porcelain", "-z", "--ignored").split("\0"):
+    for radek in git_text(cesta, "status", "--porcelain", "-z", "--ignored", "--untracked-files=normal").split("\0"):
         if not radek.startswith("!! "):
             continue
         rel = radek[3:].rstrip("/")
         casti = rel.split("/")
-        if any(c in OBNOVITELNE for c in casti) or rel.endswith(OBNOVITELNE_PRIPONY) \
+        # Rozhoduje název ignorované položky (git hlásí nejvyšší ignorovanou složku), ne složka nad ní:
+        # `_local/build/` je ignorované `_local`, tedy data.
+        if casti[-1] in OBNOVITELNE or rel.endswith(OBNOVITELNE_PRIPONY) \
                 or os.path.normpath(rel) == LOKALNI_NASTAVENI:
             continue
         jmeno = casti[-1]
@@ -257,23 +263,33 @@ def zive_cesty(vlakna):
             if not v.get("archivedAt") and v.get("environmentPath")]
 
 
+def zive_vlakno(cesta, zive):
+    cesta = norm(cesta)
+    return next((i for p, i in zive if pod(p, cesta)), None)
+
+
 def rozhodni_kopii(repo, k, hlavni, zive, okamzik):
-    """(akce, důvod, detail) pro jednu kopii; akce = prune / nechat / smazat / archivovat."""
+    """(akce, důvod, detail) pro jednu kopii; akce = prune / nechat / smazat / archivovat.
+    `zive` je None, když room-cli nejde použít (vlákna nebo prostředí)."""
+    if k.get("locked"):
+        return "nechat", "zamčená kopie", ""
     if k.get("prunable") or not os.path.isdir(k["cesta"]):
         return "prune", "složka chybí", ""
     if je_cloudroom(k["cesta"]):
         return "nechat", "kopie Cloudroomu (uklízí ji Cloudroom)", ""
     if zive is None:
-        return "nechat", "room-cli nedostupné (nejde ověřit vlákna)", ""
-    if k.get("locked"):
-        return "nechat", "zamčená kopie", ""
-    cesta = norm(k["cesta"])
-    vlakno = next((i for p, i in zive if pod(p, cesta)), None)
+        return "nechat", "room-cli nedostupné (nejde ověřit vlákna a prostředí)", ""
+    vlakno = zive_vlakno(k["cesta"], zive)
     if vlakno:
         return "nechat", "používá ji neuzavřené vlákno", vlakno
-    zmeny = git_text(k["cesta"], "status", "--porcelain").splitlines()
+    # Nesledované soubory vždy, i když repo má status.showUntrackedFiles=no (`worktree remove` by je smazal).
+    zmeny = git_text(k["cesta"], "status", "--porcelain", "--untracked-files=normal").splitlines()
     if zmeny:
         return "nechat", "neuložené změny", f"{len(zmeny)} souborů"
+    # Soubory skryté před `git status` (skip-worktree, assume-unchanged): jejich úpravy status neukáže.
+    skryte = [r[2:] for r in git_text(k["cesta"], "ls-files", "-v").splitlines() if r[:1] == "S" or r[:1].islower()]
+    if skryte:
+        return "nechat", "soubory skryté před gitem (skip-worktree, assume-unchanged)", ", ".join(skryte[:5])
     data = neobnovitelne(k["cesta"], hlavni)
     if data:
         return "nechat", "ignorované soubory, které nejdou obnovit", ", ".join(data[:5])
@@ -305,7 +321,8 @@ def uklid_repa(cesta, provest, okamzik, vlakna, prostredi):
             v.pridej("repo", "git fetch", "varovani", "fetch selhal, výchozí větev může být zastaralá",
                      posledni[-1] if posledni else "")
     repo = Repo(cesta, gh_sloucene(cesta))
-    zive = zive_cesty(vlakna) if vlakna is not None else None
+    # Bez seznamu prostředí by po odstranění kopie zůstal její záznam a Cloudroom by ji dál nabízel.
+    zive = zive_cesty(vlakna) if vlakna is not None and prostredi is not None else None
     hlavni, ostatni = kopie(cesta)
     obsazene = {hlavni["vetev"]} if hlavni["vetev"] else set()
     prune = []
@@ -321,6 +338,14 @@ def uklid_repa(cesta, provest, okamzik, vlakna, prostredi):
             prune.append(k)
             continue
         if provest and akce in ("smazat", "archivovat"):
+            # Běh trvá minuty: těsně před odstraněním znovu ověřit, že kopii mezitím nezačalo používat vlákno.
+            cerstva = room_vlakna()
+            vlakno = "room-cli nedostupné" if cerstva is None else zive_vlakno(k["cesta"], zive_cesty(cerstva))
+            if vlakno:
+                v.pridej("kopie", k["cesta"], "nechat", "používá ji neuzavřené vlákno", vlakno)
+                if k["vetev"]:
+                    obsazene.add(k["vetev"])
+                continue
             try:
                 if akce == "archivovat":
                     detail += f", značka {repo.archivuj(k['vetev'] or 'wt-' + os.path.basename(k['cesta']), k['sha'])}"
@@ -362,7 +387,7 @@ def uklid_vetvi(repo, obsazene, prostredi, provest, okamzik, v):
     ulozene = None if prostredi is None else {e.get("branchName") for e in prostredi
                                               if e.get("branchName") and e.get("environmentProviderId") == "git-worktree"}
     vetve = git_text(repo.cesta, "for-each-ref", "refs/heads",
-                     "--format=%(refname:short)%00%(objectname)%00%(committerdate:unix)").splitlines()
+                     "--format=%(refname:lstrip=2)%00%(objectname)%00%(committerdate:unix)").splitlines()
     for radek in vetve:
         jmeno, sha, cas = radek.split("\0")
         if jmeno == repo.vychozi:
@@ -387,7 +412,8 @@ def uklid_vetvi(repo, obsazene, prostredi, provest, okamzik, v):
             try:
                 if akce == "archivovat":
                     detail += f", značka {repo.archivuj(jmeno, sha)}"
-                git_text(repo.cesta, "branch", "-D", jmeno)
+                # Jako `git branch -D`, ale jen když větev pořád míří na posouzený commit.
+                git_text(repo.cesta, "update-ref", "-d", f"refs/heads/{jmeno}", sha)
             except Chyba as e:
                 v.chyby.append(f"větev {jmeno}: {e}")
                 v.pridej("vetev", jmeno, "chyba", duvod, f"{detail}; {e}")
@@ -413,8 +439,11 @@ def slozky_cloudroomu(provest, vlakna):
             v.pridej("slozka", jmeno, "nechat", "room-cli nedostupné (nejde ověřit vlákna)")
             continue
         cesta = norm(slozka)
-        zive = [t["id"] for t in vlakna if not t.get("archivedAt") and (
-            t.get("id") == shoda.group(1) or (t.get("environmentPath") and pod(norm(t["environmentPath"]), cesta)))]
+        if not any(t.get("id") == shoda.group(1) and t.get("archivedAt") for t in vlakna):
+            v.pridej("slozka", jmeno, "nechat", "vlákno složky není archivované (nebo chybí v seznamu)")
+            continue
+        zive = [t["id"] for t in vlakna if not t.get("archivedAt") and t.get("environmentPath")
+                and pod(norm(t["environmentPath"]), cesta)]
         if zive:
             v.pridej("slozka", jmeno, "nechat", "neuzavřené vlákno", ", ".join(zive))
             continue
@@ -487,12 +516,13 @@ def main(argv):
         print(f"CHYBA: {e}", file=sys.stderr)
         return 2
     okamzik = ted()
-    vlakna, prostredi = room_vlakna(), room_prostredi()
     print("Jen výpis (bez --provest se nic nemaže).\n" if not provest else "")
-    if vlakna is None:
-        print("room-cli nedostupné: kopie a nesloučené větve se nechají.\n")
     chyba = False
     for cesta in cesty:
+        # Čerstvý stav Cloudroomu pro každé repo: běh trvá minuty a vlákna mezitím vznikají.
+        vlakna, prostredi = room_vlakna(), room_prostredi()
+        if vlakna is None or prostredi is None:
+            print("VAROVÁNÍ: room-cli nedostupné (vlákna nebo prostředí): kopie a nesloučené větve se nechají.\n")
         try:
             v = uklid_repa(cesta, provest, okamzik, vlakna, prostredi)
         except Chyba as e:
@@ -501,7 +531,7 @@ def main(argv):
             continue
         print(souhrn(v, provest, podrobne))
         chyba |= bool(v.chyby)
-    v = slozky_cloudroomu(provest, vlakna)
+    v = slozky_cloudroomu(provest, room_vlakna())
     if v.radky:
         print(souhrn(v, provest, podrobne))
     chyba |= bool(v.chyby)
