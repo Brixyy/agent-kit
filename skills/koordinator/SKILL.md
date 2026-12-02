@@ -22,7 +22,7 @@ Obecný postup pro všechny projekty. **Projektová část je v `KOORDINACE.md` 
 
 ## Delegace
 - `room-cli thread spawn --parent-self --project "$ROOM_PROJECT_ID" --new-environment worktree --provider claude-code --model claude-sonnet-5-5 --reasoning-level high --title "<č>: <název>" --prompt-file <zadání>`; zadání česky, úplné, podle šablony níže, soubor do `$ROOM_THREAD_STORAGE`.
-- **5 a více dětí nebo těžký build:** místo `--new-environment worktree` použij `--machine cloud --provider claude-code --model claude-sonnet-5-5 --base-branch <pushnutá větev>`; Local děti sdílejí CPU uživatele. Strop v `KOORDINACE.md` proto zvlášť pro Local a Cloud.
+- **5 a více dětí nebo těžký build:** místo `--new-environment worktree` použij `--machine cloud --provider claude-code --model claude-sonnet-5-5 --reasoning-level high --base-branch <pushnutá větev>`; Local děti sdílejí CPU uživatele. Strop v `KOORDINACE.md` proto zvlášť pro Local a Cloud.
 - Dva zapisující agenti nikdy nemění tytéž soubory. Drobnosti s nízkým rizikem jdou jednomu vláknu do jednoho PR (`podrobnosti/cekani-a-rychlost.md`, „Drobnosti v jednom PR“).
 - **Těžké úlohy jen v CI** (`podrobnosti/cekani-a-rychlost.md`, „Těžké testy při souběžných sessions jen v CI“): do zadání napiš, co smí vlákno pustit lokálně a co nechá na CI.
 - **Pod-vlákno nezakládá další vlákna.** Nahlásí PR; review pouštíš ty jako samostatné dítě nad číslem PR (skill `reviewer`).
