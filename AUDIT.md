@@ -10,7 +10,7 @@ Projektová část skillu `audit` (`skills/audit/SKILL.md`). Repo je veřejné: 
 - **Upozornění uživateli:** krátkou zprávu za celé portfolio posílá společná rutina do Telegramu (bot asistenta).
 
 ## Přístupy (jen čtení)
-- **Kód a kontroly:** pod-vlákno s `--new-environment worktree --base-branch origin/main` na pevném commitu; po auditu ho archivuj.
+- **Kód a kontroly:** pod-vlákno s `--new-environment worktree --base-branch <commit z pevného bodu>`; po auditu ho archivuj.
 - **Nainstalovaná kopie pluginu:** verze v cache Claude Code proti `version` v `.claude-plugin/plugin.json` (`python -I tests/overit_plugin.py <složka pluginu>`).
 - **Tajemství:** `.env*` neotvírat ani negrepovat. Úniky hledat přes upozornění GitHubu: `gh api repos/Brixyy/agent-kit/secret-scanning/alerts`.
 

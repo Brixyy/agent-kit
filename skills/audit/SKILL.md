@@ -20,7 +20,7 @@ Audit odpovídá na tři otázky: **Míří aplikace tam, kam má? Funguje oprav
 - **Důkaz u každého nálezu:** `soubor:řádek`, dotaz a jeho výsledek, příkaz a výstup nebo snímek. Bez důkazu je nález „neověřeno“ a nesmí mezi kritické.
 - **Pevný bod:** na začátku zapiš commit (`git rev-parse origin/<hlavní větev>`), datum a čas měření. Všechno se vztahuje k němu.
 - Snímek a čísla z produkce ber aktuálně, ne z paměti ani starších zpráv.
-- **Kontroly kódu** (instalace, lint, testy) pouštěj v pod-vlákně s `--new-environment worktree` na pevném commitu (`--base-branch`), ne v pracovním checkoutu; hotové vlákno archivuj, kopii smaže Cloudroom (`podrobnosti/uklid.md`).
+- **Kontroly kódu** (instalace, lint, testy) pouštěj v pod-vlákně s `--new-environment worktree` na pevném commitu (`--base-branch <commit>`), ne v pracovním checkoutu; hotové vlákno archivuj, kopii smaže Cloudroom (`podrobnosti/uklid.md`).
 - **Produkční UI jen procházej:** nemačkej nic, co odesílá, spouští nebo mění (formuláře, spuštění AI, exporty, nastavení). Stejný zákaz dej do zadání každého vlákna, které UI ověřuje.
 - **Tajemství:** `.env` ani podobné soubory neotvírej a negrepuj; stav přepínačů zjišťuj jen způsobem z `AUDIT.md`.
 
