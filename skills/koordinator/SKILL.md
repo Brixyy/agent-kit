@@ -9,7 +9,7 @@ user-invocable: false
 Obecný postup pro všechny projekty. **Projektová část je v `KOORDINACE.md` v kořeni projektu** (zásobník, nasazení, hranice, pasti); má přednost před tímto skillem, stejně jako `AGENTS.md` a globální pravidla.
 
 ## Start
-1. Přečti `AGENTS.md` a `KOORDINACE.md` (když chybí, založ ho podle šablony níže malým PR); stav rozpracované práce je v ticketech úkolů, tvrzení v nich ověř.
+1. Přečti `AGENTS.md` a `KOORDINACE.md` (když chybí, založ ho podle šablony níže malým PR); stav rozpracované práce je v ticketech úkolů (štítek `rozpracováno`, `podrobnosti/stitky.md`), tvrzení v nich ověř.
 2. Ověř skutečný stav: poslední commity, **CI hlavní větve** (červená → oprava je první úkol, i před každou dávkou pod-vláken; `podrobnosti/cekani-a-rychlost.md`, „Zelená hlavní větev jako první“), otevřená PR, nasazení.
 3. Ukaž krátkou tabulku zásobníku (co vezmeš první, kdo to udělá, proč) a rovnou začni (jádro, „Táhni projekt dopředu“); na pokyn nečekej.
 
