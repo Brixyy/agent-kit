@@ -18,7 +18,7 @@ Zachyť jen to, co další agent potřebuje, aby pokračoval bez opakovaného pt
 ## Postup
 1. Přečti `AGENTS.md` projektu, ať předávka neopakuje jeho obsah.
 2. Pokud už předávka existuje (ticket, PR), aktualizuj ji místo nové.
-3. Rozpracovanou práci předávej jako větev s PR (aspoň konceptem), ne holou větev na GitHubu: větev bez PR úklid po 30 dnech archivuje a smaže (PODROBNOSTI, Úklid, Větve na GitHubu).
+3. Rozpracovanou práci předávej jako větev s PR (aspoň konceptem), ne holou větev na GitHubu: větev bez PR úklid po 30 dnech archivuje a smaže (`podrobnosti/uklid.md`, Větve na GitHubu).
 4. Předávku zapiš **do ticketu** (komentář) nebo do PR; u práce napříč projekty do ticketu hlavního dotčeného projektu (když žádnému nepatří, issue v Brixyy/asistent). Žádný samostatný soubor se stavem. Novou práci nepředávej promptem ke zkopírování, ale rovnou založ vlákno: `room-cli thread spawn --parent-self --project "$ROOM_PROJECT_ID" --prompt-file <zadání s odkazem na předávku>`.
 
 ## Šablona

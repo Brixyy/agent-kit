@@ -23,7 +23,7 @@ Projektová část skillu `audit` (`skills/audit/SKILL.md`). Repo je veřejné: 
 
 ## Otázky projektu
 - Neobsahuje repo ani historie nic citlivého (repo je veřejné)?
-- Neodporují si `global/AGENTS.md`, `global/PODROBNOSTI.md`, skills a styl odpovědí? Nejsou pravidla duplicitní na více místech?
+- Neodporují si `global/AGENTS.md`, `global/podrobnosti/`, skills a styl odpovědí? Nejsou pravidla duplicitní na více místech?
 - Vznikl každý skill z opakovaného postupu, nebo jsou mezi nimi nepoužívané?
 - Pokrývají testy pojistku (`hooks/`) tak, aby nevratná akce nemohla projít bez potvrzení?
 

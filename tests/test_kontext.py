@@ -33,7 +33,7 @@ with open(os.path.join(KOREN, "global", "AGENTS.md"), encoding="utf-8") as f:
 
 # Měří se bez skutečné cesty, aby výsledek nezávisel na stroji (worktree, nainstalovaný plugin).
 cesta = text.rsplit("`", 2)[-2]
-assert cesta.endswith("PODROBNOSTI.md"), "hook změnil formát řádku s cestou, uprav měření"
+assert cesta.endswith("README.md"), "hook změnil formát řádku s cestou, uprav měření"
 delka = len(text) - len(cesta) + CESTA
 
 chyby = 0
@@ -42,14 +42,14 @@ for nazev, ok in [
     (f"jádro má {len(jadro)} znaků, limit {JADRO}", len(jadro) <= JADRO),
     (f"cloud vypíše asi {len(jadro) + CLOUD_HLAVICKA} znaků, limit {LIMIT}", len(jadro) + CLOUD_HLAVICKA <= LIMIT),
     ("hook předá cestu k podrobnostem, soubor existuje",
-     "PODROBNOSTI.md" in text and os.path.isfile(os.path.join(KOREN, "global", "PODROBNOSTI.md"))),
+     "podrobnosti" in text and os.path.isfile(os.path.join(KOREN, "global", "podrobnosti", "README.md"))),
     ("pravidlo o vykreslování diagramů je v jádru", "vykresli jako obrázek" in jadro),
     # Brixyy/asistent#390: po zkrácení kontextu agent opakovaně přešel do angličtiny
     ("po zkrácení kontextu je navrch připomínka češtiny", text.startswith("Kontext byl právě zkrácen")),
     ("při běžném startu připomínka není", start.startswith(jadro[:40])),
     # 20. 11. 2026: pod-session 2,5 h stála na „čekám na doběhnutí testů“
     ("pravidlo „žádné čekám bez budíku“ je v podrobnostech i ve skillu koordinátora",
-     "čekám“ bez budíku" in open(os.path.join(KOREN, "global", "PODROBNOSTI.md"), encoding="utf-8").read()
+     "čekám“ bez budíku" in open(os.path.join(KOREN, "global", "podrobnosti", "cekani-a-rychlost.md"), encoding="utf-8").read()
      and "čekám bez budíku" in open(os.path.join(KOREN, "skills", "koordinator", "SKILL.md"), encoding="utf-8").read()),
 ]:
     chyby += not ok

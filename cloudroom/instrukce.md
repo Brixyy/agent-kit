@@ -5,7 +5,7 @@
 - **Ostatní agenti** (Codex, Antigravity, Cursor, Pi… i Claude Code bez pluginu) si obojí přečtou hned na začátku, ještě před prací, vždy aktuální z GitHubu (kopie v `~/.codex` nebo `~/.agents` můžou být zastaralé):
   - `gh api repos/Brixyy/agent-kit/contents/global/AGENTS.md -H "Accept: application/vnd.github.raw"`
   - `gh api repos/Brixyy/asistent/contents/pamet/pro-agenty.md -H "Accept: application/vnd.github.raw"`
-  - Podrobnosti `global/PODROBNOSTI.md` stejně, když je pravidla odkazují. Skills agent-kitu: `skills/` v témže repu.
+  - Podrobnosti `global/podrobnosti/` (rejstřík `README.md`) stejně, když je pravidla odkazují (cesta za `contents/` jako výše). Skills agent-kitu: `skills/` v témže repu.
   - Bez `gh`: v cloudu `/repos/Brixyy/agent-kit` a `/repos/Brixyy/asistent`, na PC `~/Dev/agent-kit` a `~/Dev/asistent`.
 
 ## Kde běžíš

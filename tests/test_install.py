@@ -34,7 +34,9 @@ with tempfile.TemporaryDirectory() as domov:
     r = spust(domov)
     over("instalace skončí bez chyby", r.returncode == 0)
     agents, codex = os.path.join(domov, ".agents"), os.path.join(domov, ".codex")
-    for nazev in ("AGENTS.md", "PODROBNOSTI.md"):
+    podrobnosti = sorted(os.path.join("podrobnosti", n) for n in os.listdir(os.path.join(KIT, "global", "podrobnosti")))
+    over("podrobnosti mají rejstřík README.md", os.path.join("podrobnosti", "README.md") in podrobnosti)
+    for nazev in ["AGENTS.md"] + podrobnosti:
         over(f"pravidla {nazev} zkopírována do ~/.agents i ~/.codex",
              stejne(os.path.join(KIT, "global", nazev), os.path.join(agents, nazev))
              and stejne(os.path.join(KIT, "global", nazev), os.path.join(codex, nazev)))

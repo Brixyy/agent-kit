@@ -94,7 +94,7 @@ def upozorneni(nova, slozka, stara):
     return (
         f"Vyšla nová verze agent-kitu {nova} (session běží na {stara}). Přečti si nové jádro "
         f"`{os.path.join(globalni, 'AGENTS.md')}` a změny v podrobnostech "
-        f"`{os.path.join(globalni, 'PODROBNOSTI.md')}`, řiď se jimi a jednou větou to ohlas uživateli."
+        f"`{os.path.join(globalni, 'podrobnosti')}` (rejstřík README.md), řiď se jimi a jednou větou to ohlas uživateli."
     )
 
 

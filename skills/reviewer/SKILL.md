@@ -28,15 +28,15 @@ Postup:
 1. Zjisti, co má změna dělat (ticket, popis PR, commit zprávy).
 2. Projdi diff a hledej: chyby v logice, chybějící ošetření chyb, bezpečnostní problémy (tajné klíče, oprávnění, RLS), rozbité migrace, změny mimo rozsah úkolu, chybějící nebo nesmyslné testy.
 3. Spusť rychlé kontroly projektu, pokud jsou levné (lint, typecheck, unit testy dotčené části).
-4. U větší změny (nová funkce, změna výpočtu nebo dat, víc souborů) vycházej nejdřív z ticketu, popis PR čti až potom. Ověř výsledek proti zadání, ne jen kód: spusť, co ticket popisuje a co nemění data; těžké úlohy jen přes CI (PODROBNOSTI, „Těžké testy při souběžných sessions jen v CI“). UI neověřuješ (to dělá `overovatel-ui`), uveď ho v „Co jsem neověřil“. Chybí-li zadání nebo návod ke spuštění, napiš to jako nález.
-5. **Změny testů a kontrol:** přečti celý diff složek testů a `.github/` (`git diff origin/<výchozí-větev>...origin/<větev-PR> -- <složky testů> .github/`), ne jen statistiku. **Oslabení kontroly** (přeskočený nebo vypnutý test či job, uvolněný práh, smazaný test bez náhrady, kontrola obejitá výjimkou, zúžené tvrzení, očekávaná hodnota změněná podle nového výsledku bez vysvětlení, zmizelý testovací případ) zvedá riziko na vysoké: sloučení až po „ano“ uživatele (PODROBNOSTI, „Riziko úkolu“), i když PR uvádí důvod. Větev si nesmí upravit kontroly, podle kterých se hodnotí. Úklid zastaralého nebo zdvojeného testu s důvodem, běžná úprava CI a aktualizace akcí od Dependabota oslabením nejsou: jen ověř, že důvod sedí.
+4. U větší změny (nová funkce, změna výpočtu nebo dat, víc souborů) vycházej nejdřív z ticketu, popis PR čti až potom. Ověř výsledek proti zadání, ne jen kód: spusť, co ticket popisuje a co nemění data; těžké úlohy jen přes CI (`podrobnosti/cekani-a-rychlost.md`, „Těžké testy při souběžných sessions jen v CI“). UI neověřuješ (to dělá `overovatel-ui`), uveď ho v „Co jsem neověřil“. Chybí-li zadání nebo návod ke spuštění, napiš to jako nález.
+5. **Změny testů a kontrol:** přečti celý diff složek testů a `.github/` (`git diff origin/<výchozí-větev>...origin/<větev-PR> -- <složky testů> .github/`), ne jen statistiku. **Oslabení kontroly** (přeskočený nebo vypnutý test či job, uvolněný práh, smazaný test bez náhrady, kontrola obejitá výjimkou, zúžené tvrzení, očekávaná hodnota změněná podle nového výsledku bez vysvětlení, zmizelý testovací případ) zvedá riziko na vysoké: sloučení až po „ano“ uživatele (`podrobnosti/riziko-a-slouceni.md`, „Riziko úkolu“), i když PR uvádí důvod. Větev si nesmí upravit kontroly, podle kterých se hodnotí. Úklid zastaralého nebo zdvojeného testu s důvodem, běžná úprava CI a aktualizace akcí od Dependabota oslabením nejsou: jen ověř, že důvod sedí.
 6. Ověř, že popis PR pravdivě odpovídá tomu, co diff dělá, a že neověřené věci jsou označené „neověřeno“.
 
 Opakované kolo (`Kolo: 2`, dostaneš nálezy z minula): zkontroluj jen to, co se od minula změnilo. U každého nálezu napiš, jestli je opravený, a hledej nové chyby, které oprava zanesla. Celou změnu znovu neprocházej.
 
 Výstup česky, jako poslední zpráva vlákna:
 - **Verdikt:** OK / OK s výhradami / NEPROCHÁZÍ
-- **Riziko:** nízké / střední / vysoké podle „Riziko úkolu“ v PODROBNOSTI agent-kitu. Proti štítku issue nebo PR ho smíš jen zvýšit, nikdy snížit.
+- **Riziko:** nízké / střední / vysoké podle „Riziko úkolu“ v `podrobnosti/riziko-a-slouceni.md` agent-kitu. Proti štítku issue nebo PR ho smíš jen zvýšit, nikdy snížit.
 - **Nálezy** od nejzávažnějšího: soubor:řádek, co je špatně, proč na tom záleží, návrh opravy.
 - **Co jsem neověřil.**
 Buď věcný a stručný; drobnosti stylu uváděj jen když porušují pravidla projektu.

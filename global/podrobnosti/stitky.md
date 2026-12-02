@@ -1,0 +1,21 @@
+# Štítky issues
+
+## Štítky issues
+Uživatel 20. 11. 2026: štítky mají „barevně hrát“ napříč projekty a stav issue musí být vidět na první pohled; 21. 11. 2026 sjednocení základu (Brixyy/asistent#310). Platí ve všech repozitářích s GitHub Issues. Jeden společný základ, nad ním jen oblasti a starší vlastní štítky projektů.
+- **Stav, vždy právě jeden** u otevřeného issue. Agent ho nastaví při založení a mění ho s každou změnou stavu:
+  - `k práci`: zadáno a připraveno, čeká ve frontě (při startu práce → `rozpracováno`);
+  - `rozpracováno`: agent na tom právě pracuje;
+  - `čeká na uživatele`: rozhodnutí nebo krok uživatele, otázka je v komentáři (viz níže);
+  - `čeká na zákazníka`: podklad od zákazníka nebo jiné třetí strany;
+  - `čeká na termín`: pokračuje až k datu;
+  - `stálé`: otevřené záměrně (předávky, přehledy);
+  - `myšlenka`: nápad pro kontext, bez zadání se nedělá;
+  - `pozastaveno`: nepracuje se, čeká na podmínku (vlastní štítky typu „odloženo“ se nezakládají).
+- **Otázka na uživatele patří i do ticketu** (uživatel 18. 11. 2026, Brixyy/agent-kit#50): hub ukazuje v „Čeká na tebe“ jen issues, chat session nevidí. Otázku, na kterou agent čeká, proto položí v chatu a zároveň ji zapíše jako komentář do ticketu úkolu (jedna konkrétní otázka s doporučením) a ticketu dá štítek `čeká na uživatele` místo dosavadního stavu. Po odpovědi (v chatu nebo komentářem) odpověď z chatu krátce zapiš do ticketu, štítek sundej a vrať stav (obvykle `rozpracováno`). Zvláštní štítek `otázka` se nepoužívá, stačí tento (uživatel 21. 11. 2026).
+- **Pořadí práce:** `priorita` (další na řadě), `naléhavé` (má přednost před prioritou). Koordinátor a rutiny práce berou úkoly v tomto pořadí.
+- **Oblast, jedna:** `oblast: <název>`. Názvy si určuje projekt v `AGENTS.md` po souhlasu uživatele (viz níže), barva je společná (zelená). Elyon smí místo oblastí ponechat `pilíř: …` (viz Výjimky projektů).
+- **Zvláštní štítky:** `nesloučit`, `riziko: nízké / střední / vysoké` (PR i issue), `audit-projektu` (souhrnné issue auditu), `závislosti` (PR od Dependabota, viz `zavislosti.md`). Souhrny ostatních rutin štítek nemají, poznají se podle názvu issue.
+- **Výjimky projektů** (rozhodnutí uživatele 21. 11. 2026, Brixyy/asistent#317), jinde nevznikají: `Brixyy/asistent` třídí schránku štítky `podnět`, `stížnost`, `o mně`; `Brixyy/elyon` má štítky navázané na své nástroje `pilíř: …`, `nástroj od AI` (zakládá aplikace Elyonu), `přezkum brány` a `kontrola map` (týdenní rutina kontroly map). Jiné vlastní štítky se nezakládají; starší se převádějí do základu (`odloženo` → `pozastaveno`, priority robotiky → `priorita`, oblasti bez předpony → `oblast: …`).
+- **Nový štítek jen po souhlasu uživatele** (uživatel 21. 11. 2026: „je potřeba to nejdřív konzultovat se mnou“ a „doplnit do globálních pravidel, aby to pak případně používali všichni“). Session, které štítek chybí, ho nezakládá ani v jednom repozitáři: navrhne ho uživateli (název, význam, proč nestačí základ) a po jeho „ano“ ho přidá do `scripts/stitky.py` a sem, takže platí ve všech projektech. Výjimkou jsou jen názvy oblastí (`oblast: …`), které patří do `AGENTS.md` projektu, i ty ale až po souhlasu. Po sloučení srovná repozitáře skriptem (viz poslední bod). Výchozí anglické štítky GitHubu se nepoužívají.
+- **Typ, nepovinný:** `chyba`, `vylepšení`, `dokumentace`. Vznikly přejmenováním anglických `bug`, `enhancement`, `documentation`, takže zůstaly i na starých issues a PR; ostatní výchozí anglické štítky skript maže.
+- **Barvy a popisy drží jediný zdroj:** `scripts/stitky.py`. Nový nebo upravený projekt srovná příkazem `python -I scripts/stitky.py <repo>` (bez argumentu všechny repozitáře, `--nanecisto` jen vypíše plán). Skript standardní štítky zakládá a upravuje barvu a popis (původní hodnoty vypíše), `bug`, `enhancement`, `documentation` přejmenuje (když už vedle existuje český štítek, jen varuje a sloučit se musí ručně), ostatní výchozí anglické i výchozí štítky Dependabota (`dependencies`, `github_actions`, `javascript` …) smaže (vypíše, z kolika issues a PR zmizí); vlastní štítky projektu nemaže, na kolizi barvy upozorní. `--kontrola` vypíše otevřená issues bez právě jednoho stavu (kód 1 nález, 2 chyba); kontrolu dělá i týdenní přehled asistenta (Brixyy/asistent#312). Nový štítek přidávej jen podle bodu výše, do skriptu, nikdy ručně v jednom repozitáři.

@@ -1,0 +1,18 @@
+# Podrobnosti globálních pravidel (agent-kit)
+
+Doplněk k `global/AGENTS.md`. Jádro se vkládá do každé session, tyto soubory ne (limit Claude Code je 10 000 znaků na vložený text). Přečti jen soubor k tématu, které právě řešíš; platí stejně závazně jako jádro. Co říká sám Cloudroom (systémový prompt a vestavěné skilly), tu není: jen naše rozdíly a pravidla. Soubory leží vedle tohoto rejstříku.
+
+| Když řešíš | Čti |
+|---|---|
+| tvar hlášení, jazyk, uživatel na telefonu, proaktivita, co je produktové rozhodnutí, otázky uživateli, Done po sloučení | `proaktivita-a-komunikace.md` |
+| pojistka, potvrzení nevratných akcí, servery, databáze, produkce, příkazy `room-cli`, soubory `.env`, tajemství od uživatele | `pojistka-a-tajemstvi.md` |
+| riziko úkolu a štítky rizika, kontroly podle rizika, postup sloučení PR | `riziko-a-slouceni.md` |
+| jak psát testy, rozsah testů v CI, samostatný hodnotitel, levné CI, GitHub API, nestabilní testy | `ci-a-testy.md` |
+| Dependabot a aktualizace závislostí | `zavislosti.md` |
+| rutiny (Loops), kontroly „později“, noční a dlouhé běhy | `rutiny.md` |
+| pod-vlákna, review a ověření UI, práce v jiném projektu, koordinátor, hlídání PR, volba modelů | `orchestrace.md` |
+| čekání a budíky, těžké testy při souběžných sessions, zelená hlavní větev, rychlejší cesta ke sloučení | `cekani-a-rychlost.md` |
+| štítky issues, otázka na uživatele v ticketu | `stitky.md` |
+| úklid větví, worktree, procesů, kontejnerů a vláken | `uklid.md` |
+| Cloud thread, prohlížeč místo chybějícího nástroje, tarify a limity služeb, Vercel | `cloud-a-sluzby.md` |
+| vzhled frontendu (`DESIGN.md`, Brixyy/design), ladění podle kritérií, místní ladění nad produkčními daty | `vzhled-a-ladeni.md` |

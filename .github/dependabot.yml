@@ -1,5 +1,5 @@
-# Hlídání nových verzí závislostí (Brixyy/agent-kit#87, pravidlo v global/PODROBNOSTI.md,
-# oddíl Aktualizace závislostí). Jednou týdně v pondělí ráno; drobné aktualizace
+# Hlídání nových verzí závislostí (Brixyy/agent-kit#87, pravidlo v
+# global/podrobnosti/zavislosti.md). Jednou týdně v pondělí ráno; drobné aktualizace
 # (minor, patch) chodí v jednom PR, velké (major) každá zvlášť.
 #
 # Repozitář má jediný ekosystém: akce GitHubu v .github/workflows. Kritické knihovny

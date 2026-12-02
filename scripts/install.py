@@ -2,7 +2,7 @@
 
 Použití (z kořene agent-kitu): python -I scripts/install.py [--bez-pojistky]
 Pouští se po sloučení PR, které mění global/, skills/, hooks/pojistka.py nebo scripts/uklid.py: kopie se sama neobnovuje.
-- globální pravidla  global/AGENTS.md a PODROBNOSTI.md → ~/.agents/ a ~/.codex/
+- globální pravidla  global/AGENTS.md a složka global/podrobnosti/ → ~/.agents/ a ~/.codex/
 - skills             skills/*         → ~/.agents/skills/ (sdílené umístění pro Codex a další agenty)
 - pojistka           hooks/pojistka.py → ~/.agents/hooks/pojistka.py + PreToolUse v ~/.codex/hooks.json
 - úklid procesů      scripts/uklid.py  → ~/.agents/scripts/uklid.py (ruční úklid sirotků; hook úklidu má jen Claude Code)
@@ -34,7 +34,8 @@ def kopiruj(zdroj, cil):
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     print("Globální pravidla:")
-    for nazev in ("AGENTS.md", "PODROBNOSTI.md"):
+    soubory = ["AGENTS.md"] + [os.path.join("podrobnosti", n) for n in sorted(os.listdir(os.path.join(KIT, "global", "podrobnosti")))]
+    for nazev in soubory:
         kopiruj(os.path.join(KIT, "global", nazev), os.path.join(AGENTS, nazev))
         if os.path.isdir(CODEX):
             kopiruj(os.path.join(KIT, "global", nazev), os.path.join(CODEX, nazev))

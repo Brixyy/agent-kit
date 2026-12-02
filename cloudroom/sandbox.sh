@@ -2,7 +2,7 @@
 # Nastaví agent-kit v cloud sandboxu Cloudroomu (Brixyy/agent-kit#137). Spouští ho setup skript
 # Cloudroomu (cloudroom/setup.sh) jednou v každém novém sandboxu:
 # - Claude Code: plugin agent-kit (pravidla, výtah z paměti, pojistka a další hooky jako na PC),
-# - Codex a další: aktuální global/*.md do ~/.agents a ~/.codex, skills do ~/.agents/skills
+# - Codex a další: aktuální global/AGENTS.md a global/podrobnosti/ do ~/.agents a ~/.codex, skills do ~/.agents/skills
 #   (bez hooku pojistky pro Codex: jeho potvrzení důvěry by v cloudu nikdo neodklikl),
 # - výtah z paměti o uživateli do ~/.agents/pro-agenty.md.
 # Selhání kroku hlásí řádkem `setup-failed: …`, Cloudroom pak setup zopakuje při dalším probuzení.
