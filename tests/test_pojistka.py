@@ -551,7 +551,8 @@ PUSH_PRIPADY = [
         "git push", "git push -u origin HEAD", "git push origin", "git push origin HEAD", "git push --force-with-lease",
         "git push -u origin @", "git -C . push", 'bash -c "git push"', "git push --follow-tags", "git push -o ci.skip",
         "git push origin 2>&1", "git push origin 2>/dev/null", "git push 2>&1 | tail -3", "git push >/dev/null origin",
-        'git push >"my log.txt"', "git push >'my log.txt'", 'git push origin "main>x" "y"', "git push >|out --all")],
+        'git push >"my log.txt"', "git push >'my log.txt'", 'git push origin "main>x" "y"', "git push >|out --all",
+        "git push origin >my\\ log.txt", "git push > >(tee log.txt)", "git push origin >$(mktemp)")],
     ("git push", MASTER, "deny"),
     *[(p, MAIN, "PROJDE") for p in (
         "git push origin feat/x", "git push -u origin HEAD:feat/x", "git push --tags", "git push origin v1.0",
@@ -594,7 +595,7 @@ PRIPADY += [
         "railway environment delete staging", "railway service delete", "railway domain", "railway connect",
         "railway run npm run migrate", "railway volume delete x", "railway ssh", "cd web && railway up --detach",
         "npx vercel", "npx vercel --prod", "vercel redeploy x", "vercel alias set a b", "vercel deploy --prebuilt",
-        "vercel env add X", 'vercel >"logs 2026.txt" deploy --prod', "vercel domains add x", "vercel promote x", "vercel rollback", "vercel remove x",
+        "vercel env add X", 'vercel >"logs 2026.txt" deploy --prod', "vercel >a\\ ls --prod", "vercel domains add x", "vercel promote x", "vercel rollback", "vercel remove x",
         "vercel rm x", "vercel $CMD", "pnpm dlx vercel@latest deploy", "vercel --cwd web deploy",
         "vercel api /v1/x -X DELETE", "bash -c 'vercel --prod'", "vercel.cmd alias set a b",
         'pg_restore -d "$DATABASE_URL" zaloha.dump', "dropdb app", "PGPASSWORD=x dropdb -h db app", "dropuser x",
@@ -865,6 +866,8 @@ ROOM_PRIPADY = [
     ("room-cli thread archive thr_dite >\"C:\\My Docs\\out.txt\"", False, "PROJDE"),
     ('room-cli thread archive thr_dite <<< "a b"', False, "PROJDE"),
     ("room-cli thread archive >|out thr_cizi", False, "deny"),
+    ("room-cli thread archive thr_dite >$(mktemp)", False, "PROJDE"),
+    ("room-cli thread archive thr_dite >my\\ log.txt", False, "PROJDE"),
     ('room-cli thread archive >"my log.txt" thr_cizi', False, "deny"),
     ("room-cli thread archive thr_cizi", True, "PROJDE"),
 ]
