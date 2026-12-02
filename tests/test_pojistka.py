@@ -550,13 +550,14 @@ PUSH_PRIPADY = [
     *[(p, MAIN, "deny") for p in (
         "git push", "git push -u origin HEAD", "git push origin", "git push origin HEAD", "git push --force-with-lease",
         "git push -u origin @", "git -C . push", 'bash -c "git push"', "git push --follow-tags", "git push -o ci.skip",
-        "git push origin 2>&1", "git push origin 2>/dev/null", "git push 2>&1 | tail -3", "git push >/dev/null origin")],
+        "git push origin 2>&1", "git push origin 2>/dev/null", "git push 2>&1 | tail -3", "git push >/dev/null origin",
+        'git push >"my log.txt"', "git push >'my log.txt'", 'git push origin "main>x" "y"', "git push >|out --all")],
     ("git push", MASTER, "deny"),
     *[(p, MAIN, "PROJDE") for p in (
         "git push origin feat/x", "git push -u origin HEAD:feat/x", "git push --tags", "git push origin v1.0",
         'git commit -m "git push"', "git status")],
     *[(p, VETEV, "PROJDE") for p in ("git push", "git push -u origin HEAD", "git push origin HEAD", "git -C . push",
-                                     "git push origin HEAD 2>&1 | tail -3")],
+                                     "git push origin HEAD 2>&1 | tail -3", 'git push origin HEAD >"my log.txt"')],
     *[(p, VETEV, "deny") for p in (
         "git push origin --all", "git push --mirror origin", "git push --all", "git push --branches",
         f"cd {MAIN} && git push", f"git -C {MAIN} push -u origin HEAD", f'cd "{MAIN}" && git push -u origin HEAD',
@@ -593,7 +594,7 @@ PRIPADY += [
         "railway environment delete staging", "railway service delete", "railway domain", "railway connect",
         "railway run npm run migrate", "railway volume delete x", "railway ssh", "cd web && railway up --detach",
         "npx vercel", "npx vercel --prod", "vercel redeploy x", "vercel alias set a b", "vercel deploy --prebuilt",
-        "vercel env add X", "vercel domains add x", "vercel promote x", "vercel rollback", "vercel remove x",
+        "vercel env add X", 'vercel >"logs 2026.txt" deploy --prod', "vercel domains add x", "vercel promote x", "vercel rollback", "vercel remove x",
         "vercel rm x", "vercel $CMD", "pnpm dlx vercel@latest deploy", "vercel --cwd web deploy",
         "vercel api /v1/x -X DELETE", "bash -c 'vercel --prod'", "vercel.cmd alias set a b",
         'pg_restore -d "$DATABASE_URL" zaloha.dump', "dropdb app", "PGPASSWORD=x dropdb -h db app", "dropuser x",
@@ -610,7 +611,7 @@ PRIPADY += [
         "vercel ls --prod", "vercel inspect x --logs", "vercel logs x", "vercel env ls", "vercel env pull .env.local",
         "vercel alias ls", "vercel domains ls", "vercel --version", "vercel whoami", "vercel link --yes",
         "vercel pull --yes --environment=production", "vercel api /v9/projects", "vercel build --prod",
-        "vercel --cwd web ls", "vercel --version 2>&1", "railway --help 2>/dev/null", "railway status >/dev/null 2>&1",
+        "vercel --cwd web ls", "vercel --version 2>&1", 'vercel ls >"logs 2026.txt"', "railway --help 2>/dev/null", "railway status >/dev/null 2>&1",
         "grep -rn vercel docs", 'git commit -m "vercel deploy a railway up"',
         "rg 'railway up' docs", "pg_restore -l zaloha.dump", "gh secret list", "gh release view v1",
         "gh release list", "curl -X DELETE http://localhost:3000/api/x", "curl https://example.com",
@@ -861,6 +862,10 @@ ROOM_PRIPADY = [
     ("room-cli thread archive thr_dite &>/dev/null", False, "PROJDE"),
     ("room-cli loop delete auto_hotovy --project p --yes 2>&1", False, "PROJDE"),
     ("room-cli loop delete auto_ceka --project p --yes 2>/dev/null", False, "deny"),
+    ("room-cli thread archive thr_dite >\"C:\\My Docs\\out.txt\"", False, "PROJDE"),
+    ('room-cli thread archive thr_dite <<< "a b"', False, "PROJDE"),
+    ("room-cli thread archive >|out thr_cizi", False, "deny"),
+    ('room-cli thread archive >"my log.txt" thr_cizi', False, "deny"),
     ("room-cli thread archive thr_cizi", True, "PROJDE"),
 ]
 

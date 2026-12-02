@@ -668,19 +668,23 @@ def _slova(text):
     return vysledek
 
 
-# Přesměrování (2>&1, >/dev/null, &>soubor, <soubor, >&2) není argument příkazu; rozbor by ho jinak vzal za ID,
-# podpříkaz nebo větev (Brixyy/agent-kit#153). Hledá se v textu bez uvozovek, vyplní se mezerami stejné délky.
+# Přesměrování (2>&1, >/dev/null, &>soubor, >|soubor, <soubor, >&2) není argument příkazu; rozbor by ho jinak vzal za ID,
+# podpříkaz nebo větev (Brixyy/agent-kit#153). Jeden průchod textem: řetězce v uvozovkách (vzory jako v _maskuj) se
+# přeskočí celé, přesměrování mimo ně se včetně cíle (i v uvozovkách) vyplní mezerami stejné délky.
+PRESMEROVANI_SLOVO = r"""(?:'[^']*'|"(?:\\.|[^"\\])*"|[^\s;&|()<>`'"])+"""
 PRESMEROVANI = re.compile(
-    r"(?:(?<![^\s;&|()])\d+)?(?:&>>?|>>?|<<<|<<|<)(?:&(?:\d+-?|-)|&?[ \t]*[^\s;&|()<>`]+)?")
+    r"""@'[\s\S]*?\n'@|@"[\s\S]*?\n"@|(?<![^\s=(])'[^']*'|'[^'\n]*'|"(?:\\.|[^"\\])*"|"""
+    r"""(?P<presm>(?:(?<![^\s;&|()])\d+)?(?:(?<!&)&>>?|>[>|]?|<<<|<<-?|<>|<)"""
+    r"""(?:&(?:\d+-?|-)|&?[ \t]*""" + PRESMEROVANI_SLOVO + r")?)")
 
 
 def _bez_presmerovani(text):
-    maskovany = _maskuj(text)
     znaky = list(text)
-    for m in PRESMEROVANI.finditer(maskovany):
-        for i in range(m.start(), m.end()):
-            if znaky[i] != "\n":
-                znaky[i] = " "
+    for m in PRESMEROVANI.finditer(text):
+        if m.group("presm"):
+            for i in range(m.start(), m.end()):
+                if znaky[i] != "\n":
+                    znaky[i] = " "
     return "".join(znaky)
 
 
