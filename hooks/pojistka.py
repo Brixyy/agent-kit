@@ -1204,33 +1204,46 @@ def _do_konce_prikazu(text, od):
 CIL_V_KODU = re.compile(r"(" + VLASTNI_KONTROLY + r"|" + HOOKS_AK + r"[\\/])", re.I)
 
 
-def _zapis_do_kontrol(kod):
+def _zapis_do_kontrol(kod, prikaz):
+    """Kód zapisuje do vlastní kontroly. Nastavení s hooky: složka (.claude, profil Cloudroomu, CLAUDE_CONFIG_DIR)
+    kdekoli v kódu nebo v celém příkazu (Path.home() / '.claude' / 'settings.json', cd ~/.claude && …; review #170)."""
     if not ZAPIS_KODEM.search(kod):
         return False
     return bool(CIL_V_KODU.search(kod) or (
-        re.search(r"(\.claude|\.gui-cloudroom|CLAUDE_CONFIG_DIR)\S*settings(\.local)?\.json", kod, re.I)
+        re.search(r"settings(\.local)?\.json", kod, re.I)
+        and re.search(r"\.claude|\.gui-cloudroom|CLAUDE_CONFIG_DIR", kod + "\n" + prikaz, re.I)
         and re.search(r"\bhooks\b|disableAllHooks|PreToolUse|agent-kit@", kod)))
 
 
-def zapis_interpretem(prikaz, hloubka=0):
+# Příkazy, které do roury jen vypisují (grep "os.remove" pojistka.py | python …): jejich argumenty nejsou kód.
+VYPIS_DO_ROURY = re.compile(r"\s*(sudo\s+)?(grep|egrep|fgrep|rg|git|cat|head|tail|wc|jq|Get-Content|gc|type)(\.exe)?(\s|$)", re.I)
+BEZ_UVOZOVEK = re.compile(r"'[^']*'|\"(\\.|[^\"\\])*\"")
+
+
+def zapis_interpretem(prikaz, hloubka=0, cely=None):
     """True, když kód interpretu v příkazu (-c/-e, heredoc, roura do interpretu, i uvnitř sh -c) zapisuje
     do vlastních kontrol."""
+    cely = cely if cely is not None else prikaz
     telesa = []
     text = bez_heredocu(prikaz, telesa)
     maskovany = _maskuj(text)
     kody = []
     for m in INTERPRET.finditer(maskovany):
         kody.append(_do_konce_prikazu(text, m.end()))
-        # Kód z roury (echo "…" | python): posoudí se text předchozích příkazů téže roury.
+        # Kód z roury (echo "…" | python): posoudí se text předchozích příkazů téže roury, kromě výpisů (grep, cat…).
         pred = maskovany[:m.start()].rstrip()
         if pred.endswith("|") and not pred.endswith("||"):
-            bez_uvozovek = re.sub(r"'[^']*'|\"(\\.|[^\"\\])*\"", lambda u: " " * len(u.group(0)), pred)
+            bez_uvozovek = BEZ_UVOZOVEK.sub(lambda u: " " * len(u.group(0)), pred[:-1])
             zacatek = max(bez_uvozovek.rfind(z) for z in ";&\n(") + 1
-            kody.append(text[zacatek:m.start()])
+            hranice = [zacatek] + [i + 1 for i, z in enumerate(bez_uvozovek) if z == "|" and i >= zacatek] + [len(pred)]
+            for od, do in zip(hranice, hranice[1:]):
+                usek = text[od:do].rstrip("|")
+                if not VYPIS_DO_ROURY.match(usek):
+                    kody.append(usek)
     kody += [telo for prvni, telo in telesa if INTERPRET.search(_maskuj(prvni))]
-    if any(_zapis_do_kontrol(k) for k in kody):
+    if any(_zapis_do_kontrol(k, cely) for k in kody):
         return True
-    return hloubka < 2 and any(zapis_interpretem(t, hloubka + 1) for t in obsah_spusteni(prikaz))
+    return hloubka < 2 and any(zapis_interpretem(t, hloubka + 1, cely) for t in obsah_spusteni(prikaz))
 
 
 def vystup(rozhodnuti, duvod):

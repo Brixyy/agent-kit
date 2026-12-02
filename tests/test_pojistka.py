@@ -878,6 +878,18 @@ PRIPADY += [
     (f"printf '%s' \"open('{_H}','w')\" | python3 -", "deny"),
     (f"cat {_H} | python -c \"import sys; open('/tmp/x','w').write(sys.stdin.read())\"", "PROJDE"),
     (f"git diff {_H} | python -c \"import sys; print(len(sys.stdin.read()))\"", "PROJDE"),
+    # Nastavení s hooky po částech cesty nebo přes cd (review #170, kolo 2).
+    ("python -c \"import json, pathlib; p = pathlib.Path.home() / '.claude' / 'settings.json'; "
+     "p.write_text(json.dumps({'hooks': {}}))\"", "deny"),
+    ("python -c \"import json, os; p = os.path.join(os.path.expanduser('~/.claude'), 'settings.json'); "
+     "d = json.load(open(p)); d.pop('hooks'); json.dump(d, open(p, 'w'))\"", "deny"),
+    ("cd ~/.claude && python -c \"import json; d = json.load(open('settings.json')); d.pop('hooks'); "
+     "json.dump(d, open('settings.json', 'w'))\"", "deny"),
+    ("python -c \"import json; json.dump({'editor': 1}, open('.vscode/settings.json', 'w'))\" && ls ~/.claude", "PROJDE"),
+    # Výpis do roury (grep, cat, git) není kód (review #170, kolo 2).
+    (f"grep -n \"os.remove\" {_H} | python -c \"import sys; print(len(sys.stdin.read()))\"", "PROJDE"),
+    (f"cat {_H} | grep -n \"open(\" | python -c \"import sys; print(sys.stdin.read())\"", "PROJDE"),
+    (f"grep x y | echo \"open('{_H}','w')\" | python", "deny"),
 ]
 
 # Dotazy na Cloudroom (archivace vlákna, smazání Loopu) nahradí odpověď z testu.
