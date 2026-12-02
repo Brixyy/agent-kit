@@ -794,7 +794,17 @@ VLASTNI_VLAKNO = "thr_vlastni"
 os.environ["ROOM_THREAD_ID"] = VLASTNI_VLAKNO
 os.environ["ROOM_PROJECT_ID"] = "proj_test"
 ROOM_ODPOVEDI = {
-    ("loop", "show", "auto_hotovy"): {"trigger": {"triggerType": "once"}, "nextRunAt": None, "lastRunAt": 1, "runCount": 1},
+    ("loop", "show", "auto_hotovy"): {"trigger": {"triggerType": "once"}, "nextRunAt": None, "lastRunAt": 1, "runCount": 1,
+                                      "lastRunStatus": "succeeded", "lastError": None},
+    ("loop", "show", "auto_selhal"): {"trigger": {"triggerType": "once"}, "nextRunAt": None, "lastRunAt": 1, "runCount": 1,
+                                      "lastRunStatus": "skipped", "lastError": "Paused because its thread is archived."},
+    # Cloudový Loop: plochý JSON v snake_case, bez klíče trigger (ověřeno na živém room-cli loop show).
+    ("loop", "show", "cl_hotovy"): {"cron": None, "run_at": 5, "next_run_at": None, "last_run_at": 6, "runs": 1,
+                                    "failures": 0, "last_error": None},
+    ("loop", "show", "cl_selhal"): {"cron": None, "run_at": 5, "next_run_at": None, "last_run_at": 6, "runs": 1,
+                                    "failures": 1, "last_error": "boom"},
+    ("loop", "show", "cl_cron"): {"cron": "0 * * * *", "run_at": None, "next_run_at": 9, "last_run_at": 6, "runs": 3,
+                                  "failures": 0, "last_error": None},
     ("loop", "show", "auto_ceka"): {"trigger": {"triggerType": "once"}, "nextRunAt": 5, "lastRunAt": None, "runCount": 0},
     ("loop", "show", "auto_cron"): {"trigger": {"triggerType": "cron"}, "nextRunAt": None, "lastRunAt": 1, "runCount": 3},
 }
@@ -804,6 +814,8 @@ room_nedostupny = False
 def _room_cli_json(argumenty, cas=2):
     if room_nedostupny:
         return None
+    if argumenty[0] == "loop" and "--project" not in argumenty and argumenty[2].startswith("auto_"):
+        return None  # místní Loop se bez --project nenajde
     if argumenty[:2] == ["thread", "list"]:
         assert argumenty[argumenty.index("--parent-thread") + 1] == VLASTNI_VLAKNO
         return [{"id": "thr_dite"}, {"id": "thr_druhe_dite"}]
@@ -819,12 +831,20 @@ ROOM_PRIPADY = [
     ("room-cli loop delete neznamy --project p --yes", False, "deny"),
     ("room-cli loop delete auto_hotovy auto_ceka --project p --yes", False, "deny"),
     ("room-cli loop delete auto_hotovy --project p --yes", True, "deny"),
+    ("room-cli loop delete auto_selhal --project p --yes", False, "deny"),
+    ("room-cli loop delete cl_hotovy --yes", False, "PROJDE"),
+    ("room-cli loop delete cl_selhal --yes", False, "deny"),
+    ("room-cli loop delete cl_cron --yes", False, "deny"),
+    ("room-cli loop delete $ID --project p --yes", False, "deny"),
     ("room-cli thread archive thr_vlastni", False, "PROJDE"),
     ("room-cli thread archive thr_dite", False, "PROJDE"),
     ("room-cli thread archive thr_dite thr_druhe_dite --json", False, "PROJDE"),
     ("room-cli thread archive thr_cizi", False, "deny"),
     ("room-cli thread archive thr_dite thr_cizi", False, "deny"),
-    ("room-cli thread archive --self thr_cizi", False, "PROJDE"),
+    ("room-cli thread archive --self thr_cizi", False, "deny"),
+    ("room-cli thread archive --self thr_dite", False, "PROJDE"),
+    ("room-cli thread archive $ID thr_cizi", False, "deny"),
+    ("room-cli thread archive $ID thr_dite", False, "PROJDE"),
     ("room-cli thread archive thr_cizi", True, "PROJDE"),
 ]
 
@@ -948,6 +968,28 @@ ulohy.append(("výkon git push × 300", lambda: vykon("git push; " * 300), None)
 # Vstup neobvyklého tvaru hook neshodí (pád hooku by zablokoval vše).
 ulohy.append(("hook: cwd není text (proces ve větvi)", lambda: hook(dict(bash("git push"), cwd=123), slozka=VETEV), "PROJDE"))
 ulohy.append(("hook: cwd není text (proces na main)", lambda: hook(dict(bash("git push"), cwd=123), slozka=MAIN), "deny"))
+# Visící room-cli (Windows: cmd + node drží roury): víc ID archivace musí skončit včas a projít (archivace je vratná).
+POMALY = tempfile.mkdtemp()
+with open(os.path.join(POMALY, "room-cli"), "w", newline="\n") as f:
+    f.write("#!/bin/sh\nsleep 8\n")
+os.chmod(os.path.join(POMALY, "room-cli"), 0o755)
+with open(os.path.join(POMALY, "room-cli.cmd"), "w", newline="\r\n") as f:
+    f.write("@echo off\r\nping -n 9 127.0.0.1 >nul\r\n")
+PROSTREDI_POMALY = dict(PROSTREDI, PATH=POMALY + os.pathsep + PROSTREDI.get("PATH", ""), ROOM_THREAD_ID="thr_vlastni")
+
+
+def pomaly_room_cli(prikaz):
+    zacatek = time.time()
+    vysledek = hook(bash(prikaz), prostredi=PROSTREDI_POMALY)
+    return vysledek, time.time() - zacatek
+
+
+def archivace_pomalu():
+    vysledek, trvani = pomaly_room_cli("room-cli thread archive thr_1 thr_2 thr_3 thr_4")
+    return vysledek == "PROJDE" and trvani < 6, f"{vysledek} {trvani:.2f} s"
+
+
+ulohy.append(("pomalý room-cli: archivace více ID projde včas", archivace_pomalu, None))
 ulohy.append(("hook: room-cli loop create", lambda: hook(bash("room-cli loop create --project p --name x --in 5m")), "deny"))
 ulohy.append(("hook: room-cli thread archive --self", lambda: hook(bash("room-cli thread archive --self")), "PROJDE"))
 ulohy.append(("codex: room-cli instructions set", lambda: hook({"tool_input": {"command": "room-cli instructions set x"}}, "--exit-code"), "deny"))

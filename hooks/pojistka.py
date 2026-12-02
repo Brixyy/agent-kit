@@ -736,30 +736,73 @@ def cli_riziko(text):
 ROOM_VOLANI = _volani(r"(?P<nazev>room-cli|\$\{?(env:)?ROOM_CLI(_CMD)?\}?)(\.cmd|\.exe)?")
 ROOM_HODNOTA = {"--project", "--provider", "--model", "--name", "--cron", "--timezone", "--at", "--in", "--prompt",
                 "--prompt-file", "--priority", "--script", "--script-file", "--host", "--agent", "--reasoning"}
-CAS_ROOM_CLI_S = 2  # jedno dotazování Cloudroomu; po vypršení se rozhoduje bez odpovědi
+CAS_ROOM_CLI_S = 2  # jeden dotaz na Cloudroom
+CAS_ROOM_CLI_CELKEM_S = 3  # všechny dotazy jednoho rozboru dohromady (rozbor má limit 6 s, vypršení by znamenalo zákaz)
+_room_cli = {"konec": None, "odpovedi": {}}
 
 
-def _room_cli_json(argumenty, cas=CAS_ROOM_CLI_S):
-    """Odpověď room-cli jako JSON, nebo None (program není k dispozici, selhal nebo nestihl)."""
-    program = shutil.which("room-cli") or os.environ.get("ROOM_CLI_CMD") or os.environ.get("ROOM_CLI")
-    if not program:
-        return None
+def _zabij_strom(proces):
+    """Ukončí proces i s potomky: room-cli.cmd na Windows spouští node, který drží roury i po konci cmd."""
     try:
-        v = subprocess.run([program, *argumenty, "--json"], capture_output=True, timeout=cas, stdin=subprocess.DEVNULL)
-        return json.loads(v.stdout.decode("utf-8", "replace")) if v.returncode == 0 else None
-    except (OSError, subprocess.TimeoutExpired, ValueError):
-        return None
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(proces.pid)], capture_output=True, timeout=2)
+        else:
+            os.killpg(proces.pid, 9)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    try:
+        proces.kill()
+    except OSError:
+        pass
+
+
+def _room_cli_json(argumenty):
+    """Odpověď room-cli jako JSON, nebo None (program není k dispozici, selhal nebo nestihl).
+    Odpovědi se pamatují po dobu rozboru a všechny dotazy sdílejí společný časový rozpočet."""
+    klic = tuple(argumenty)
+    if klic in _room_cli["odpovedi"]:
+        return _room_cli["odpovedi"][klic]
+    program = shutil.which("room-cli") or os.environ.get("ROOM_CLI_CMD") or os.environ.get("ROOM_CLI")
+    if _room_cli["konec"] is None:
+        _room_cli["konec"] = time.monotonic() + CAS_ROOM_CLI_CELKEM_S
+    zbyva = min(CAS_ROOM_CLI_S, _room_cli["konec"] - time.monotonic())
+    odpoved = None
+    if program and zbyva > 0:
+        try:
+            proces = subprocess.Popen([program, *argumenty, "--json"], stdin=subprocess.DEVNULL,
+                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                      start_new_session=(os.name != "nt"))
+            try:
+                vystup, _ = proces.communicate(timeout=zbyva)
+                odpoved = json.loads(vystup.decode("utf-8", "replace")) if proces.returncode == 0 else None
+            except subprocess.TimeoutExpired:
+                _zabij_strom(proces)
+                try:
+                    proces.communicate(timeout=1)
+                except (subprocess.TimeoutExpired, OSError):
+                    pass
+        except (OSError, ValueError):
+            odpoved = None
+    _room_cli["odpovedi"][klic] = odpoved
+    return odpoved
 
 
 def _probehly_jednorazovy_loop(id_loopu, projekt):
-    """True, když Loop je jednorázový a už proběhl (smazat ho je úklid); jinak False, i když to nejde zjistit."""
-    projekt = projekt or os.environ.get("ROOM_PROJECT_ID")
-    if not projekt or not id_loopu:
+    """True, jen když Loop je jednorázový, už proběhl a poslední běh uspěl (smazat ho je úklid).
+    Místní Loop (`trigger`, camelCase) i cloudový (plochý JSON, snake_case); co nejde zjistit, je False."""
+    if not id_loopu:
         return False
-    loop = _room_cli_json(["loop", "show", id_loopu, "--project", projekt])
-    spoust = loop.get("trigger") if isinstance(loop, dict) else None
-    return (isinstance(spoust, dict) and spoust.get("triggerType") == "once"
-            and loop.get("nextRunAt") is None and loop.get("lastRunAt") is not None)
+    projekt = projekt or os.environ.get("ROOM_PROJECT_ID")
+    loop = (projekt and _room_cli_json(["loop", "show", id_loopu, "--project", projekt])) or _room_cli_json(["loop", "show", id_loopu])
+    if not isinstance(loop, dict):
+        return False
+    spoust = loop.get("trigger")
+    if isinstance(spoust, dict):  # místní
+        return (spoust.get("triggerType") == "once" and loop.get("nextRunAt") is None
+                and loop.get("lastRunAt") is not None and loop.get("lastRunStatus") == "succeeded"
+                and not loop.get("lastError"))
+    return (loop.get("cron") is None and loop.get("run_at") is not None and loop.get("next_run_at") is None  # cloudový
+            and loop.get("last_run_at") is not None and not loop.get("last_error") and not loop.get("failures"))
 
 
 def _cizi_vlakno(id_vlakna):
@@ -802,7 +845,8 @@ def room_riziko(text):
         if p[:2] in (["loop", "create"], ["loop", "update"]):
             return f"založení nebo změna Loopu (room-cli loop {p[1]})"
         if p[:2] == ["loop", "delete"]:
-            if len(p) > 2 and all(_probehly_jednorazovy_loop(i, projekt) for i in p[2:]):
+            if len(p) > 2 and not any(prom for _, prom in pozice[2:]) and all(
+                    _probehly_jednorazovy_loop(i, projekt) for i in p[2:]):
                 continue
             return "smazání Loopu (room-cli loop delete; proběhlý jednorázový projde)"
         if p[:1] == ["instructions"] and p[1:2] and p[1] in ("set", "clear", "set-rule", "clear-rule"):
@@ -811,10 +855,9 @@ def room_riziko(text):
             return "změna skriptu cloudu (room-cli cloud setup set)"
         if p[:2] == ["plugin", "config"] and len(p) > 3 and p[3] in ("set", "unset"):
             return f"změna nastavení pluginu Cloudroomu (room-cli plugin config … {p[3]})"
-        if p[:2] == ["thread", "archive"] and "--self" not in prepinace:
-            if any(prom for _, prom in pozice[2:]):
-                continue
-            if any(_cizi_vlakno(i) for i in p[2:]):
+        if p[:2] == ["thread", "archive"]:
+            # I při --self se kontrolují všechna výslovně uvedená ID; proměnnou nejde rozlišit, ta projde.
+            if any(_cizi_vlakno(s) for s, prom in pozice[2:] if not prom):
                 return "archivace cizího vlákna (room-cli thread archive; --self a vlastní děti projdou)"
     return None
 

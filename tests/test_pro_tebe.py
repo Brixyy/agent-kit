@@ -26,7 +26,6 @@ nastaveni(VYPNUTO, "default")
 # Uživatelské nastavení: dočasný domov (~/.claude) a CLAUDE_CONFIG_DIR, test nesmí číst skutečné.
 DOMOV = tempfile.mkdtemp()
 CONFIG = tempfile.mkdtemp()
-JINY_DOMOV = tempfile.mkdtemp()
 nastaveni(DOMOV, "default", "settings.json")  # ~/.claude/settings.json
 with open(os.path.join(CONFIG, "settings.json"), "w", encoding="utf-8") as f:
     json.dump({"outputStyle": STYL}, f)
