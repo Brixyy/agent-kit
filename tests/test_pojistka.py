@@ -1181,7 +1181,8 @@ def archivace_pomalu():
 
 
 ulohy.append(("pomalý room-cli: archivace více ID projde včas", archivace_pomalu, None))
-ulohy.append(("hook: room-cli loop create", lambda: hook(bash("room-cli loop create --project p --name x --in 5m")), "deny"))
+ulohy.append(("hook: room-cli loop create --cron", lambda: hook(bash("room-cli loop create --project p --name x --cron '0 * * * *'")), "deny"))
+ulohy.append(("hook: room-cli loop create --in", lambda: hook(bash("room-cli loop create --project p --name x --in 5m")), "PROJDE"))
 ulohy.append(("hook: room-cli loop update", lambda: hook(bash("room-cli loop update auto_1 --project p --prompt y")), "PROJDE"))
 ulohy.append(("hook: python zápis do pojistky", lambda: hook(bash(f"python -c \"open('{_H}','w')\"")), "deny"))
 ulohy.append(("hook: python čtení pojistky", lambda: hook(bash(f"python -c \"print(open('{_H}').read())\"")), "PROJDE"))
