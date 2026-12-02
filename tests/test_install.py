@@ -45,6 +45,8 @@ with tempfile.TemporaryDirectory() as domov:
          stejne(os.path.join(KIT, "hooks", "pojistka.py"), os.path.join(agents, "hooks", "pojistka.py")))
     over("úklid procesů zkopírován",
          stejne(os.path.join(KIT, "scripts", "uklid.py"), os.path.join(agents, "scripts", "uklid.py")))
+    over("úklid větví a kopií zkopírován",
+         stejne(os.path.join(KIT, "scripts", "uklid_lokalni.py"), os.path.join(agents, "scripts", "uklid_lokalni.py")))
     with open(os.path.join(codex, "hooks.json"), encoding="utf-8") as f:
         hooky = json.load(f)
     over("hook pojistky v ~/.codex/hooks.json", "pojistka.py" in json.dumps(hooky["hooks"]["PreToolUse"]))

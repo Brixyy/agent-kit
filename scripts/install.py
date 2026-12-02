@@ -1,13 +1,15 @@
 """Nainstaluje agent-kit na tento počítač pro agenty mimo Claude Code (Codex a další).
 
 Použití (z kořene agent-kitu): python -I scripts/install.py [--bez-pojistky]
-Pouští se po sloučení PR, které mění global/, skills/, hooks/pojistka.py nebo scripts/uklid.py: kopie se sama neobnovuje.
+Pouští se po sloučení PR, které mění global/, skills/, hooks/pojistka.py, scripts/uklid.py nebo scripts/uklid_lokalni.py:
+kopie se sama neobnovuje.
 - globální pravidla  global/AGENTS.md a složka global/podrobnosti/ → ~/.agents/ a ~/.codex/
 - skills             skills/*         → ~/.agents/skills/ (sdílené umístění pro Codex a další agenty);
                      skilly, které agent-kit dřív nainstaloval a v repu už nejsou, se smažou (seznam nainstalovaných je
                      v ~/.agents/.agent-kit-skilly.json, cizí skilly zůstanou)
 - pojistka           hooks/pojistka.py → ~/.agents/hooks/pojistka.py + PreToolUse v ~/.codex/hooks.json
 - úklid procesů      scripts/uklid.py  → ~/.agents/scripts/uklid.py (ruční úklid sirotků; hook úklidu má jen Claude Code)
+- úklid větví a kopií scripts/uklid_lokalni.py → ~/.agents/scripts/uklid_lokalni.py (lokální větve a staré pracovní kopie)
 --bez-pojistky vynechá pojistku a hook Codexu (cloud sandbox Cloudroomu, cloudroom/sandbox.sh:
 potvrzení důvěry k hooku by tam nikdo neodklikl).
 Claude Code dostává totéž přes plugin agent-kit@agent-kit (marketplace Brixyy/agent-kit).
@@ -128,6 +130,8 @@ def main():
         print("  ", cesta, "(Codex se při dalším spuštění zeptá, jestli hooku důvěřuje)")
     print("Úklid procesů:")
     kopiruj(os.path.join(KIT, "scripts", "uklid.py"), os.path.join(AGENTS, "scripts", "uklid.py"))
+    print("Úklid větví a pracovních kopií:")
+    kopiruj(os.path.join(KIT, "scripts", "uklid_lokalni.py"), os.path.join(AGENTS, "scripts", "uklid_lokalni.py"))
     print("Hotovo. Claude Code: plugin agent-kit@agent-kit.")
 
 
