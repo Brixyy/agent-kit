@@ -373,6 +373,9 @@ subprocess.run(["git", "-C", rh, "rebase", "-q", "-x", "exit 1", "main"], captur
                env={**os.environ, "GIT_SEQUENCE_EDITOR": "true"})
 over("příprava: hlavní složka v rebase, HEAD odpojená", g(rh, "branch", "--show-current") == ""
      and os.path.isdir(g(rh, "rev-parse", "--absolute-git-dir") + "/rebase-merge"))
+over("hlavní složka v rebase: výpis větev ponechá s důvodem",
+     radky(u.uklid_repa(rh, False, TED, [], []))[("vetev", "k-hlavni")]
+     == ("nechat", "otevřená v ponechané kopii (checkout, rebase nebo bisect)"))
 v = u.uklid_repa(rh, True, TED, [], [])
 over("hlavní složka v rebase: její větev zůstala",
      radky(v)[("vetev", "k-hlavni")][0] == "nechat" and ref(rh, "refs/heads/k-hlavni") is not None
