@@ -1,8 +1,8 @@
-"""Stop: delší závěrečná zpráva musí začínat barevnou sekcí (nadpis s emoji stavu) (output style `pro-tebe`).
+"""Stop: delší závěrečná zpráva musí končit řádkem `👉 …` (output style `pro-tebe`).
 
 Uživatel 14. 11. 2026 (Brixyy/agent-kit#31): v session je moc obsahu a část „pro mě“ zapadne.
-Jen když je zapnutý styl STYL: zprávu delší než LIMIT znaků bez rámečku vrátí jednou agentovi,
-aby rámeček doplnil (bez opakování podrobností). Zpráva začínající kódem nebo JSON projde.
+Jen když je zapnutý styl STYL: zprávu delší než LIMIT znaků bez řádku 👉 vrátí jednou agentovi,
+aby 3 řádky na konci doplnil (bez opakování podrobností). Zpráva začínající kódem nebo JSON projde.
 Podruhé (stop_hook_active) už pustí, aby se agent nezacyklil. Při jakékoli chybě pustí.
 Test: python -I tests/test_pro_tebe.py
 """
@@ -11,14 +11,14 @@ import os
 import re
 import sys
 
-LIMIT = 500  # kratší odpověď (krátká otázka, potvrzení) rámeček nepotřebuje
-SEKCE = re.compile(r"^#{1,3}\s*(✅|🟢|👉|🟠|✋|⛔|🔴|❌|💡|🔵)")  # nadpis sekce s barvou (hooks/vzhled.tsx)
+LIMIT = 800  # kratší odpověď (krátká otázka, potvrzení) tři řádky na konci nepotřebuje
+RADEK = re.compile(r"^\s*👉", re.MULTILINE)  # první ze tří řádků na konci hlášení
 STYL = "agent-kit:Pro tebe"  # hodnota outputStyle; jinde (cloudové rutiny, jiný styl) hook nic nevynucuje
 
 DUVOD = (
-    "Závěrečná zpráva nezačíná barevnou sekcí. Napiš teď jen krátký doplněk: první řádek "
-    "`### <✅|👉|⛔|💡> <hlavní sdělení pro uživatele>` (co má udělat, rozhodnout nebo vědět; když nic: "
-    "`### ✅ Nic na tebe nečeká`). Podrobnosti neopakuj, jsou výše. Nic dalšího nedělej."
+    "Závěrečná zpráva nekončí třemi řádky stylu. Napiš teď jen krátký doplněk: "
+    "řádek začínající 👉 (co čeká na uživatele, nebo „nic“), volitelně řádek 💡 Příležitost a řádek "
+    "💡 Dělám dál (co, nebo „nic“). Podrobnosti neopakuj, jsou výše. Nic dalšího nedělej."
 )
 
 
@@ -40,10 +40,12 @@ def aktivni_styl(cwd):
 
 
 def ma_ramecek(text):
+    if RADEK.search(text):
+        return True
     for radek in text.splitlines():
         radek = radek.strip()
         if radek:
-            return bool(SEKCE.match(radek)) or "Pro tebe" in radek or radek.startswith(("```", "{", "["))
+            return radek.startswith(("```", "{", "["))
     return False
 
 

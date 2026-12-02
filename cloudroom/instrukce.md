@@ -12,4 +12,13 @@
 - **Cloud thread** (linuxový sandbox Cloudroomu, projekt v `/code/…`, další repa v `/repos`): shell bash, linuxové cesty. Pravidla pro Windows a PowerShell z kopie `~/.claude/CLAUDE.md` tu neplatí. Uživatelův počítač jen přes `room-cli mac run`.
 - **Local thread na PC** (Windows 11): tvůj shell je Git Bash, ale příkaz, který má spustit uživatel, piš v PowerShellu (blok `powershell`, cesty `C:\...`). Projekty jsou v `C:\Users\<uživatel>\Dev`.
 
+## Tvar odpovědí
+- Česky, krátce a pro laika. Na konci každého delšího hlášení jsou přesně 3 řádky:
+```
+👉 <co čeká na uživatele, nebo „nic“>
+💡 `Příležitost` <rychlejší, přesnější nebo levnější cesta k cíli s doporučením; jen když ji vidíš>
+💡 `Dělám dál` <co doběhne v tomto tahu, nebo „nic“>
+```
+- Rozhodnutí pro uživatele dej jako klikací otázku (AskUserQuestion): doporučená volba první, bez interních pojmů, aby dávala smysl i bez čtení předchozích zpráv. V sérii bodů „3 z 5: název“.
+
 Zdroj tohoto textu: `cloudroom/instrukce.md` v Brixyy/agent-kit (do Cloudroomu ho dává `room-cli instructions set`).
