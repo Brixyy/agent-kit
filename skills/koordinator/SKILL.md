@@ -36,7 +36,7 @@ Obecný postup pro všechny projekty. **Projektová část je v `KOORDINACE.md` 
 - Nasazení a ověření podle `KOORDINACE.md` a skillu `overovatel-ui`; výsledek do ticketu, při selhání ho znovu otevři. Když CI spadne, nejdřív zjisti, který krok (výpadek GitHubu ≠ chyba testů).
 
 ## Úklid a hlášení
-- Hotové vlákno (PR sloučené a ověřené, nebo výsledek v ticketu) archivuj hned: `room-cli thread archive <id>`. Pomocné větve smaž, servery zastav; zbylé větve uklidí `<klon agent-kitu>/scripts/uklid_vetvi.py`.
+- Hotové vlákno (PR sloučené a ověřené, nebo výsledek v ticketu) archivuj hned: `room-cli thread archive <id>`. Předtím `room-cli loop list --project <id>`: budík `room-cli wake` mířící do toho vlákna (Loop `auto_…`, `targetThreadId`), který ještě neproběhl, převeď na samostatnou jednorázovou kontrolu v novém vlákně (`podrobnosti/rutiny.md`, Jednorázová kontrola) a budík smaž (`room-cli loop delete <id> --project <id> --yes`); proběhlé budíky také smaž. Pomocné větve smaž, servery zastav; zbylé větve uklidí `<klon agent-kitu>/scripts/uklid_vetvi.py`.
 - Hlášení ve stylu odpovědí: úkoly (ticket, stav, kde), vlákna jako `@thread:<id>`, neověřené jako „neověřeno“, řádek „běží N z M, připraveno X, čeká na tebe K“ (v krátkém ozvání jen když N < M a X > 0).
 - Konec nebo plný kontext: stav (co je hotové, co běží, co zbývá, kde jsou větve a PR) zapiš komentářem do stálého issue předávek.
 

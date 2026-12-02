@@ -764,7 +764,21 @@ SOUBORY += [
 
 # Správa Cloudroomu přes room-cli: tyto případy se nedotazují serveru (testy nesmí záviset na běžícím Cloudroomu).
 PRIPADY += [
-    ("room-cli loop create --project p --name x --in 5m --prompt y", "deny"),
+    # Jednorázová kontrola (--at/--in) projde, opakovaná a jiná než agentem chce souhlas (Brixyy/agent-kit#155).
+    ("room-cli loop create --project p --name x --in 5m --prompt y", "PROJDE"),
+    ("room-cli loop create --project p --name x --at 2026-12-03T09:00 --new-thread --prompt y", "PROJDE"),
+    ("room-cli loop create --cloud --project p --name x --in=2h --new-thread --prompt-file z.md --provider c --model m", "PROJDE"),
+    ('room-cli loop create --project "$ROOM_PROJECT_ID" --name x --in 2h --prompt "$(cat z.md)" 2>&1', "PROJDE"),
+    ("room-cli automation create --project p --name x --at 2026-12-03T09:00 --prompt y", "PROJDE"),
+    ("room-cli loop create --project p --name x --in 5m --cron '0 * * * *' --prompt y", "deny"),
+    ("room-cli loop create --project p --name x --cron '0 9 * * *' --timezone Europe/Prague --prompt y", "deny"),
+    ("room-cli loop create --project p --name x --prompt y", "deny"),
+    ("room-cli loop create --project p --name x --webhook --prompt y", "deny"),
+    ("room-cli loop create --template t --project p --in 5m", "deny"),
+    ("room-cli loop create --project p --name x --in 5m --script 'echo x'", "deny"),
+    ("room-cli loop create --cloud --project p --name x --in 5m --script-file s.sh --jev q.json --act-file a.sh", "deny"),
+    ("room-cli loop create --project p --name x --in 5m --prompt y $DALSI", "deny"),
+    ("room-cli loop create --project p --name x --in 5m --$DRUH y", "deny"),
     # Změna existujícího Loopu je vratná a projde; založení a smazání chtějí potvrzení (Brixyy/agent-kit#166).
     ("room-cli loop update auto_1 --project p --prompt y", "PROJDE"),
     ("room-cli automation update auto_1 --project p --name novy", "PROJDE"),
@@ -778,8 +792,8 @@ PRIPADY += [
     ("room-cli cloud setup set < setup.sh", "deny"),
     ("room-cli plugin config connect set klic hodnota", "deny"),
     ("room-cli plugin config connect unset klic", "deny"),
-    ('"$ROOM_CLI" loop create --project p --name x --in 5m', "deny"),
-    ("& $env:ROOM_CLI_CMD loop create --project p --name x --in 5m", "deny"),
+    ('"$ROOM_CLI" loop create --project p --name x --cron "0 * * * *"', "deny"),
+    ("& $env:ROOM_CLI_CMD loop create --project p --name x --cron '0 * * * *'", "deny"),
     ('& "C:\\Users\\Admin\\AppData\\Local\\Programs\\Cloudroom\\room-cli.cmd" instructions clear', "deny"),
     ("/usr/local/bin/room-cli --json instructions set x", "deny"),
     ("cd x && room-cli cloud setup set < setup.sh", "deny"),
@@ -915,6 +929,27 @@ ROOM_ODPOVEDI = {
                                   "failures": 0, "last_error": None},
     ("loop", "show", "auto_ceka"): {"trigger": {"triggerType": "once"}, "nextRunAt": 5, "lastRunAt": None, "runCount": 0},
     ("loop", "show", "auto_cron"): {"trigger": {"triggerType": "cron"}, "nextRunAt": None, "lastRunAt": 1, "runCount": 3},
+    # Budík room-cli wake je místní jednorázový Loop s cílovým vláknem (tvar z živého room-cli loop show, #155).
+    ("loop", "show", "auto_budik_hotovy"): {"enabled": False, "trigger": {"triggerType": "once", "runAt": 1},
+                                            "execution": {"mode": "agent", "targetThreadId": "thr_cizi"}, "origin": "agent",
+                                            "nextRunAt": None, "lastRunAt": 2, "runCount": 1,
+                                            "lastRunStatus": "succeeded", "lastError": None},
+    ("loop", "show", "auto_budik_dite"): {"enabled": True, "trigger": {"triggerType": "once", "runAt": 9},
+                                          "execution": {"mode": "agent", "targetThreadId": "thr_dite"},
+                                          "nextRunAt": 9, "lastRunAt": None, "runCount": 0},
+    ("loop", "show", "auto_budik_dite_archiv"): {"enabled": False, "trigger": {"triggerType": "once", "runAt": 9},
+                                                 "execution": {"mode": "agent", "targetThreadId": "thr_dite"},
+                                                 "nextRunAt": None, "lastRunAt": 9, "runCount": 0, "lastRunStatus": "skipped",
+                                                 "lastError": "Paused because its thread is archived."},
+    ("loop", "show", "auto_budik_vlastni"): {"enabled": True, "trigger": {"triggerType": "once", "runAt": 9},
+                                             "execution": {"mode": "agent", "targetThreadId": "thr_vlastni"},
+                                             "nextRunAt": 9, "lastRunAt": None, "runCount": 0},
+    ("loop", "show", "auto_budik_cizi"): {"enabled": True, "trigger": {"triggerType": "once", "runAt": 9},
+                                          "execution": {"mode": "agent", "targetThreadId": "thr_cizi"},
+                                          "nextRunAt": 9, "lastRunAt": None, "runCount": 0},
+    ("loop", "show", "auto_cron_dite"): {"enabled": True, "trigger": {"triggerType": "cron"},
+                                         "execution": {"mode": "agent", "targetThreadId": "thr_dite"},
+                                         "nextRunAt": 9, "lastRunAt": 1, "runCount": 3},
 }
 room_nedostupny = False
 
@@ -924,6 +959,8 @@ def _room_cli_json(argumenty, cas=2):
         return None
     if argumenty[0] == "loop" and "--project" not in argumenty and argumenty[2].startswith("auto_"):
         return None  # místní Loop se bez --project nenajde
+    if "--project" in argumenty and "$" in argumenty[argumenty.index("--project") + 1]:
+        return None  # nerozvinutá proměnná není projekt (Brixyy/agent-kit#155)
     if argumenty[:2] == ["thread", "list"]:
         assert argumenty[argumenty.index("--parent-thread") + 1] == VLASTNI_VLAKNO
         return [{"id": "thr_dite"}, {"id": "thr_druhe_dite"}]
@@ -944,6 +981,22 @@ ROOM_PRIPADY = [
     ("room-cli loop delete cl_selhal --yes", False, "deny"),
     ("room-cli loop delete cl_cron --yes", False, "deny"),
     ("room-cli loop delete $ID --project p --yes", False, "deny"),
+    # Proměnná s projektem tohoto vlákna (Brixyy/agent-kit#155: úklid budíků zastavila pojistka).
+    ('room-cli loop delete auto_budik_hotovy --yes --project "$ROOM_PROJECT_ID"', False, "PROJDE"),
+    ("room-cli loop delete auto_hotovy --project $ROOM_PROJECT_ID --yes", False, "PROJDE"),
+    ("room-cli loop delete auto_hotovy --project=${ROOM_PROJECT_ID} --yes", False, "PROJDE"),
+    ("room-cli loop delete auto_hotovy --project $env:ROOM_PROJECT_ID --yes", False, "PROJDE"),
+    ('room-cli loop delete auto_hotovy --project "$JINY_PROJEKT" --yes', False, "deny"),
+    ('room-cli loop delete auto_ceka --project "$ROOM_PROJECT_ID" --yes', False, "deny"),
+    # Jednorázový Loop (budík) vlastního vlákna nebo dítěte jde smazat i neproběhlý: koordinátor ho před
+    # archivací dítěte převádí na samostatnou kontrolu (Brixyy/agent-kit#155). Cizí a opakovaný chce souhlas.
+    ("room-cli loop delete auto_budik_dite --project p --yes", False, "PROJDE"),
+    ("room-cli loop delete auto_budik_dite_archiv --project p --yes", False, "PROJDE"),
+    ("room-cli loop delete auto_budik_vlastni --project p --yes", False, "PROJDE"),
+    ("room-cli loop delete auto_budik_cizi --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_cron_dite --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_budik_dite auto_budik_cizi --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_budik_dite --project p --yes", True, "deny"),
     ("room-cli thread archive thr_vlastni", False, "PROJDE"),
     ("room-cli thread archive thr_dite", False, "PROJDE"),
     ("room-cli thread archive thr_dite thr_druhe_dite --json", False, "PROJDE"),

@@ -30,7 +30,7 @@ Platí ve všech projektech a pro všechny agenty. Pravidla projektu (`AGENTS.md
 - **Uživateli zbývá jen krok, který udělat nesmíš** (platba, heslo, souhlas). Dovedeš ho k němu: stránka otevřená, vyplněno, co kliknout. Registraci (OAuth) děláš sám, tajemství přes skrytý vstup (podrobnosti).
 - Trvalý souhlas vykládej široce a zapiš ho; neruší seznam „Vždy se zeptej před“. „Jen plán / jen analýza“ má přednost: nic neměň.
 - **Sloučení PR je trvale povolené** (i do `main`): po review a zeleném CI sluč squashem bez ptaní (příkazy: podrobnosti). Výjimka: PR „nesloučit“, `riziko: vysoké` (až po „ano“) nebo čekající na podmínku.
-- **Vždy se zeptej před:** přímým push do `main`/`master` mimo PR, ručním produkčním deployem, migrací nebo zápisem do produkční databáze, mazáním, placenou službou nebo API, založením rutiny, vypnutím či úpravou vlastních kontrol, zápisem do cizího repozitáře a produktovými rozhodnutími. Potvrzení pojistky a dávky: podrobnosti.
+- **Vždy se zeptej před:** přímým push do `main`/`master` mimo PR, ručním produkčním deployem, migrací nebo zápisem do produkční databáze, mazáním, placenou službou nebo API, založením opakované rutiny, vypnutím či úpravou vlastních kontrol, zápisem do cizího repozitáře a produktovými rozhodnutími. Potvrzení pojistky a dávky: podrobnosti.
 - **`.env`:** smíš načíst do procesu, **nikdy nevypisuj** a neotvírej nástrojem pro čtení; tajemství od uživatele jen přes `room-cli secret request` (podrobnosti).
 
 ## Způsob práce
@@ -45,7 +45,7 @@ Platí ve všech projektech a pro všechny agenty. Pravidla projektu (`AGENTS.md
 5. Audity a průzkumy jen čtou: nic neopravuj, nenasazuj a neměň data bez souhlasu.
 6. Nedokončenou práci zapiš komentářem do ticketu (`prace-workflow`).
 7. **Osobní asistent** (`Brixyy/asistent`) drží paměť o uživateli a schránku podnětů. „Poznamenej si / podnět / nápad / stížnost“ nebo změna globálních pravidel mimo session asistenta → skill `poznamka`.
-8. **Rutiny jen jako Cloudroom Loops** (`room-cli loop`); novou jen po „ano“ uživatele, proběhlou jednorázovou smaž (podrobnosti).
+8. **Rutiny jen jako Cloudroom Loops** (`room-cli loop`); novou opakovanou jen po „ano“ uživatele, jednorázovou kontrolu založ sám a oznam, proběhlou smaž (podrobnosti).
 
 ## Orchestrace
 - **Pracuj paralelně:** samostatná vlákna (`room-cli thread spawn`, kdykoli, bez ptaní; vlastní worktree, větev, PR) pro nezávislé kroky, každé s úplným zadáním. Práce v jiném repozitáři jde přes ticket a koordinační vlákno toho projektu (podrobnosti).
