@@ -1233,7 +1233,7 @@ def rozbor_prikazu(prikaz):
     # Kontroluje se i tvar se spojenými slovy (s\sh, s''sh) a obsah sh -c / eval (agent-kit#116).
     for text in (bez_heredocu(prikaz), *obsah_spusteni(prikaz)):
         # Tvar bez přesměrování: cli_riziko pouští railway run psql, psql_riziko ho tak musí vidět taky (agent-kit#153).
-        for tvar in (text, bez_rozdeleni_slov(text), _bez_presmerovani(text)):
+        for tvar in (text, bez_rozdeleni_slov(text), _bez_presmerovani(text), bez_rozdeleni_slov(_bez_presmerovani(text))):
             popis = ssh_riziko(tvar) or psql_riziko(tvar)
             if popis:
                 return popis

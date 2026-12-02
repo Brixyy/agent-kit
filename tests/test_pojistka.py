@@ -597,7 +597,7 @@ PRIPADY += [
         "railway environment delete staging", "railway service delete", "railway domain", "railway connect",
         "railway run npm run migrate", "railway volume delete x", "railway ssh", "cd web && railway up --detach",
         "npx vercel", "npx vercel --prod", "vercel redeploy x", "vercel alias set a b", "vercel deploy --prebuilt",
-        "vercel env add X", 'vercel >"logs 2026.txt" deploy --prod', "vercel >a\\ ls --prod", 'railway run 2>&1 psql -c "DROP TABLE users"', 'railway run >/dev/null psql -c "DELETE FROM x"', 'railway 2>&1 run psql -c "DELETE FROM x"', "FOO=\\> vercel deploy --prod", "vercel domains add x", "vercel promote x", "vercel rollback", "vercel remove x",
+        "vercel env add X", 'vercel >"logs 2026.txt" deploy --prod', "vercel >a\\ ls --prod", "railway run 2>&1 ps''ql -c \"DROP TABLE users\"", "railway run >/dev/null \"ps\"ql -c \"DELETE FROM x\"",  'railway run 2>&1 psql -c "DROP TABLE users"', 'railway run >/dev/null psql -c "DELETE FROM x"', 'railway 2>&1 run psql -c "DELETE FROM x"', "FOO=\\> vercel deploy --prod", "vercel domains add x", "vercel promote x", "vercel rollback", "vercel remove x",
         "vercel rm x", "vercel $CMD", "pnpm dlx vercel@latest deploy", "vercel --cwd web deploy",
         "vercel api /v1/x -X DELETE", "bash -c 'vercel --prod'", "vercel.cmd alias set a b",
         'pg_restore -d "$DATABASE_URL" zaloha.dump', "dropdb app", "PGPASSWORD=x dropdb -h db app", "dropuser x",
