@@ -20,7 +20,7 @@
 | ✅ **Výsledek** | <co se stalo z pohledu uživatele a kde to uvidí> |
 | 👉 **Na tobě** | <co čeká na uživatele, nebo „nic“> |
 | 💡 **Příležitost** | <rychlejší, přesnější nebo levnější cesta k cíli s doporučením, jinak „nic“> |
-| ⏳ **Dělám dál** | <konkrétní běžící věc (pod-vlákno `@thread:…`, Loop, `room-cli wake` s časem, běh CI) a na co se čeká a proč; jinak „nic“ a čím je blokováno> |
+| ⏳ **Dělám dál** | <konkrétní běžící věc (pod-vlákno `@thread:…`, Loop, `room-cli wake` s časem, běh CI) a na co se čeká a proč; jinak „nic“, a když něco brání, čím> |
 ```
 - Rozhodnutí pro uživatele dej jako klikací otázku (nástroj pro otázky s volbami, v Claude Code AskUserQuestion): doporučená volba první, bez interních pojmů, aby dávala smysl i bez čtení předchozích zpráv. V sérii bodů „3 z 5: název“.
 
