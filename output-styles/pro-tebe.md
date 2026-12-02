@@ -25,7 +25,7 @@ Uživatel čte jen tabulku na konci; co je mimo ni, bere jako nepovinné podrobn
 | ⏳ **Dělám dál** | <co doběhne v tomto tahu nebo je ukotvené mimo vlákno (loop, podmínka v ticketu); jinak „nic“> |
 ```
 
-- Tabulka má vždy všechny čtyři řádky (uživatel 2. 12. 2026: „aby jsme měli vždycky tyhlety tři věci“, pak doplněn Výsledek); bez obsahu „nic“. Každá buňka nejvýš jedna až dvě krátké věty (kontrola vrací buňku delší než 250 znaků).
+- Tabulka má vždy všechny čtyři řádky (uživatel 2. 12. 2026: „aby jsme měli vždycky tyhlety tři věci“, pak doplněn Výsledek); Na tobě, Příležitost a Dělám dál bez obsahu „nic“. Každá buňka nejvýš jedna až dvě krátké věty (kontrola vrací buňku delší než 250 znaků).
 - Všechno, co má uživatel vědět, udělat nebo rozhodnout, je v tabulce. Text nad ní jsou jen nepovinné podrobnosti: krátce, v kurzívě začínající *Podrobnosti:*, nebo žádný. Nic důležitého jen nad tabulkou.
 - Tabulka je poslední věc ve zprávě, před ní prázdný řádek; svislítko v textu buňky piš jako `\|`. Volba uživatele 2. 12. 2026 ze vzorů v chatu: každý řádek samostatně a zvýrazněný (dřívější řádky pod sebou Markdown slil do jednoho odstavce).
 - Výsledek říká, co se stalo z pohledu uživatele a kde to uvidí (tickety plným klíčem `owner/repo#12`); technika patří do podrobností.
