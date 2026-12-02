@@ -1,4 +1,4 @@
-"""Stop: delší závěrečná zpráva musí končit tabulkou s řádky 👉 Na tobě a ⏳ Dělám dál (output style `pro-tebe`).
+"""Stop: delší závěrečná zpráva musí končit tabulkou s řádky 👉 Na tobě, 💡 Příležitost a ⏳ Dělám dál (output style `pro-tebe`).
 
 Uživatel 14. 11. 2026 (Brixyy/agent-kit#31): v session je moc obsahu a část „pro mě“ zapadne.
 Jen když je zapnutý styl STYL: zprávu delší než LIMIT znaků bez těchto řádků na konci vrátí jednou agentovi,
@@ -12,13 +12,13 @@ import os
 import sys
 
 LIMIT = 500  # kratší odpověď (krátká otázka, potvrzení) tabulku na konci nepotřebuje
-KONEC = 5  # tolik posledních neprázdných řádků se hledá (záhlaví, oddělovač, 👉, volitelná 💡 Příležitost, ⏳ Dělám dál)
+KONEC = 5  # tolik posledních neprázdných řádků se hledá (záhlaví, oddělovač, 👉 Na tobě, 💡 Příležitost, ⏳ Dělám dál)
 STYL = "agent-kit:Pro tebe"  # hodnota outputStyle; jinde (cloudové rutiny, jiný styl) hook nic nevynucuje
 
 DUVOD = (
     "Závěrečná zpráva nekončí tabulkou stylu. Napiš teď jen krátký doplněk: prázdný řádek, záhlaví `| | |` "
-    "a `|---|---|`, pak řádky `| 👉 **Na tobě** | … |` (co čeká na uživatele, nebo „nic“), volitelně "
-    "`| 💡 **Příležitost** | … |` a `| ⏳ **Dělám dál** | … |` (co, nebo „nic“). Podrobnosti neopakuj, "
+    "a `|---|---|`, pak řádky `| 👉 **Na tobě** | … |` (co čeká na uživatele, nebo „nic“), "
+    "`| 💡 **Příležitost** | … |` (nebo „nic“) a `| ⏳ **Dělám dál** | … |` (co, nebo „nic“). Podrobnosti neopakuj, "
     "jsou výše. Nic dalšího nedělej."
 )
 
@@ -49,7 +49,7 @@ def ma_ramecek(text):
     radky = [r.strip() for r in text.splitlines() if r.strip()]
     konec = [r.lstrip("|* ") for r in radky[-KONEC:] if r.startswith("|")]
     oddelovac = any(r.startswith(("---", ":--")) for r in konec)  # bez něj Markdown tabulku nevykreslí
-    if oddelovac and any(r.startswith("👉") for r in konec) and any(r.startswith("⏳") for r in konec):
+    if oddelovac and all(any(r.startswith(z) for r in konec) for z in ("👉", "💡", "⏳")):
         return True
     for radek in text.splitlines():
         radek = radek.strip()
