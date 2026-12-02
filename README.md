@@ -16,6 +16,7 @@ Společná pravidla a nástroje pro AI agenty ve všech projektech Brixyy — ne
 | `hooks/verze.py` | Upozorní dlouho běžící session na novou verzi agent-kitu: při startu si zapamatuje verzi, při každé zprávě uživatele porovná s nejnovější verzí v cache pluginu a jednou na každou novou verzi vloží výzvu přečíst nové jádro a podrobnosti a ohlásit to uživateli (Brixyy/asistent#344) | Claude Code (SessionStart, UserPromptSubmit) |
 | `hooks/hlavni_vetev.py` | Upozorní na červenou hlavní větev projektu ve `cwd`: při startu session a při zprávě uživatele zjistí poslední dokončený běh každého workflow na výchozí větvi (`gh run list`, mezipaměť `~/.agents/stav/hlavni_vetev.json` na 10 minut, strop ~3 s). Červená → výzva s odkazem na běh: oprava jako první úkol, do opravy jen opravná PR; při zprávě jednou na každý nový červený stav. Mimo git repo, mimo GitHub, bez `gh` nebo při chybě API tiše nic (Brixyy/agent-kit#132) | Claude Code (SessionStart, UserPromptSubmit) |
 | `hooks/uklid_hook.py` + `scripts/uklid.py` | Úklid po sessions (Windows): na konci session ukončí její dev servery a zastaví kontejnery se štítkem `agent-kit.slozka`, na startu session ukončí osiřelé dev servery v `~/Dev`. Ručně: `python -I scripts/uklid.py --sirotci [--provest]` | Claude Code (SessionEnd, SessionStart) |
+| `cloudroom/` | Napojení na Cloudroom (Brixyy/agent-kit#137): `instrukce.md` (rozcestník, který Cloudroom vkládá do všech agentů lokálně i v cloudu: kde vzít aktuální pravidla a výtah z paměti, rozdíl Windows PC a cloudový Linux), `setup.sh` (setup skript cloud sandboxů: stáhne agent-kit a spustí `sandbox.sh`), `sandbox.sh` (v sandboxu nainstaluje plugin Claude Code, pravidla a skills pro Codex a další, výtah do `~/.agents/pro-agenty.md`) | Cloudroom |
 | `scripts/` | `install.py` (počítač, Codex), `napojit-projekt.py` (projekt), `cloud-bootstrap.sh` + `cloud-pojistka.sh` (cloudové sessions), `vercel_kontrola.py` (projekty s Vercelem a celý účet Vercelu: vypnuté náhledy; `--dnes` spočítá nasazení na účtu za 24 h, varování od 60, chyba od 85), `env_nastav.py` (bezpečně nastaví jednu proměnnou v `.env`: hodnota ze stdin, záloha mimo repo, nic se nevypisuje), `uklid_vetvi.py` (úklid větví na GitHubu podle PR a stáří, bez `--provest` jen výpis), `stitky.py` (jednotné štítky issues ve všech repozitářích: zakládá a upravuje základ, anglické `bug`/`enhancement`/`documentation` přejmenuje na české, ostatní výchozí anglické smaže; `--nanecisto` jen plán, `--kontrola` issues bez právě jednoho stavu) | |
 
 Kam patří které pravidlo: **celé portfolio** → tento repozitář · **jeden projekt** → `AGENTS.md` projektu · **jen tento počítač** → lokální soubory agenta.
@@ -30,6 +31,14 @@ nebo v terminálu `claude plugin marketplace add Brixyy/agent-kit` a `claude plu
 **Codex a další agenti** na tomto počítači: `python -I scripts/install.py` — zkopíruje pravidla do `~/.agents/AGENTS.md` a `~/.codex/AGENTS.md`, skills do `~/.agents/skills/` a napojí pojistku do `~/.codex/hooks.json`.
 
 **Projekt:** `python -I scripts/napojit-projekt.py <projekt>/.claude/settings.json` — marketplace, plugin a cloudové hooky. Celý postup: skill `prevod-projektu`.
+
+## Cloudroom (Local i Cloud thready)
+Cloudroom vkládá do všech agentů text `cloudroom/instrukce.md` a v každém novém cloud sandboxu spustí `cloudroom/setup.sh`. Instrukce jen odkazují na soubory v repu (`gh api`), skript stahuje `main`, takže obsah pravidel se aktualizuje sám. Po změně samotných souborů v `cloudroom/` je nastav znovu na PC (Git Bash):
+```
+room-cli instructions set "$(cat cloudroom/instrukce.md)"
+room-cli cloud setup set < cloudroom/setup.sh
+```
+Setup skript nahrazuje celý uložený skript; když v něm má být i něco jiného, přidej to do `cloudroom/setup.sh`.
 
 ## Cloud (claude.ai/code)
 Cloudová session pluginy z `.claude/settings.json` projektu neinstaluje. Hooky projektu proto v cloudu spustí `scripts/cloud-bootstrap.sh` (stáhne tento repozitář do `~/.agents/agent-kit`, nainstaluje plugin, vloží pravidla) a `scripts/cloud-pojistka.sh` (pojistka). Lokálně nedělají nic. Ověřeno v Brixyy/elyon 22. 10. 2026.

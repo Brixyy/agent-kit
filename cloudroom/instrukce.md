@@ -1,0 +1,15 @@
+# agent-kit: globální pravidla uživatele (Brixyy)
+Řídíš se globálními pravidly agent-kitu (Brixyy/agent-kit, `global/AGENTS.md`) a výtahem z paměti o uživateli (Brixyy/asistent, `pamet/pro-agenty.md`). Pravidla projektu (`AGENTS.md` projektu) mají přednost.
+
+- **Claude Code s pluginem agent-kit** je dostane hookem při startu (nadpis „Globální pravidla pro AI agenty (agent-kit)“ a výtah z paměti). Pak už nic nenačítej.
+- **Ostatní agenti** (Codex, Antigravity, Cursor, Pi… i Claude Code bez pluginu) si obojí přečtou hned na začátku, ještě před prací, vždy aktuální z GitHubu (kopie v `~/.codex` nebo `~/.agents` můžou být zastaralé):
+  - `gh api repos/Brixyy/agent-kit/contents/global/AGENTS.md -H "Accept: application/vnd.github.raw"`
+  - `gh api repos/Brixyy/asistent/contents/pamet/pro-agenty.md -H "Accept: application/vnd.github.raw"`
+  - Podrobnosti `global/PODROBNOSTI.md` stejně, když je pravidla odkazují. Skills agent-kitu: `skills/` v témže repu.
+  - Bez `gh`: v cloudu `/repos/Brixyy/agent-kit` a `/repos/Brixyy/asistent`, na PC `~/Dev/agent-kit` a `~/Dev/asistent`.
+
+## Kde běžíš
+- **Cloud thread** (linuxový sandbox Cloudroomu, projekt v `/code/…`, další repa v `/repos`): shell bash, linuxové cesty. Pravidla pro Windows a PowerShell z kopie `~/.claude/CLAUDE.md` tu neplatí. Uživatelův počítač jen přes `room-cli mac run`.
+- **Local thread na PC** (Windows 11): tvůj shell je Git Bash, ale příkaz, který má spustit uživatel, piš v PowerShellu (blok `powershell`, cesty `C:\...`). Projekty jsou v `C:\Users\<uživatel>\Dev`.
+
+Zdroj tohoto textu: `cloudroom/instrukce.md` v Brixyy/agent-kit (do Cloudroomu ho dává `room-cli instructions set`).
