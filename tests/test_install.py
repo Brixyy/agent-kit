@@ -78,10 +78,12 @@ with tempfile.TemporaryDirectory() as domov:
             f.write("\n".join(["---", f"name: {jmeno}", f"description: {popis}", "---", "obsah", ""]))
 
     napis_skill("predavka", "predavka", "Předávka rozpracované práce jinému vláknu.")  # stará kopie bez značky
+    napis_skill("rozhodnuti", "rozhodnuti", "Vypiš rozhodnutí z aktuální práce, kterými si nejsi jistý.")  # zrušen v 2.47.0
     napis_skill("cizi", "cizi", "Cizí skill, ne z agent-kitu.")
     napis_skill("predavka-cizi", "predavka", "Něčí vlastní skill stejného jména.")
     r = spust(domov)
     over("první běh bez značky smaže starou kopii skillu predavka", r.returncode == 0 and not os.path.exists(os.path.join(skilly, "predavka")))
+    over("první běh bez značky smaže i starou kopii skillu rozhodnuti", not os.path.exists(os.path.join(skilly, "rozhodnuti")))
     over("cizí skilly zůstanou", os.path.isfile(os.path.join(skilly, "cizi", "SKILL.md"))
          and os.path.isfile(os.path.join(skilly, "predavka-cizi", "SKILL.md")))
     napis_skill("predavka", "predavka", "Můj vlastní skill se jménem predavka, ne z agent-kitu.")

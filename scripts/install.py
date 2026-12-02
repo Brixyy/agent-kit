@@ -25,7 +25,7 @@ AGENTS = os.path.join(HOME, ".agents")
 CODEX = os.path.join(HOME, ".codex")
 ZNACKA = os.path.join(AGENTS, ".agent-kit-skilly.json")
 # Skilly zrušené dřív, než instalace začala zapisovat značku: název → začátek description (poznáme tak kopii z agent-kitu).
-ZRUSENE = {"predavka": "Předávka "}
+ZRUSENE = {"predavka": "Předávka ", "rozhodnuti": "Vypiš rozhodnutí z aktuální práce"}
 
 
 def kopiruj(zdroj, cil):
