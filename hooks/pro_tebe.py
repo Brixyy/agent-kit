@@ -8,7 +8,6 @@ Test: python -I tests/test_pro_tebe.py
 """
 import json
 import os
-import re
 import sys
 
 LIMIT = 500  # kratší odpověď (krátká otázka, potvrzení) tři řádky na konci nepotřebuje
