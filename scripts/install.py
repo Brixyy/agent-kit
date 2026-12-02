@@ -3,7 +3,9 @@
 Použití (z kořene agent-kitu): python -I scripts/install.py [--bez-pojistky]
 Pouští se po sloučení PR, které mění global/, skills/, hooks/pojistka.py nebo scripts/uklid.py: kopie se sama neobnovuje.
 - globální pravidla  global/AGENTS.md a složka global/podrobnosti/ → ~/.agents/ a ~/.codex/
-- skills             skills/*         → ~/.agents/skills/ (sdílené umístění pro Codex a další agenty)
+- skills             skills/*         → ~/.agents/skills/ (sdílené umístění pro Codex a další agenty);
+                     skilly, které agent-kit dřív nainstaloval a v repu už nejsou, se smažou (seznam nainstalovaných je
+                     v ~/.agents/.agent-kit-skilly.json, cizí skilly zůstanou)
 - pojistka           hooks/pojistka.py → ~/.agents/hooks/pojistka.py + PreToolUse v ~/.codex/hooks.json
 - úklid procesů      scripts/uklid.py  → ~/.agents/scripts/uklid.py (ruční úklid sirotků; hook úklidu má jen Claude Code)
 --bez-pojistky vynechá pojistku a hook Codexu (cloud sandbox Cloudroomu, cloudroom/sandbox.sh:
@@ -21,6 +23,9 @@ KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOME = os.path.expanduser("~")
 AGENTS = os.path.join(HOME, ".agents")
 CODEX = os.path.join(HOME, ".codex")
+ZNACKA = os.path.join(AGENTS, ".agent-kit-skilly.json")
+# Skilly zrušené dřív, než instalace začala zapisovat značku: název → začátek description (poznáme tak kopii z agent-kitu).
+ZRUSENE = {"predavka": "Předávka rozpracované práce"}
 
 
 def kopiruj(zdroj, cil):
@@ -29,6 +34,43 @@ def kopiruj(zdroj, cil):
         shutil.copy2(cil, cil + ".bak")
     shutil.copy2(zdroj, cil)
     print("  ", cil)
+
+
+def hlavicka(soubor):
+    """name a description z hlavičky SKILL.md (prázdné, když chybí)."""
+    udaje = {}
+    try:
+        with open(soubor, encoding="utf-8") as f:
+            radky = f.read().splitlines()
+    except (OSError, ValueError):
+        return udaje
+    if radky and radky[0].strip() == "---":
+        for radek in radky[1:]:
+            if radek.strip() == "---":
+                break
+            klic, _, hodnota = radek.partition(":")
+            udaje[klic.strip()] = hodnota.strip()
+    return udaje
+
+
+def smaz_zrusene(skilly, v_repu):
+    """Smaže skilly, které agent-kit dřív nainstaloval (značka) nebo zrušil před značkou (ZRUSENE) a v repu už nejsou."""
+    try:
+        with open(ZNACKA, encoding="utf-8") as f:
+            drive = [n for n in json.load(f).get("skills", []) if isinstance(n, str)]
+    except (OSError, ValueError, AttributeError):
+        drive = []
+    for nazev in drive:
+        cil = os.path.join(skilly, nazev)
+        if nazev not in v_repu and nazev == os.path.basename(nazev) and nazev not in ("", ".", "..") and os.path.isdir(cil):
+            shutil.rmtree(cil)
+            print("   smazáno (zrušený skill agent-kitu):", cil)
+    for nazev, popis in ZRUSENE.items():
+        cil = os.path.join(skilly, nazev)
+        h = hlavicka(os.path.join(cil, "SKILL.md"))
+        if nazev not in v_repu and h.get("name") == nazev and h.get("description", "").startswith(popis):
+            shutil.rmtree(cil)
+            print("   smazáno (zrušený skill agent-kitu):", cil)
 
 
 def main():
@@ -41,10 +83,15 @@ def main():
             kopiruj(os.path.join(KIT, "global", nazev), os.path.join(CODEX, nazev))
 
     print("Skills:")
-    for nazev in sorted(os.listdir(os.path.join(KIT, "skills"))):
+    v_repu = sorted(os.listdir(os.path.join(KIT, "skills")))
+    for nazev in v_repu:
         cil = os.path.join(AGENTS, "skills", nazev)
         shutil.copytree(os.path.join(KIT, "skills", nazev), cil, dirs_exist_ok=True)
         print("  ", cil)
+    smaz_zrusene(os.path.join(AGENTS, "skills"), v_repu)
+    with open(ZNACKA, "w", encoding="utf-8", newline="\n") as f:
+        json.dump({"skills": v_repu}, f, ensure_ascii=False, indent=2)
+        f.write("\n")
 
     if "--bez-pojistky" in sys.argv[1:]:
         print("Pojistka: vynechána (--bez-pojistky).")

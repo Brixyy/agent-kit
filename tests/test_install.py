@@ -68,5 +68,38 @@ with tempfile.TemporaryDirectory() as domov:
          and not os.path.exists(os.path.join(domov, ".agents", "hooks", "pojistka.py"))
          and not os.path.exists(os.path.join(domov, ".codex", "hooks.json")))
 
+# Zrušené skilly: maže se jen to, co agent-kit sám nainstaloval (značka) nebo co je jeho zrušená kopie (první běh bez značky).
+with tempfile.TemporaryDirectory() as domov:
+    skilly = os.path.join(domov, ".agents", "skills")
+
+    def napis_skill(nazev, jmeno, popis):
+        os.makedirs(os.path.join(skilly, nazev), exist_ok=True)
+        with open(os.path.join(skilly, nazev, "SKILL.md"), "w", encoding="utf-8") as f:
+            f.write("\n".join(["---", f"name: {jmeno}", f"description: {popis}", "---", "obsah", ""]))
+
+    napis_skill("predavka", "predavka", "Předávka rozpracované práce jinému vláknu.")  # stará kopie bez značky
+    napis_skill("cizi", "cizi", "Cizí skill, ne z agent-kitu.")
+    napis_skill("predavka-cizi", "predavka", "Něčí vlastní skill stejného jména.")
+    r = spust(domov)
+    over("první běh bez značky smaže starou kopii skillu predavka", r.returncode == 0 and not os.path.exists(os.path.join(skilly, "predavka")))
+    over("cizí skilly zůstanou", os.path.isfile(os.path.join(skilly, "cizi", "SKILL.md"))
+         and os.path.isfile(os.path.join(skilly, "predavka-cizi", "SKILL.md")))
+    napis_skill("predavka", "predavka", "Můj vlastní skill se jménem predavka, ne z agent-kitu.")
+    spust(domov)
+    over("skill predavka s jiným popisem (cizí) se nesmaže", os.path.isfile(os.path.join(skilly, "predavka", "SKILL.md")))
+    # Značka: skill, který agent-kit nainstaloval a pak zmizel z repa, se smaže; cizí ne.
+    with open(os.path.join(domov, ".agents", ".agent-kit-skilly.json"), encoding="utf-8") as f:
+        znacka = json.load(f)
+    over("značka obsahuje nainstalované skilly agent-kitu, ne cizí", "prace-workflow" in znacka["skills"] and "cizi" not in znacka["skills"])
+    znacka["skills"] += ["zruseny", "../mimo"]
+    os.makedirs(os.path.join(domov, ".agents", "mimo"))
+    with open(os.path.join(domov, ".agents", ".agent-kit-skilly.json"), "w", encoding="utf-8") as f:
+        json.dump(znacka, f)
+    napis_skill("zruseny", "zruseny", "Dřív nainstalovaný agent-kitem.")
+    spust(domov)
+    over("skill ze značky, který v repu není, se smaže", not os.path.exists(os.path.join(skilly, "zruseny")))
+    over("cesta mimo složku skillů ve značce se nesmaže, aktuální skilly zůstanou",
+         os.path.isdir(os.path.join(domov, ".agents", "mimo")) and os.path.isfile(os.path.join(skilly, "prace-workflow", "SKILL.md")))
+
 print("VŠE OK" if not chyby else f"{chyby} CHYB")
 sys.exit(1 if chyby else 0)
