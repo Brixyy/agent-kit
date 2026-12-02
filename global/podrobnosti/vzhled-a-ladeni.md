@@ -20,7 +20,6 @@
   - nový vzhled: nejdřív maketa k výběru uživatelem, kód až potom.
 - **Změna vzhledu:** nejdřív přečti `DESIGN.md`. Novou barvu, písmo nebo komponentu nevymýšlej mimo něj; u napojené aplikace patří změna základu do Brixyy/design, ne do aplikace. Pravidlo vzhledu měň jen na zadání uživatele a zapiš ho do `DESIGN.md` (u napojené jako odchylku) ve stejném PR. Ověř v prohlížeči na desktopu i mobilu a snímek přilož k PR. **Připomínka platí všude:** před hlášením změny vypiš všechna místa se stejným prvkem (v kódu i na obrazovkách) a u každého uveď, zda změnu dostalo a zda jsi ho viděl v prohlížeči (uživatel 9. 11. 2026, Brixyy/asistent#206).
 - **Plugin `frontend-design`** (Anthropic, marketplace `claude-plugins-official`) na **nové** obrazovky a návrh vzhledu nového projektu: plán, maketa k výběru, kód, kontrola na snímcích. U napojené aplikace má přednost Brixyy/design (plugin skládá jeho komponenty, vzhled nevymýšlí), v existujícím projektu jeho `DESIGN.md` a „nejmenší zásah“; zavedený vzhled bez zadání nemění.
-- Proč: bez vedení AI sklouzává k průměrnému vzhledu („distributional convergence“, Anthropic, 12. 11. 2025: https://claude.com/blog/improving-frontend-design-through-skills). Uživatel 29. 10. 2026, Brixyy/asistent#98.
 
 ## Ladění s uživatelem podle kritérií
 Uživatel 23. 11. 2026 (Brixyy/asistent#358): postup ze Střihu se osvědčil a platí pro všechno, co se ladí podle vkusu nebo úsudku uživatele (design, texty, výstupy, střih videa), nejen pro design.

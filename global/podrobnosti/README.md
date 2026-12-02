@@ -16,3 +16,5 @@ Doplněk k `global/AGENTS.md`. Jádro se vkládá do každé session, tyto soubo
 | úklid větví, worktree, procesů, kontejnerů a vláken | `uklid.md` |
 | Cloud thread, prohlížeč místo chybějícího nástroje, tarify a limity služeb, Vercel | `cloud-a-sluzby.md` |
 | vzhled frontendu (`DESIGN.md`, Brixyy/design), ladění podle kritérií, místní ladění nad produkčními daty | `vzhled-a-ladeni.md` |
+
+**Kam patří které pravidlo** (při návrhu nebo zápisu pravidla vždy upřesni úroveň): **celé portfolio** → agent-kit (`global/`), **jeden projekt** → `AGENTS.md` projektu, **jen tento počítač** → lokální soubory agenta (`~/.claude/CLAUDE.md`, paměť; jen věci vázané na stroj).

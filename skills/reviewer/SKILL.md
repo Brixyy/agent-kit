@@ -6,7 +6,7 @@ user-invocable: false
 
 # Review PR jako pod-vlákno
 
-Cloudroom nativní subagenty nespouští. Review je proto samostatné vlákno, které dostane zadání ze sekce „Zadání“ níže. Spouští ho vlastník PR (u koordinované práce koordinátor), ne pod-vlákno implementace.
+Cloudroom nativní subagenty nespouští. Review je proto samostatné vlákno, které dostane zadání ze sekce „Zadání“ níže. Spouští ho vlastník PR, i když je sám pod-vláknem koordinátora; koordinátor jen u PR, která drží sám.
 
 ## Spuštění
 1. Brána (`prace-workflow`, Kontrola a sloučení) musí být zelená: testy, lint a typy dotčené části prošly. Jinak review nespouštěj.
