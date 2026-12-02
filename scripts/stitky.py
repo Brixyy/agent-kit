@@ -21,7 +21,7 @@ STAVY = {
     "čeká na uživatele": ("FBCA04", "Čeká na rozhodnutí nebo krok uživatele (otázka v komentáři)"),
     "čeká na zákazníka": ("D93F0B", "Čeká na podklad od zákazníka nebo jiné třetí strany"),
     "čeká na termín": ("C5DEF5", "Pokračuje až k danému datu"),
-    "stálé": ("5319E7", "Stálé issue, zůstává otevřené záměrně (předávky, přehledy)"),
+    "stálé": ("5319E7", "Stálé issue, zůstává otevřené záměrně (přehledy)"),
     "myšlenka": ("D4C5F9", "Nápad pro kontext, nic se nedělá bez zadání"),
     "pozastaveno": ("BFBFBF", "Téma je pozastavené, nepracuje se na něm"),
 }

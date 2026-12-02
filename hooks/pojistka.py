@@ -865,11 +865,14 @@ def _cizi_vlakno(id_vlakna):
 
 
 def _budik_vlastniho_vlakna(id_loopu, projekt):
-    """True, jen když Loop je místní jednorázový (budík room-cli wake) a jde ověřit, že míří do tohoto vlákna
-    nebo jeho dítěte; i neproběhlý. Koordinátor ho před archivací dítěte převádí na samostatnou kontrolu (#155)."""
+    """True, jen když Loop je místní jednorázový budík agenta (room-cli wake, `origin: agent`) a jde ověřit, že míří
+    do tohoto vlákna nebo jeho dítěte; i neproběhlý. Koordinátor ho před archivací dítěte převádí na samostatnou
+    kontrolu (#155). Loop založený uživatelem nebo bez pole origin je False."""
     loop = _loop_show(id_loopu, projekt)
-    spoust = loop.get("trigger") if loop else None
-    vykon = loop.get("execution") if loop else None
+    if not loop or loop.get("origin") != "agent":
+        return False
+    spoust = loop.get("trigger")
+    vykon = loop.get("execution")
     cil = vykon.get("targetThreadId") if isinstance(vykon, dict) else None
     if not (isinstance(spoust, dict) and spoust.get("triggerType") == "once" and isinstance(cil, str) and cil):
         return False
@@ -885,7 +888,12 @@ def room_riziko(text):
     text = _bez_presmerovani(text).replace("<<HEREDOC", " " * len("<<HEREDOC"))
     maskovany = _maskuj(text)
     for m in ROOM_VOLANI.finditer(maskovany):
-        slova = _slova(text[m.end():_konec_prikazu(maskovany, m.end())])
+        konec = _konec_prikazu(maskovany, m.end())
+        slova = _slova(text[m.end():konec])
+        # Čistý konec: konec textu, ; & | nebo nový řádek bez pokračování (\ na konci). Za < > ` ) může pokračovat
+        # tentýž příkaz (2>err.log --cron …, $(…) --cron …), tam rozbor nevidí všechny přepínače (review #176).
+        cisty_konec = konec == len(maskovany) or maskovany[konec] in ";&|" or (
+            maskovany[konec] == "\n" and not maskovany[m.end():konec].rstrip(" \t\r").endswith("\\"))
         pozice, prepinace, projekt, prom_prepinac, i = [], set(), None, False, 0
         while i < len(slova):
             s, prom = slova[i]
@@ -906,14 +914,18 @@ def room_riziko(text):
         p = [s for s, _ in pozice]
         if p[:1] == ["automation"]:
             p[0] = "loop"
-        # Změna existujícího Loopu (loop update) je vratná a projde (uživatel 2. 12. 2026, Brixyy/agent-kit#166).
         # Jednorázová kontrola agentem (--at/--in) projde (uživatel 2. 12. 2026, Brixyy/agent-kit#155); opakovaný,
         # webhook, šablona a skript chtějí souhlas. Proměnná mimo hodnotu známého přepínače může skrývat --cron.
+        # Drobná změna existujícího Loopu (loop update: zadání, čas, model) projde (#166); přepnutí na opakovaný,
+        # webhook nebo skript chce souhlas, jinak by šla jednorázová kontrola bez ptaní změnit na rutinu (review #176).
+        opakovani = (prepinace & LOOP_SE_SOUHLASEM or prom_prepinac or not cisty_konec
+                     or any(prom for _, prom in pozice[2:]))
         if p[:2] == ["loop", "create"]:
-            if (prepinace & {"--at", "--in"} and not prepinace & LOOP_SE_SOUHLASEM and not prom_prepinac
-                    and not any(prom for _, prom in pozice[2:])):
+            if prepinace & {"--at", "--in"} and not opakovani:
                 continue
             return "založení opakovaného Loopu nebo Loopu se skriptem (room-cli loop create; jednorázová kontrola --at/--in projde)"
+        if p[:2] == ["loop", "update"] and opakovani:
+            return "změna Loopu na opakovaný, webhook nebo skript (room-cli loop update; zadání, čas a model projdou)"
         if p[:2] == ["loop", "delete"]:
             if len(p) > 2 and not any(prom for _, prom in pozice[2:]) and all(
                     _probehly_jednorazovy_loop(i, projekt) or _budik_vlastniho_vlakna(i, projekt) for i in p[2:]):
