@@ -35,13 +35,14 @@ def pusti(vstup):
 
 
 pripady = [
-    ("dlouhá zpráva bez rámečku se vrátí", blokuje({"last_assistant_message": DLOUHY})),
-    ("dlouhá zpráva s rámečkem projde", pusti({"last_assistant_message": "> 📌 **Pro tebe:** schval PR.\n\n---\n\n" + DLOUHY})),
-    ("rámeček „nic“ projde", pusti({"last_assistant_message": "\n> ✅ **Pro tebe:** nic, běží to samo.\n\n---\n" + DLOUHY})),
-    ("nadpis s pruhem projde", pusti({"last_assistant_message": "### 👉 Pro tebe: schval PR\n\n👉 `Potřebuji tě` schval\n" + DLOUHY})),
-    ("sekce bez nápisu Pro tebe projde", pusti({"last_assistant_message": "### ✅ Hotovo, PR je sloučené" + chr(10) + DLOUHY})),
-    ("nadpis bez emoji se vrátí", blokuje({"last_assistant_message": "### Shrnutí" + chr(10) + DLOUHY})),
-    ("rámeček až dole nestačí", blokuje({"last_assistant_message": DLOUHY + "\n> 📌 **Pro tebe:** x"})),
+    ("dlouhá zpráva bez tří řádků se vrátí", blokuje({"last_assistant_message": DLOUHY})),
+    ("tři řádky na konci projdou", pusti({"last_assistant_message": DLOUHY + "\n\n👉 schval PR\n💡 `Dělám dál` nic"})),
+    ("„nic“ na konci projde", pusti({"last_assistant_message": DLOUHY + "\n👉 nic\n💡 `Dělám dál` nic"})),
+    ("jen 👉 bez Dělám dál se vrátí", blokuje({"last_assistant_message": DLOUHY + "\n👉 nic"})),
+    ("👉 jen nahoře nestačí", blokuje({"last_assistant_message": "👉 úvod\n💡 `Dělám dál` nic\n" + DLOUHY + "\n" + "Další řádek.\n" * 5})),
+    ("zpráva nad limitem bez řádků se vrátí", blokuje({"last_assistant_message": "Podrobnost. " * 50})),
+    ("starý nadpis sekce už nestačí", blokuje({"last_assistant_message": "### ✅ Hotovo, PR je sloučené\n" + DLOUHY})),
+    ("starý rámeček Pro tebe už nestačí", blokuje({"last_assistant_message": "> 📌 **Pro tebe:** x\n" + DLOUHY})),
     ("krátká odpověď projde", pusti({"last_assistant_message": "Ano, je to v main."})),
     ("druhý pokus projde (žádná smyčka)", pusti({"last_assistant_message": DLOUHY, "stop_hook_active": True})),
     ("jiný styl → hook nic nevynucuje", pusti({"cwd": VYPNUTO, "last_assistant_message": DLOUHY})),
