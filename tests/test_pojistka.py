@@ -765,7 +765,11 @@ SOUBORY += [
 # Správa Cloudroomu přes room-cli: tyto případy se nedotazují serveru (testy nesmí záviset na běžícím Cloudroomu).
 PRIPADY += [
     ("room-cli loop create --project p --name x --in 5m --prompt y", "deny"),
-    ("room-cli loop update auto_1 --project p --prompt y", "deny"),
+    # Změna existujícího Loopu je vratná a projde; založení a smazání chtějí potvrzení (Brixyy/agent-kit#166).
+    ("room-cli loop update auto_1 --project p --prompt y", "PROJDE"),
+    ("room-cli automation update auto_1 --project p --name novy", "PROJDE"),
+    ("room-cli loop update auto_1 --project p --prompt y 2>&1 | tail -1", "PROJDE"),
+    ("room-cli loop delete auto_1 --project p --yes", "deny"),
     ("room-cli automation create --project p --name x --cron '0 * * * *'", "deny"),
     ("room-cli instructions set nove instrukce", "deny"),
     ("room-cli instructions clear", "deny"),
@@ -794,6 +798,74 @@ PRIPADY += [
     ("room-cli status --json", "PROJDE"),
     ("echo room-cli loop create", "PROJDE"),
     ('gh pr create --body "room-cli loop delete x --yes"', "PROJDE"),
+]
+
+# Zápis do vlastních kontrol přes terminál chce totéž potvrzení jako nástroj Edit (Brixyy/agent-kit#162): ve vlákně
+# k #153 byl Edit zablokovaný, ale skript přes Bash prošel. Názvy se skládají, aby pojistka nezastavila tento soubor.
+_P = "pojist" + "ka.py"
+_H = "hooks/" + _P
+_WIN = "C:\\\\Dev\\\\agent-kit\\\\hooks\\\\" + _P
+PRIPADY += [
+    # Python: heredoc, -c, pathlib, shutil, os, subprocess
+    (f"python -I - <<'PY'\nopen('{_H}', 'w').write('x')\nPY", "deny"),
+    (f"python3 - <<EOF\nimport pathlib\npathlib.Path('{_H}').write_text('x')\nEOF", "deny"),
+    (f"cat <<'PY' | python -I -\nopen('{_H}', 'a').write('x')\nPY", "deny"),
+    (f"python -c \"open('{_H}','w').write('x')\"", "deny"),
+    (f"python -I -c 'import pathlib; pathlib.Path(\"{_H}\").write_text(\"x\")'", "deny"),
+    (f"python -c \"import re; p='{_H}'; s=open(p).read(); open(p, mode='w').write(re.sub('a','b',s))\"", "deny"),
+    (f"python -c \"import shutil; shutil.copy('/tmp/x.py', '{_H}')\"", "deny"),
+    (f"python -c \"import os; os.replace('/tmp/x.py', '{_WIN}')\"", "deny"),
+    (f"python -c \"import subprocess; subprocess.run(['sed','-i','s/a/b/','{_H}'])\"", "deny"),
+    ("python -c \"open('hooks/hooks.json','w').write('{}')\"", "deny"),
+    ("python -c \"open('hooks/spust.sh','w').write('exit 0')\"", "deny"),
+    ("python -c \"open('/home/u/.codex/hooks.json','w').write('{}')\"", "deny"),
+    (f"sudo python3 -c \"open('{_H}','w')\"", "deny"),
+    (f"cd repo && python -c \"open('{_H}','wb').write(b'x')\" && git status", "deny"),
+    (f"bash -c \"python -c 'open(\\\"{_H}\\\",\\\"w\\\")'\"", "deny"),
+    (f"uv run python -c \"open('{_H}','w')\"", "deny"),
+    # Node, Perl, Ruby, PowerShell, sed, patch
+    (f"node -e \"require('fs').writeFileSync('{_H}','x')\"", "deny"),
+    (f"node - <<'JS'\nrequire('fs').appendFileSync('{_H}','x')\nJS", "deny"),
+    (f"perl -e 'open(F, \">{_H}\"); print F 1'", "deny"),
+    (f"perl -pi -e 's/a/b/' {_H}", "deny"),
+    (f"ruby -i -pe 'x' {_H}", "deny"),
+    (f"ruby -e \"File.write('{_H}', 'x')\"", "deny"),
+    (f"[IO.File]::WriteAllText('{_H}', 'x')", "deny"),
+    (f"[System.IO.File]::Copy('x.py', 'hooks\\{_P}', $true)", "deny"),
+    (f"sed -ni 's/a/b/p' {_H}", "deny"),
+    (f"sed -E -i.bak s/a/b/ {_H}", "deny"),
+    (f"sed --in-place s/a/b/ {_H}", "deny"),
+    (f"patch {_H} < zmena.diff", "deny"),
+    # Shell: stávající tvary zůstávají zakázané
+    (f"echo x >> {_H}", "deny"),
+    (f"echo x | tee {_H}", "deny"),
+    (f"cp /tmp/x.py {_H}", "deny"),
+    (f"mv /tmp/x.py {_H}", "deny"),
+    # Čtení vlastních kontrol a běžná práce s Pythonem projdou (falešné poplachy)
+    (f"cat {_H}", "PROJDE"),
+    (f"grep -n room_riziko {_H}", "PROJDE"),
+    (f"git diff {_H}", "PROJDE"),
+    (f"git log -p -- {_H}", "PROJDE"),
+    (f"sed -n '1,20p' {_H}", "PROJDE"),
+    (f"sed -e 's/a/b/' {_H} > /tmp/out.py", "PROJDE"),
+    (f"python -c \"print(open('{_H}').read())\"", "PROJDE"),
+    (f"python -c \"import ast; ast.parse(open('{_H}', encoding='utf-8').read())\"", "PROJDE"),
+    (f"python -I - <<'PY'\nprint(open('{_H}').read().count('x'))\nPY", "PROJDE"),
+    (f"python -I -c \"import pathlib; print(pathlib.Path('{_H}').read_text())\"", "PROJDE"),
+    (f"node -e \"console.log(require('fs').readFileSync('{_H}','utf8'))\"", "PROJDE"),
+    (f"python -I -m pytest tests/test_{_P} -q", "PROJDE"),
+    (f"python -I tests/test_{_P}", "PROJDE"),
+    (f"python -I {_H} --rozbor < /tmp/prikaz.txt", "PROJDE"),
+    ("python -c \"open('/tmp/vystup.txt','w').write('x')\"", "PROJDE"),
+    ("python -c \"import pathlib; pathlib.Path('src/hooks/useX.ts').write_text('x')\"", "PROJDE"),
+    ("python -c \"import shutil; shutil.copy('/tmp/a', '/tmp/b')\"", "PROJDE"),
+    (f"python -I -c \"open('/tmp/a','w')\"; cat {_H}", "PROJDE"),
+    (f"python -I -m pytest -q && git commit -m \"zápis do {_P} přes open('w')\"", "PROJDE"),
+    (f"python -I -m pytest -q\ngit commit -F - <<'EOF'\nOprava: open('{_H}', 'w') .write\nEOF", "PROJDE"),
+    (f"gh pr create --body-file - <<'EOF'\npython -c \"open('{_H}','w').write('x')\"\nEOF", "PROJDE"),
+    (f"echo \"python -c open('{_H}','w').write\" > /tmp/popis.txt", "PROJDE"),
+    (f"sed -i s/a/b/ src/prove_statika/{_P}", "PROJDE"),
+    (f"python -c \"open('src/prove_statika/{_P}','w')\"", "PROJDE"),
 ]
 
 # Dotazy na Cloudroom (archivace vlákna, smazání Loopu) nahradí odpověď z testu.
@@ -869,6 +941,16 @@ ROOM_PRIPADY = [
     ("room-cli thread archive thr_dite >$(mktemp)", False, "PROJDE"),
     ("room-cli thread archive thr_dite >my\\ log.txt", False, "PROJDE"),
     ("room-cli thread archive thr_cizi", True, "PROJDE"),
+    # Víceřádkový příkaz: heredoc nebo jiné přesměrování na jiném řádku nesmí vrátit 2>&1 mezi ID (Brixyy/agent-kit#162).
+    ("gh issue create --title x --body-file - <<'EOF'\ntext\nEOF\nroom-cli thread archive thr_dite 2>&1 | tail -1", False, "PROJDE"),
+    ("room-cli thread archive thr_dite 2>&1 | tail -1\ngh issue create --title x --body-file - <<'EOF'\ntext\nEOF", False, "PROJDE"),
+    ("room-cli thread archive thr_dite 2>&1 | tail -1\ngh issue create --title x > out.txt", False, "PROJDE"),
+    ("echo a > b.txt\nroom-cli thread archive --self 2>&1", False, "PROJDE"),
+    ("gh issue create --title x --body-file - <<'EOF'\ntext\nEOF\nroom-cli thread archive thr_cizi 2>&1 | tail -1", False, "deny"),
+    ("room-cli thread archive thr_cizi 2>&1 | tail -1\ngh issue create --title x --body-file - <<'EOF'\ntext\nEOF", False, "deny"),
+    ("gh issue create --title x --body-file - <<'EOF'\ntext\nEOF\nroom-cli thread archive thr_dite thr_cizi 2>&1", False, "deny"),
+    ("echo a > b.txt\nroom-cli thread archive 2>&1 thr_cizi", False, "deny"),
+    ("room-cli thread archive thr_dite 2>&1 <<EOF\ntext\nEOF", False, "PROJDE"),
 ]
 
 
@@ -1014,7 +1096,10 @@ def archivace_pomalu():
 
 ulohy.append(("pomalý room-cli: archivace více ID projde včas", archivace_pomalu, None))
 ulohy.append(("hook: room-cli loop create", lambda: hook(bash("room-cli loop create --project p --name x --in 5m")), "deny"))
-ulohy.append(("hook: room-cli thread archive --self", lambda: hook(bash("room-cli thread archive --self")), "PROJDE"))
+ulohy.append(("hook: room-cli loop update", lambda: hook(bash("room-cli loop update auto_1 --project p --prompt y")), "PROJDE"))
+ulohy.append(("hook: python zápis do pojistky", lambda: hook(bash(f"python -c \"open('{_H}','w')\"")), "deny"))
+ulohy.append(("hook: python čtení pojistky", lambda: hook(bash(f"python -c \"print(open('{_H}').read())\"")), "PROJDE"))
+ulohy.append(("hook: room-cli thread archive --self",lambda: hook(bash("room-cli thread archive --self")), "PROJDE"))
 ulohy.append(("codex: room-cli instructions set", lambda: hook({"tool_input": {"command": "room-cli instructions set x"}}, "--exit-code"), "deny"))
 ulohy.append(("hook: tool_input není slovník", lambda: hook({"tool_name": SQL, "tool_input": "x"}), "deny"))
 zacatek = time.time()
