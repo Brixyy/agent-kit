@@ -56,7 +56,7 @@ Vždy upřesni úroveň: **celé portfolio** → agent-kit (`Brixyy/agent-kit`, 
 5. Audity a průzkumy jen čtou: nic neopravuj, nenasazuj a neměň data bez souhlasu.
 6. Při přerušení nebo konci session předávka (skill `predavka`).
 7. **Osobní asistent** (`Brixyy/asistent`) drží paměť o uživateli a schránku podnětů. „Poznamenej si / podnět / nápad / stížnost“ nebo změna globálních pravidel mimo session asistenta → skill `poznamka`.
-8. **Plánované úlohy jen jako rutiny Claude** (nikdy systémový plánovač ani `CronCreate`). **Novou rutinu jen se souhlasem uživatele:** slíbenou kontrolu navrhni a po jeho „ano“ založ. Proběhlou jednorázovou hned smaž (podrobnosti).
+8. **Rutiny jen jako Cloudroom Loops** (`room-cli loop`), ne rutiny Claude, `CronCreate` ani cron. **Novou jen se souhlasem uživatele:** slíbenou kontrolu navrhni a po jeho „ano“ založ. Proběhlou jednorázovou smaž (podrobnosti).
 
 ## Orchestrace
 - Pracuj rychle: paralelně agenty a sessions.
