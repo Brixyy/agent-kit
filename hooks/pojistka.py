@@ -668,30 +668,23 @@ def _slova(text):
     return vysledek
 
 
-# Přesměrování (2>&1, >/dev/null, &>soubor, >|soubor, <soubor, >&2) není argument příkazu; rozbor by ho jinak vzal za ID,
-# podpříkaz nebo větev (Brixyy/agent-kit#153). Jeden průchod textem: řetězce v uvozovkách (vzory jako v _maskuj) se
-# přeskočí celé, přesměrování mimo ně se včetně cíle vyplní mezerami stejné délky. Jen jednoznačné tvary: operátor
-# stojí na začátku slova (ne \>, `>, ^>, *>), cíl je prosté slovo, číslo deskriptoru nebo řetězec v uvozovkách bez
-# \, $ a ` a za ním je konec slova. Cokoli složitějšího (\ , $(…), >(…), cesta C:\…) zůstane beze změny a rozbor se
-# zastaví u < nebo >, jako vždy: pojistka se tak nikdy neoslabí, nejvýš zbytečně zeptá.
-PRESMEROVANI_SLOVO = r"""(?:[\w./:~%@+=,-]+|"[^"\\$`\n]*"|'[^'\n]*')(?=[\s;&|)]|$)"""
-PRESMEROVANI_CIL = r"""(?:&(?:\d+-?|-)(?=[\s;&|)]|$)|[ \t]*""" + PRESMEROVANI_SLOVO + r")"
-PRESMEROVANI = re.compile(
-    r"""@'[\s\S]*?\n'@|@"[\s\S]*?\n"@|(?<![^\s=(])'[^']*'|'[^'\n]*'|"(?:\\.|[^"\\])*"|"""
-    r"""(?P<presm>(?<![^\s;&|()])(?<!&)(?:(?:\d*(?:>\||>>?|<))""" + PRESMEROVANI_CIL +
-    r"""|(?:&>>?|<<<|<<-?|<>)[ \t]*""" + PRESMEROVANI_SLOVO + r"))")
+# Přesměrování výstupu (2>&1, >/dev/null) není argument příkazu; rozbor by ho jinak vzal za ID, podpříkaz nebo
+# větev (Brixyy/agent-kit#153). Vyplní se mezerami jen pevný seznam jednoduchých tvarů, které stojí samostatně jako
+# slovo. Cokoli jiného (soubor, uvozovky, komentář #, nesoulad uvozovek, jiné mezery než mezera/tab/nový řádek,
+# zbylé < nebo >) nechá text beze změny a rozbor se zastaví u < nebo > jako vždy: pojistka se tak nikdy neoslabí,
+# nejvýš zbytečně zeptá. Seznam je záměrně krátký, každý další tvar je nová cesta, jak pojistku obejít.
+PRESMEROVANI = re.compile(r"(?<![^ \t\n;&|()])(?:[12]?>&[12]|[12]?>>?[ \t]*/dev/null)(?=[ \t\n;&|)]|$)")
 
 
 def _bez_presmerovani(text):
+    maskovany = _maskuj(text)
+    if "#" in maskovany or maskovany.count("'") % 2 or maskovany.count('"') % 2 or re.search(r"[^\S \t\n]", text):
+        return text
     znaky = list(text)
-    for m in PRESMEROVANI.finditer(text):
-        if m.group("presm"):
-            for i in range(m.start(), m.end()):
-                if znaky[i] != "\n":
-                    znaky[i] = " "
+    for m in PRESMEROVANI.finditer(maskovany):
+        for i in range(m.start(), m.end()):
+            znaky[i] = " "
     vysledek = "".join(znaky)
-    # Zbylé < nebo > mimo uvozovky (\\>, `>, *>, >(…), $(…) …) rozbor zastaví uprostřed příkazu; pak se text nemění
-    # a rozbor se chová jako vždy (nejvýš se zeptá zbytečně), aby se pojistka nikdy neoslabila.
     return text if re.search(r"[<>]", _maskuj(vysledek)) else vysledek
 
 

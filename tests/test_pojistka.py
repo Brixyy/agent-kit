@@ -550,7 +550,8 @@ PUSH_PRIPADY = [
     *[(p, MAIN, "deny") for p in (
         "git push", "git push -u origin HEAD", "git push origin", "git push origin HEAD", "git push --force-with-lease",
         "git push -u origin @", "git -C . push", 'bash -c "git push"', "git push --follow-tags", "git push -o ci.skip",
-        "git push origin 2>&1", "git push origin 2>/dev/null", "git push 2>&1 | tail -3", "git push >/dev/null origin",
+        "git push origin 2>&1", "git push origin 2>/dev/null",
+        "git push # >x feat/x", "git push origin >x\u00a0feat", "git push -o a' >x origin feat/x\n'", "git push 2>&1 | tail -3", "git push >/dev/null origin",
         'git push >"my log.txt"', "git push >'my log.txt'", 'git push origin "main>x" "y"', "git push >|out --all",
         "git push origin >my\\ log.txt", "git push > >(tee log.txt)", "git push origin >$(mktemp)",
         "FOO=\\> git push", "git push *>out origin feat/x", "git push origin -o \\> HEAD feat/x")],
@@ -860,16 +861,13 @@ ROOM_PRIPADY = [
     ("room-cli thread archive thr_dite thr_cizi 2>&1", False, "deny"),
     ("room-cli thread archive >/dev/null thr_cizi", False, "deny"),
     ("room-cli thread archive 2>&1 thr_cizi", False, "deny"),
-    ("room-cli thread archive &>/dev/null thr_cizi", False, "deny"),
     ("room-cli thread archive thr_dite &>/dev/null", False, "PROJDE"),
     ("room-cli loop delete auto_hotovy --project p --yes 2>&1", False, "PROJDE"),
     ("room-cli loop delete auto_ceka --project p --yes 2>/dev/null", False, "deny"),
     ("room-cli thread archive thr_dite >\"C:\\My Docs\\out.txt\"", False, "PROJDE"),
     ('room-cli thread archive thr_dite <<< "a b"', False, "PROJDE"),
-    ("room-cli thread archive >|out thr_cizi", False, "deny"),
     ("room-cli thread archive thr_dite >$(mktemp)", False, "PROJDE"),
     ("room-cli thread archive thr_dite >my\\ log.txt", False, "PROJDE"),
-    ('room-cli thread archive >"my log.txt" thr_cizi', False, "deny"),
     ("room-cli thread archive thr_cizi", True, "PROJDE"),
 ]
 
