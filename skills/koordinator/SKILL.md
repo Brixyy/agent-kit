@@ -6,10 +6,10 @@ user-invocable: false
 
 # Koordinátor projektu
 
-Obecný postup pro všechny projekty. **Projektová část je v `KOORDINACE.md` v kořeni projektu** (zásobník, předávky, nasazení, hranice, pasti); má přednost před tímto skillem, stejně jako `AGENTS.md` a globální pravidla.
+Obecný postup pro všechny projekty. **Projektová část je v `KOORDINACE.md` v kořeni projektu** (zásobník, nasazení, hranice, pasti); má přednost před tímto skillem, stejně jako `AGENTS.md` a globální pravidla.
 
 ## Start
-1. Přečti `AGENTS.md`, `KOORDINACE.md` (když chybí, založ ho podle šablony níže malým PR) a poslední předávku z místa určeného v `KOORDINACE.md`; tvrzení v ní ověř.
+1. Přečti `AGENTS.md` a `KOORDINACE.md` (když chybí, založ ho podle šablony níže malým PR); stav rozpracované práce je v ticketech úkolů (štítek `rozpracováno`, `podrobnosti/stitky.md`), tvrzení v nich ověř.
 2. Ověř skutečný stav: poslední commity, **CI hlavní větve** (červená → oprava je první úkol, i před každou dávkou pod-vláken; `podrobnosti/cekani-a-rychlost.md`, „Zelená hlavní větev jako první“), otevřená PR, nasazení.
 3. Ukaž krátkou tabulku zásobníku (co vezmeš první, kdo to udělá, proč) a rovnou začni (jádro, „Táhni projekt dopředu“); na pokyn nečekej.
 
@@ -38,7 +38,7 @@ Obecný postup pro všechny projekty. **Projektová část je v `KOORDINACE.md` 
 ## Úklid a hlášení
 - Hotové vlákno (PR sloučené a ověřené, nebo výsledek v ticketu) archivuj hned: `room-cli thread archive <id>`. Pomocné větve smaž, servery zastav; zbylé větve uklidí `<klon agent-kitu>/scripts/uklid_vetvi.py`.
 - Hlášení ve stylu odpovědí: úkoly (ticket, stav, kde), vlákna jako `@thread:<id>`, neověřené jako „neověřeno“, řádek „běží N z M, připraveno X, čeká na tebe K“ (v krátkém ozvání jen když N < M a X > 0).
-- Konec nebo plný kontext: stav (co je hotové, co běží, co zbývá, kde jsou větve a PR) zapiš komentářem do stálého issue předávek.
+- Konec nebo plný kontext: nedokončenou práci zapiš komentářem do ticketu každého úkolu (co je hotové, co běží, co zbývá, kde je větev a PR; `prace-workflow`, bod 6), trvalé poznatky o projektu do `KOORDINACE.md`. Předávkový ticket ani jiný zápis „kde jsem skončil“ se nezakládá (uživatel 2. 12. 2026: „předávka pryč“, Brixyy/agent-kit#173); historii vláken drží Cloudroom.
 
 ## Šablona zadání pod-vlákna
 Vyplň každý řádek (Brixyy/agent-kit#128).
@@ -57,7 +57,7 @@ Poslední zpráva: nadpis `### ✅ HOTOVO …`, `### ⛔ SELHALO …` nebo `### 
 ```markdown
 # Koordinace <projekt>
 Projektová část skillu `koordinator`; pravidla projektu jsou v `AGENTS.md`.
-- Zásobník: <kde, filtr, štítky priorit>. Předávky: stálé issue #<č>. Strop souběhu: Local <n>, Cloud <n>.
+- Zásobník: <kde, filtr, štítky priorit>. Strop souběhu: Local <n>, Cloud <n>.
 - Hranice: <co koordinátor nebere bez dohody; co spouští jen uživatel>
 - Ověření a nasazení: <stav produkce, jak nasadit, co ověřit po nasazení>
 - Pasti: <opakované chyby a jejich řešení>
