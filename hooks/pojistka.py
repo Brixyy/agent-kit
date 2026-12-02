@@ -673,6 +673,7 @@ def _slova(text):
 # slovo. Cokoli jiného (soubor, uvozovky, komentář #, nesoulad uvozovek, jiné mezery než mezera/tab/nový řádek,
 # zbylé < nebo >) nechá text beze změny a rozbor se zastaví u < nebo > jako vždy: pojistka se tak nikdy neoslabí,
 # nejvýš zbytečně zeptá. Seznam je záměrně krátký, každý další tvar je nová cesta, jak pojistku obejít.
+# Příkazy railway a psql se posuzují odděleně, proto rozbor_prikazu kontroluje i tvar bez přesměrování.
 PRESMEROVANI = re.compile(r"(?<![^ \t\n;&|()])(?:[12]?>&[12]|[12]?>>?[ \t]*/dev/null)(?=[ \t\n;&|)]|$)")
 
 
