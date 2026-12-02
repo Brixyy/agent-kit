@@ -1,6 +1,7 @@
 ---
 name: audit
-description: Kompletní nezávislý audit celé aplikace „z gruntu“, jako by ji přinesl cizí zákazník – směr a zadání, výsledky, architektura a kvalita kódu, testy, bezpečnost, provoz, data, UI a proces. Použij, když uživatel napíše /audit, chce „kompletní audit“, „velký přehled“, „globální nadhled“, nebo ho spustí Loop auditu projektů (1. a 15. v měsíci).
+description: Kompletní nezávislý audit celé aplikace „z gruntu“, jako by ji přinesl cizí zákazník – směr a zadání, výsledky, architektura a kvalita kódu, testy, bezpečnost, provoz, data, UI a proces. Použij, když uživatel řekne „audit“, „proveď audit“, „zkontroluj celý projekt“, chce „kompletní audit“, „velký přehled“, „globální nadhled“, nebo ho spustí Loop auditu projektů (1. a 15. v měsíci).
+user-invocable: false
 ---
 
 # Kompletní audit aplikace

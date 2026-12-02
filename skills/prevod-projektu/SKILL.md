@@ -1,6 +1,7 @@
 ---
 name: prevod-projektu
 description: Převod existujícího projektu nebo založení nového na společná pravidla agent-kitu (AGENTS.md, nastavení agenta, pojistka, cloud, CI, automatické sloučení). Použij, když uživatel chce „převést projekt“, „založit nový projekt“ nebo „napojit projekt na agent-kit“.
+user-invocable: false
 ---
 
 # Převod projektu na agent-kit

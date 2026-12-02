@@ -1,6 +1,7 @@
 ---
 name: overovatel-ui
 description: Ověření obrazovek webové aplikace v prohlížeči na desktopu i mobilu (včetně přihlášené části) jako Local pod-vlákno; vrátí seznam chyb se snímky. Použij před tím, než změnu UI prohlásíš za hotovou. Nic neopravuje.
+user-invocable: false
 ---
 
 # Ověření UI jako pod-vlákno
