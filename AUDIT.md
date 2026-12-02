@@ -19,6 +19,7 @@ Projektová část skillu `audit` (`skills/audit/SKILL.md`). Repo je veřejné: 
 - Opakované chyby agentů: kolik podnětů za období vedlo ke změně pravidla, kontroly nebo skriptu a zda se chyba přestala opakovat (odkud brát: doplnit s uživatelem).
 - Používají všechny počítače a cloud aktuální verzi pluginu?
 - Verze pluginu (README, „Úpravy, testy, verze“): zvýšilo každé sloučené PR měnící plugin verzi (krok „Verze pluginu“ v CI na `main` zelený)?
+- Shoda s Cloudroomem: je text z `room-cli instructions get` shodný s `cloudroom/instrukce.md`? Rozdíl znamená, že po sloučení nikdo nespustil `room-cli instructions set` (README, „Cloudroom“). Uložený setup skript Cloudroomu `room-cli` jen nastavuje (`cloud setup set`), přečíst ho nejde; po změně `cloudroom/setup.sh` ho proto nastav znovu.
 
 ## Otázky projektu
 - Neobsahuje repo ani historie nic citlivého (repo je veřejné)?
