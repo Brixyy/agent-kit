@@ -27,10 +27,13 @@ for nazev in sorted(os.listdir(slozka)):
 
 over("skill predavka neexistuje", not os.path.exists(os.path.join(slozka, "predavka")))
 odkaz = []
+# Výslovně povolené cesty: seznam zrušených skillů v instalaci (maže starou kopii z doby před značkou) a jeho test.
+# Kdekoli jinde odkaz na zrušený skill dál selže.
+POVOLENO = {os.path.join(KOREN, "scripts", "install.py"), os.path.join(KOREN, "tests", "test_install.py")}
 for koren, slozky, soubory in os.walk(KOREN):
     slozky[:] = [s for s in slozky if s not in (".git", "__pycache__")]
     for s in soubory:
-        if s.endswith((".md", ".py", ".json", ".yml", ".sh")) and s != "test_skilly.py":
+        if s.endswith((".md", ".py", ".json", ".yml", ".sh")) and s != "test_skilly.py" and os.path.join(koren, s) not in POVOLENO:
             with open(os.path.join(koren, s), encoding="utf-8", errors="replace") as f:
                 if "predavka" in f.read():
                     odkaz.append(os.path.join(koren, s))
