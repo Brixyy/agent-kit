@@ -1,31 +1,29 @@
-"""Stop: delší závěrečná zpráva musí končit řádkem `💡 `Dělám dál`` (output style `pro-tebe`).
+"""Stop: delší závěrečná zpráva musí končit řádky `👉 …` a `💡 …` (output style `pro-tebe`).
 
 Uživatel 14. 11. 2026 (Brixyy/agent-kit#31): v session je moc obsahu a část „pro mě“ zapadne.
-Jen když je zapnutý styl STYL: zprávu delší než LIMIT znaků bez závěrečného řádku vrátí jednou agentovi,
-aby ho doplnil (bez opakování podrobností). Zpráva začínající kódem nebo JSON projde.
+Jen když je zapnutý styl STYL: zprávu delší než LIMIT znaků bez těchto řádků na konci vrátí jednou agentovi,
+aby 3 řádky na konci doplnil (bez opakování podrobností). Zpráva začínající kódem nebo JSON projde.
 Podruhé (stop_hook_active) už pustí, aby se agent nezacyklil. Při jakékoli chybě pustí.
 Nastavení stylu se čte z CLAUDE_CONFIG_DIR (Cloudroom dává každému účtu vlastní složku), jinak z ~/.claude.
 Test: python -I tests/test_pro_tebe.py
 """
 import json
 import os
-import re
 import sys
 
-LIMIT = 500  # kratší odpověď (krátká otázka, potvrzení) závěr nepotřebuje
-RADKU = 5  # řádek „Dělám dál“ hledá mezi posledními neprázdnými řádky (před ním může být 👉 a 💡 Příležitost)
-ZAVER = re.compile(r"^\W*💡\W*Dělám dál", re.I)
+LIMIT = 500  # kratší odpověď (krátká otázka, potvrzení) tři řádky na konci nepotřebuje
+KONEC = 4  # tolik posledních neprázdných řádků se hledá (👉, volitelná Příležitost, Dělám dál)
 STYL = "agent-kit:Pro tebe"  # hodnota outputStyle; jinde (cloudové rutiny, jiný styl) hook nic nevynucuje
 
 DUVOD = (
-    "Závěrečná zpráva nekončí řádkem `💡 `Dělám dál``. Napiš teď jen krátký doplněk: řádek "
-    "`👉 <co čeká na uživatele>` (když nic: `👉 nic`) a řádek `💡 `Dělám dál` <co, nebo „nic“>`; "
-    "řádek `💡 `Příležitost` …` jen když ji vidíš. Podrobnosti neopakuj, jsou výše. Nic dalšího nedělej."
+    "Závěrečná zpráva nekončí třemi řádky stylu. Napiš teď jen krátký doplněk: "
+    "řádek začínající 👉 (co čeká na uživatele, nebo „nic“), volitelně řádek 💡 Příležitost a řádek "
+    "💡 Dělám dál (co, nebo „nic“). Podrobnosti neopakuj, jsou výše. Nic dalšího nedělej."
 )
 
 
 def slozka_nastaveni():
-    """Složka uživatelského nastavení Claude Code: CLAUDE_CONFIG_DIR, jinak ~/.claude."""
+    """Složka uživatelského nastavení Claude Code: CLAUDE_CONFIG_DIR (Cloudroom dává každému účtu vlastní), jinak ~/.claude."""
     return os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
 
 
@@ -46,18 +44,23 @@ def aktivni_styl(cwd):
     return None
 
 
-def ma_zaver(text):
+def ma_ramecek(text):
     radky = [r.strip() for r in text.splitlines() if r.strip()]
-    if radky and radky[0].startswith(("```", "{", "[")):
-        return True  # text v požadovaném tvaru (JSON, koncept e-mailu v bloku kódu)
-    return any(ZAVER.match(r) for r in radky[-RADKU:])
+    konec = radky[-KONEC:]
+    if any(r.startswith("👉") for r in konec) and any(r.startswith("💡") for r in konec):
+        return True
+    for radek in text.splitlines():
+        radek = radek.strip()
+        if radek:
+            return radek.startswith(("```", "{", "["))
+    return False
 
 
 def rozhodni(vstup, styl=None):
     if vstup.get("stop_hook_active") or styl != STYL:
         return None
     zprava = vstup.get("last_assistant_message")
-    if not isinstance(zprava, str) or len(zprava) < LIMIT or ma_zaver(zprava):
+    if not isinstance(zprava, str) or len(zprava) < LIMIT or ma_ramecek(zprava):
         return None
     return {"decision": "block", "reason": DUVOD}
 

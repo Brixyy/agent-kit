@@ -1,4 +1,4 @@
-"""Test hooku závěru „Pro tebe“: python -I tests/test_pro_tebe.py"""
+"""Test hooku rámečku „Pro tebe“: python -I tests/test_pro_tebe.py"""
 import json
 import os
 import subprocess
@@ -7,28 +7,24 @@ import tempfile
 
 sys.stdout.reconfigure(encoding="utf-8")
 HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hooks", "pro_tebe.py")
-DLOUHY = ("Podrobnost. " * 6 + "\n") * 10  # víc řádků: závěr se hledá jen na konci
-ZAVER = "\n👉 nic\n💡 `Dělám dál` nic"
-STYL = "agent-kit:Pro tebe"
-
-
-def nastaveni(slozka, styl, soubor="settings.local.json"):
-    os.makedirs(os.path.join(slozka, ".claude"), exist_ok=True)
-    with open(os.path.join(slozka, ".claude", soubor), "w", encoding="utf-8") as f:
+DLOUHY = "Podrobnost. " * 60
+ZAPNUTO = tempfile.mkdtemp()  # projekt se zapnutým stylem; má přednost před ~/.claude/settings.json
+VYPNUTO = tempfile.mkdtemp()  # projekt s jiným stylem
+for slozka, styl in [(ZAPNUTO, "agent-kit:Pro tebe"), (VYPNUTO, "default")]:
+    os.makedirs(os.path.join(slozka, ".claude"))
+    with open(os.path.join(slozka, ".claude", "settings.local.json"), "w", encoding="utf-8") as f:
         json.dump({"outputStyle": styl}, f)
 
 
-ZAPNUTO = tempfile.mkdtemp()  # projekt se zapnutým stylem; má přednost před uživatelským nastavením
-VYPNUTO = tempfile.mkdtemp()  # projekt s jiným stylem
+# Uživatelské nastavení: dočasný domov (~/.claude) a CLAUDE_CONFIG_DIR; test nesmí číst skutečné.
 PRAZDNY = tempfile.mkdtemp()  # projekt bez nastavení: rozhoduje uživatelské nastavení
-nastaveni(ZAPNUTO, STYL)
-nastaveni(VYPNUTO, "default")
-# Uživatelské nastavení: dočasný domov (~/.claude) a CLAUDE_CONFIG_DIR, test nesmí číst skutečné.
 DOMOV = tempfile.mkdtemp()
 CONFIG = tempfile.mkdtemp()
-nastaveni(DOMOV, "default", "settings.json")  # ~/.claude/settings.json
+os.makedirs(os.path.join(DOMOV, ".claude"))
+with open(os.path.join(DOMOV, ".claude", "settings.json"), "w", encoding="utf-8") as f:
+    json.dump({"outputStyle": "default"}, f)
 with open(os.path.join(CONFIG, "settings.json"), "w", encoding="utf-8") as f:
-    json.dump({"outputStyle": STYL}, f)
+    json.dump({"outputStyle": "agent-kit:Pro tebe"}, f)
 
 
 def prostredi(config=None):
@@ -59,22 +55,21 @@ def pusti(vstup, config=None):
 
 
 pripady = [
-    ("dlouhá zpráva bez závěru se vrátí", blokuje({"last_assistant_message": DLOUHY})),
-    ("dlouhá zpráva s řádkem Dělám dál projde", pusti({"last_assistant_message": DLOUHY + ZAVER})),
-    ("Dělám dál bez zpětných apostrofů projde", pusti({"last_assistant_message": DLOUHY + "\n💡 Dělám dál: nic"})),
-    ("Dělám dál s Příležitostí před ním projde",
-     pusti({"last_assistant_message": DLOUHY + "\n👉 schval PR\n💡 `Příležitost` start dřív\n💡 `Dělám dál` hlídám CI\n"})),
-    ("závěr jen s 👉 se vrátí", blokuje({"last_assistant_message": DLOUHY + "\n👉 schval PR"})),
-    ("Dělám dál uprostřed zprávy nestačí", blokuje({"last_assistant_message": "💡 `Dělám dál` nic\n" + DLOUHY})),
-    ("nadpis s barevnou sekcí závěr nenahradí", blokuje({"last_assistant_message": "### ✅ Hotovo\n" + DLOUHY})),
+    ("dlouhá zpráva bez tří řádků se vrátí", blokuje({"last_assistant_message": DLOUHY})),
+    ("tři řádky na konci projdou", pusti({"last_assistant_message": DLOUHY + "\n\n👉 schval PR\n💡 `Dělám dál` nic"})),
+    ("„nic“ na konci projde", pusti({"last_assistant_message": DLOUHY + "\n👉 nic\n💡 `Dělám dál` nic"})),
+    ("jen 👉 bez Dělám dál se vrátí", blokuje({"last_assistant_message": DLOUHY + "\n👉 nic"})),
+    ("👉 jen nahoře nestačí", blokuje({"last_assistant_message": "👉 úvod\n💡 `Dělám dál` nic\n" + DLOUHY + "\n" + "Další řádek.\n" * 5})),
+    ("zpráva nad limitem bez řádků se vrátí", blokuje({"last_assistant_message": "Podrobnost. " * 50})),
+    ("starý nadpis sekce už nestačí", blokuje({"last_assistant_message": "### ✅ Hotovo, PR je sloučené\n" + DLOUHY})),
+    ("starý rámeček Pro tebe už nestačí", blokuje({"last_assistant_message": "> 📌 **Pro tebe:** x\n" + DLOUHY})),
     ("krátká odpověď projde", pusti({"last_assistant_message": "Ano, je to v main."})),
     ("druhý pokus projde (žádná smyčka)", pusti({"last_assistant_message": DLOUHY, "stop_hook_active": True})),
     ("jiný styl → hook nic nevynucuje", pusti({"cwd": VYPNUTO, "last_assistant_message": DLOUHY})),
     ("zpráva začínající JSON projde", pusti({"last_assistant_message": "{\"a\": 1}\n" + DLOUHY})),
-    ("zpráva začínající blokem kódu projde", pusti({"last_assistant_message": "```draft\nAhoj\n```\n" + DLOUHY})),
     ("chybí zpráva → projde", pusti({})),
     ("rozbitý vstup → projde", pusti("není json")),
-    # Styl z uživatelského nastavení: CLAUDE_CONFIG_DIR má přednost před ~/.claude (C9).
+    # Styl z uživatelského nastavení: CLAUDE_CONFIG_DIR má přednost před ~/.claude.
     ("CLAUDE_CONFIG_DIR zapíná styl", blokuje({"cwd": PRAZDNY, "last_assistant_message": DLOUHY}, config=CONFIG)),
     ("bez CLAUDE_CONFIG_DIR se čte ~/.claude (jiný styl)", pusti({"cwd": PRAZDNY, "last_assistant_message": DLOUHY})),
     ("projekt má přednost před CLAUDE_CONFIG_DIR", pusti({"cwd": VYPNUTO, "last_assistant_message": DLOUHY}, config=CONFIG)),
