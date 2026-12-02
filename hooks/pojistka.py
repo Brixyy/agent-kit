@@ -853,7 +853,8 @@ def _cizi_vlakno(id_vlakna):
 
 def room_riziko(text):
     """Popis rizika příkazu room-cli, který spravuje Cloudroom, nebo None."""
-    text = _bez_presmerovani(text)
+    # Značka heredocu není konec příkazu: argumenty za <<EOF na stejném řádku patří k příkazu (review #170).
+    text = _bez_presmerovani(text).replace("<<HEREDOC", " " * len("<<HEREDOC"))
     maskovany = _maskuj(text)
     for m in ROOM_VOLANI.finditer(maskovany):
         slova = _slova(text[m.end():_konec_prikazu(maskovany, m.end())])
@@ -1193,24 +1194,39 @@ def _do_konce_prikazu(text, od):
             uvozovka = c
         elif c == "\\":
             i += 1
-        elif c in ";&|)`\n":
+        elif c in ";&|)`\n" or c == "#" and (i == od or text[i - 1] in " \t"):  # i shellový komentář
             break
         i += 1
     return text[od:i]
 
 
+# Cíl zápisu v kódu: jen cesta k vlastní kontrole, ne holé slovo „hooks“ (React hooks, git hooks; review #170).
+CIL_V_KODU = re.compile(r"(" + VLASTNI_KONTROLY + r"|" + HOOKS_AK + r"[\\/])", re.I)
+
+
 def _zapis_do_kontrol(kod):
     if not ZAPIS_KODEM.search(kod):
         return False
-    return bool(re.search(CIL_KONTROLY, kod, re.I) or (
-        re.search(r"settings(\.local)?\.json", kod, re.I) and re.search(r"\bhooks\b|disableAllHooks|PreToolUse|agent-kit@", kod)))
+    return bool(CIL_V_KODU.search(kod) or (
+        re.search(r"(\.claude|\.gui-cloudroom|CLAUDE_CONFIG_DIR)\S*settings(\.local)?\.json", kod, re.I)
+        and re.search(r"\bhooks\b|disableAllHooks|PreToolUse|agent-kit@", kod)))
 
 
 def zapis_interpretem(prikaz, hloubka=0):
-    """True, když kód interpretu v příkazu (-c/-e, heredoc, i uvnitř sh -c) zapisuje do vlastních kontrol."""
+    """True, když kód interpretu v příkazu (-c/-e, heredoc, roura do interpretu, i uvnitř sh -c) zapisuje
+    do vlastních kontrol."""
     telesa = []
     text = bez_heredocu(prikaz, telesa)
-    kody = [_do_konce_prikazu(text, m.end()) for m in INTERPRET.finditer(_maskuj(text))]
+    maskovany = _maskuj(text)
+    kody = []
+    for m in INTERPRET.finditer(maskovany):
+        kody.append(_do_konce_prikazu(text, m.end()))
+        # Kód z roury (echo "…" | python): posoudí se text předchozích příkazů téže roury.
+        pred = maskovany[:m.start()].rstrip()
+        if pred.endswith("|") and not pred.endswith("||"):
+            bez_uvozovek = re.sub(r"'[^']*'|\"(\\.|[^\"\\])*\"", lambda u: " " * len(u.group(0)), pred)
+            zacatek = max(bez_uvozovek.rfind(z) for z in ";&\n(") + 1
+            kody.append(text[zacatek:m.start()])
     kody += [telo for prvni, telo in telesa if INTERPRET.search(_maskuj(prvni))]
     if any(_zapis_do_kontrol(k) for k in kody):
         return True

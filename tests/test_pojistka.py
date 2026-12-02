@@ -866,6 +866,18 @@ PRIPADY += [
     (f"echo \"python -c open('{_H}','w').write\" > /tmp/popis.txt", "PROJDE"),
     (f"sed -i s/a/b/ src/prove_statika/{_P}", "PROJDE"),
     (f"python -c \"open('src/prove_statika/{_P}','w')\"", "PROJDE"),
+    # Holé slovo „hooks“ v kódu ani shellový komentář nejsou cíl zápisu (review #170).
+    ("python -c \"open('src/x.ts','w').write('// custom hooks here')\"", "PROJDE"),
+    ("python - <<'PY'\n# React hooks\nopen('src/App.tsx','w').write('x')\nPY", "PROJDE"),
+    ("node -e \"require('fs').writeFileSync('out.txt','git hooks ok')\"", "PROJDE"),
+    ("python -c \"import subprocess; subprocess.run(['ls'])\" # hooks", "PROJDE"),
+    ("python -c \"open('.vscode/settings.json','w').write('{}')\" # hooks", "PROJDE"),
+    (f"python -c \"open('/home/u/.claude/settings.json','w').write('{{\\\"hooks\\\": {{}}}}')\"", "deny"),
+    # Kód z roury do interpretu (review #170).
+    (f"echo \"open('{_H}','w').write('x')\" | python", "deny"),
+    (f"printf '%s' \"open('{_H}','w')\" | python3 -", "deny"),
+    (f"cat {_H} | python -c \"import sys; open('/tmp/x','w').write(sys.stdin.read())\"", "PROJDE"),
+    (f"git diff {_H} | python -c \"import sys; print(len(sys.stdin.read()))\"", "PROJDE"),
 ]
 
 # Dotazy na Cloudroom (archivace vlákna, smazání Loopu) nahradí odpověď z testu.
@@ -951,6 +963,10 @@ ROOM_PRIPADY = [
     ("gh issue create --title x --body-file - <<'EOF'\ntext\nEOF\nroom-cli thread archive thr_dite thr_cizi 2>&1", False, "deny"),
     ("echo a > b.txt\nroom-cli thread archive 2>&1 thr_cizi", False, "deny"),
     ("room-cli thread archive thr_dite 2>&1 <<EOF\ntext\nEOF", False, "PROJDE"),
+    # Argumenty za značkou heredocu patří k příkazu (review #170).
+    ("room-cli thread archive thr_dite 2>&1 <<'EOF' thr_cizi\ntext\nEOF", False, "deny"),
+    ("room-cli thread archive thr_dite <<'EOF' thr_cizi\ntext\nEOF", False, "deny"),
+    ("room-cli thread archive thr_dite <<'EOF' thr_druhe_dite 2>&1\ntext\nEOF", False, "PROJDE"),
 ]
 
 
