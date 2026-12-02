@@ -54,5 +54,10 @@ for koren, slozky, nazvy in os.walk(KOREN):
         over(f"{rel}: bez odkazu na zrušený PODROBNOSTI.md", "PODROBNOSTI" not in text)
 over("odkazy na podrobnosti v repu existují (aspoň jeden nalezen)", nalezeno > 0)
 
+# odkazy mezi soubory podrobností bez předpony: `<soubor>.md` (malá písmena; AGENTS.md, DESIGN.md… jsou jinde)
+for n in soubory:
+    for odkaz in re.findall(r"`([a-z][a-z-]*\.md)`", cti(os.path.join(SLOZKA, n))):
+        over(f"{n}: odkaz na {odkaz} existuje", odkaz in zname)
+
 print(f"\n{'Vše prošlo' if not chyby else f'Chyb: {chyby}'}")
 sys.exit(1 if chyby else 0)
