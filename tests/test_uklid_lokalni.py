@@ -201,11 +201,28 @@ over("výpis bez seznamu prostředí: kopie nechá", all(
     a == "nechat" for d, co, a, *_ in u.uklid_repa(r, False, TED, vlakna, None).radky if d == "kopie" and a != "prune"))
 
 # --- Provedení ---
+g(r, "config", "branch.squash.remote", "origin")
+g(r, "branch", "otevrena", sha["predek"])
+puvodni_obsah = u.Repo.obsah_ve_vychozi
+
+
+def otevri_behem_behu(self, sha_, jmeno=None):
+    if jmeno == "otevrena":  # vlákno větev otevře mezi začátkem běhu a jejím smazáním
+        g(r, "worktree", "add", "-q", os.path.join(TMP, "otevrena-kopie"), "otevrena")
+    return puvodni_obsah(self, sha_, jmeno)
+
+
+u.Repo.obsah_ve_vychozi = otevri_behem_behu
 # Těsně před odstraněním se vlákna čtou znovu: mezitím vzniklé vlákno v kopii „pozdni“ ji ochrání.
 u.room_vlakna = lambda: vlakna + [{"id": "thr_pozdni", "environmentPath": k["pozdni"], "archivedAt": None}]
 v = u.uklid_repa(r, True, TED, vlakna, prostredi)
+u.Repo.obsah_ve_vychozi = puvodni_obsah
 vys = radky(v)
 over("provedení bez chyb", not v.chyby)
+over("větev otevřená v kopii během běhu zůstala", ref(r, "refs/heads/otevrena") == sha["predek"]
+     and vys[("vetev", "otevrena")] == ("nechat", "checkoutnutá v ponechané kopii"))
+over("smazaná větev nemá zbytek v .git/config",
+     subprocess.run(["git", "-C", r, "config", "--get-regexp", "^branch[.]squash[.]"], capture_output=True).stdout == b"")
 over("sloučená squashem a PR smazány", ref(r, "refs/heads/squash") is None and ref(r, "refs/heads/pr") is None)
 over("stará větev archivována a smazána",
      ref(r, "refs/heads/stara") is None and ref(r, "refs/tags/archiv/stara") == sha["stara"])

@@ -30,7 +30,8 @@ Větve (`refs/heads` kromě výchozí a větví checkoutnutých v ponechané kop
 - větev uložené práce Cloudroomu (`branchName` neodstraněného prostředí) → nechat;
 - bez `room-cli` → nechat (nejde ověřit předchozí bod);
 - poslední commit starší 30 dní → značka `archiv/<větev>`, ověřit, smazat; čerstvější → nechat.
-Větev se maže `git update-ref -d <větev> <posouzený commit>`: posunula-li se mezitím, smazání selže.
+Větev se maže `git update-ref -d <větev> <posouzený commit>`: posunula-li se mezitím, smazání selže; otevřela-li ji
+mezitím některá kopie, nechá se. Smaže se i její oddíl `[branch]` v .git/config (jako u `git branch -D`).
 Značky `archiv/*` jen lokálně (žádný push); existující značka na jiném commitu → přípona `-2`, `-3`…
 Nakonec prázdné složky `host-data/worktrees/thr_*` Cloudroomu (bez jediného souboru), jejichž vlákno je v seznamu
 Cloudroomu archivované a žádné neuzavřené vlákno v nich nemá prostředí, smaže (`os.rmdir`, neprázdnou složku smazat nejde).
@@ -340,9 +341,10 @@ def uklid_repa(cesta, provest, okamzik, vlakna, prostredi):
         if provest and akce in ("smazat", "archivovat"):
             # Běh trvá minuty: těsně před odstraněním znovu ověřit, že kopii mezitím nezačalo používat vlákno.
             cerstva = room_vlakna()
-            vlakno = "room-cli nedostupné" if cerstva is None else zive_vlakno(k["cesta"], zive_cesty(cerstva))
-            if vlakno:
-                v.pridej("kopie", k["cesta"], "nechat", "používá ji neuzavřené vlákno", vlakno)
+            vlakno = None if cerstva is None else zive_vlakno(k["cesta"], zive_cesty(cerstva))
+            if cerstva is None or vlakno:
+                v.pridej("kopie", k["cesta"], "nechat", "používá ji neuzavřené vlákno" if vlakno
+                         else "room-cli nedostupné (nejde ověřit vlákna a prostředí)", vlakno or "")
                 if k["vetev"]:
                     obsazene.add(k["vetev"])
                 continue
@@ -410,10 +412,18 @@ def uklid_vetvi(repo, obsazene, prostredi, provest, okamzik, v):
             detail = f"{datum:%Y-%m-%d}"
         if provest and akce != "nechat":
             try:
+                # Běh trvá minuty: větev, kterou mezitím otevřela některá kopie, nechat (`update-ref -d`
+                # na rozdíl od `git branch -D` otevřenou větev nehlídá).
+                hlavni, ostatni = kopie(repo.cesta)
+                if any(k["vetev"] == jmeno for k in [hlavni, *ostatni]):
+                    v.pridej("vetev", jmeno, "nechat", "checkoutnutá v ponechané kopii", "otevřena během běhu")
+                    continue
                 if akce == "archivovat":
                     detail += f", značka {repo.archivuj(jmeno, sha)}"
                 # Jako `git branch -D`, ale jen když větev pořád míří na posouzený commit.
                 git_text(repo.cesta, "update-ref", "-d", f"refs/heads/{jmeno}", sha)
+                # Napojení na vzdálenou větev (`[branch "x"]` v .git/config) maže i `git branch -D`.
+                git(repo.cesta, "config", "--remove-section", f"branch.{jmeno}")
             except Chyba as e:
                 v.chyby.append(f"větev {jmeno}: {e}")
                 v.pridej("vetev", jmeno, "chyba", duvod, f"{detail}; {e}")
@@ -422,7 +432,8 @@ def uklid_vetvi(repo, obsazene, prostredi, provest, okamzik, v):
 
 
 def slozky_cloudroomu(provest, vlakna):
-    """Prázdné složky host-data/worktrees/thr_* Cloudroomu, jejichž vlákna jsou všechna archivovaná."""
+    """Prázdné složky host-data/worktrees/thr_* Cloudroomu, jejichž vlákno je v seznamu archivované
+    a žádné neuzavřené vlákno v nich nemá prostředí."""
     v = Vysledek("Cloudroom: prázdné složky vláken")
     koren = os.path.join(os.path.expanduser("~"), ".gui-cloudroom", "plugins", "environment-git-worktree",
                          "host-data", "worktrees")
