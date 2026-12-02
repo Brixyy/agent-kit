@@ -20,7 +20,7 @@ STYL = "agent-kit:Pro tebe"  # hodnota outputStyle; jinde (cloudové rutiny, jin
 DUVOD = (
     "Závěrečná zpráva nekončí tabulkou stylu. Napiš teď jen krátký doplněk: prázdný řádek, záhlaví `| | |` "
     "a `|---|---|`, pak řádky `| ✅ **Výsledek** | … |` (co se stalo a kde to uvidí), `| 👉 **Na tobě** | … |` (co čeká na uživatele, nebo „nic“), "
-    "`| 💡 **Příležitost** | … |` (nebo „nic“) a `| ⏳ **Dělám dál** | … |` (co, nebo „nic“). Každá buňka nejvýš dvě krátké "
+    "`| 💡 **Příležitost** | … |` (nebo „nic“) a `| ⏳ **Dělám dál** | … |` (konkrétní běžící věc a na co se čeká, nebo „nic“). Každá buňka nejvýš dvě krátké "
     "věty. Shrň do buněk vše, co má uživatel vědět; podrobnosti nad tabulkou neopakuj. Nic dalšího nedělej."
 )
 DUVOD_DELKA = (
