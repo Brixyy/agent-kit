@@ -25,7 +25,7 @@ AGENTS = os.path.join(HOME, ".agents")
 CODEX = os.path.join(HOME, ".codex")
 ZNACKA = os.path.join(AGENTS, ".agent-kit-skilly.json")
 # Skilly zrušené dřív, než instalace začala zapisovat značku: název → začátek description (poznáme tak kopii z agent-kitu).
-ZRUSENE = {"predavka": "Předávka rozpracované práce"}
+ZRUSENE = {"predavka": "Předávka "}
 
 
 def kopiruj(zdroj, cil):
@@ -53,24 +53,35 @@ def hlavicka(soubor):
     return udaje
 
 
+def smaz(cil):
+    """Smaže složku skillu; odkaz (symlink, junction) a chybu mazání jen vypíše, instalace tím nepadne."""
+    if os.path.islink(cil) or (hasattr(os.path, "isjunction") and os.path.isjunction(cil)):
+        print("   přeskočeno (odkaz, ne složka skillu):", cil)
+        return
+    try:
+        shutil.rmtree(cil)
+        print("   smazáno (zrušený skill agent-kitu):", cil)
+    except OSError as e:
+        print("   nepodařilo se smazat", cil, "-", e)
+
+
 def smaz_zrusene(skilly, v_repu):
     """Smaže skilly, které agent-kit dřív nainstaloval (značka) nebo zrušil před značkou (ZRUSENE) a v repu už nejsou."""
     try:
         with open(ZNACKA, encoding="utf-8") as f:
-            drive = [n for n in json.load(f).get("skills", []) if isinstance(n, str)]
+            drive = json.load(f).get("skills", [])
     except (OSError, ValueError, AttributeError):
         drive = []
+    drive = [n for n in drive if isinstance(n, str)] if isinstance(drive, list) else []
     for nazev in drive:
         cil = os.path.join(skilly, nazev)
         if nazev not in v_repu and nazev == os.path.basename(nazev) and nazev not in ("", ".", "..") and os.path.isdir(cil):
-            shutil.rmtree(cil)
-            print("   smazáno (zrušený skill agent-kitu):", cil)
+            smaz(cil)
     for nazev, popis in ZRUSENE.items():
         cil = os.path.join(skilly, nazev)
         h = hlavicka(os.path.join(cil, "SKILL.md"))
         if nazev not in v_repu and h.get("name") == nazev and h.get("description", "").startswith(popis):
-            shutil.rmtree(cil)
-            print("   smazáno (zrušený skill agent-kitu):", cil)
+            smaz(cil)
 
 
 def main():

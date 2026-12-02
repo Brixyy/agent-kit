@@ -101,5 +101,31 @@ with tempfile.TemporaryDirectory() as domov:
     over("cesta mimo složku skillů ve značce se nesmaže, aktuální skilly zůstanou",
          os.path.isdir(os.path.join(domov, ".agents", "mimo")) and os.path.isfile(os.path.join(skilly, "prace-workflow", "SKILL.md")))
 
+# Poškozená značka a odkazy: nic cizího se nesmaže a instalace nespadne.
+with tempfile.TemporaryDirectory() as domov:
+    skilly = os.path.join(domov, ".agents", "skills")
+    znacka = os.path.join(domov, ".agents", ".agent-kit-skilly.json")
+    os.makedirs(os.path.join(skilly, "a"))
+    os.makedirs(os.path.join(skilly, "predavka"))
+    with open(os.path.join(skilly, "predavka", "SKILL.md"), "w", encoding="utf-8") as f:
+        f.write("\n".join(["---", "name: predavka", "description: Předávka práce do nové session nebo jinému vláknu.", "---", ""]))
+    for obsah in ('{"skills": "ab"}', '{"skills": null}', "[1, 2]", "není json"):
+        with open(znacka, "w", encoding="utf-8") as f:
+            f.write(obsah)
+        r = spust(domov)
+        over(f"poškozená značka {obsah!r}: instalace projde a cizí skill zůstane", r.returncode == 0 and os.path.isdir(os.path.join(skilly, "a")))
+    over("stará verze skillu predavka (jiný začátek popisu) se smaže", not os.path.exists(os.path.join(skilly, "predavka")))
+    cizi = os.path.join(domov, "cizi-data")
+    os.makedirs(cizi)
+    try:
+        os.symlink(cizi, os.path.join(skilly, "zruseny"), target_is_directory=True)
+    except OSError:
+        print("PŘESKOČENO odkaz na složku (symlink nelze vytvořit)")
+    else:
+        with open(znacka, "w", encoding="utf-8") as f:
+            json.dump({"skills": ["zruseny"]}, f)
+        r = spust(domov)
+        over("odkaz na složku ve značce: instalace projde a cizí data zůstanou", r.returncode == 0 and os.path.isdir(cizi))
+
 print("VŠE OK" if not chyby else f"{chyby} CHYB")
 sys.exit(1 if chyby else 0)
