@@ -15,7 +15,7 @@ Cloudroom nativní subagenty nespouští. Review je proto samostatné vlákno, k
    ```
    room-cli thread spawn --parent-self --project "$ROOM_PROJECT_ID" --new-environment worktree --base-branch origin/<větev-PR> <provider a model reviewera> --title "review PR #<č>" --prompt-file <soubor>
    ```
-   Větev PR musí být pushnutá, jinak by vlákno běželo nad hlavní větví a nic z PR by neviděl. Provider a model reviewera určuje jediné místo: `global/podrobnosti/orchestrace.md`, Volba modelů, řádek Review (teď Claude Opus, protože Antigravity nemá kredit). Když zvolený model nejde (chybí přihlášení, došel limit), použij Claude Opus a napiš to do výsledku. Spawn nemá režim jen pro čtení, „jen čti“ drží text zadání.
+   Větev PR musí být pushnutá, jinak by vlákno běželo nad hlavní větví a nic z PR by neviděl. Provider a model reviewera určuje jediné místo: `global/podrobnosti/orchestrace.md`, Volba modelů, řádek Review. Když zvolený model nejde (chybí přihlášení, došel limit), použij zálohu podle téhož řádku a napiš to do výsledku. Spawn nemá režim jen pro čtení, „jen čti“ drží text zadání.
 4. Ukonči tah, Cloudroom tě vzbudí, až review doběhne. Výsledek: `room-cli thread output <id>`. Pak vlákno archivuj: `room-cli thread archive <id>`.
 5. Nálezy oprav nebo je výslovně uveď v PR. Opakované kolo podle `prace-workflow`, Review po opravách.
 
