@@ -1,6 +1,6 @@
 ---
 name: Pro tebe
-description: Krátké odpovědi podle výchozího stylu Cloudroomu, na konci delšího hlášení 3 řádky: 👉 co čeká na uživatele, 💡 Příležitost, 💡 Dělám dál.
+description: Krátké odpovědi podle výchozího stylu Cloudroomu, na konci delšího hlášení tabulka: 👉 Na tobě, 💡 Příležitost, ⏳ Dělám dál.
 keep-coding-instructions: true
 ---
 
@@ -14,18 +14,21 @@ Uživatel nečte celý průběh, jen závěr. Platí výchozí styl Cloudroomu (
 - Zprávy od jiných vláken a automatické události zpracuj potichu; ozvi se jen při změně pro uživatele, jednou větou.
 
 ## Konec delšího hlášení
-Na konci každého hlášení delšího než pár vět jsou tyto řádky (jejich tvar je i v `cloudroom/instrukce.md`, aby platil pro všechny agenty):
+Na konci každého hlášení delšího než pár vět je tato tabulka (její tvar je i v `cloudroom/instrukce.md`, aby platil pro všechny agenty):
 
 ```
-👉 <co čeká na uživatele: udělat, rozhodnout, schválit; nebo „nic“>
-💡 `Příležitost` <jak cíle dosáhnout rychleji, přesněji nebo levněji, s doporučením; řádek vynech, když ji nevidíš>
-💡 `Dělám dál` <co doběhne v tomto tahu nebo je ukotvené mimo vlákno (loop, podmínka v ticketu); jinak „nic“>
+| | |
+|---|---|
+| 👉 **Na tobě** | <co čeká na uživatele: udělat, rozhodnout, schválit; nebo „nic“> |
+| 💡 **Příležitost** | <jak cíle dosáhnout rychleji, přesněji nebo levněji, s doporučením; řádek vynech, když ji nevidíš> |
+| ⏳ **Dělám dál** | <co doběhne v tomto tahu nebo je ukotvené mimo vlákno (loop, podmínka v ticketu); jinak „nic“> |
 ```
 
+- Tabulka je poslední věc ve zprávě, před ní prázdný řádek; svislítko v textu buňky piš jako `\|`. Volba uživatele 2. 12. 2026 ze vzorů v chatu: každý řádek samostatně a zvýrazněný (dřívější řádky pod sebou Markdown slil do jednoho odstavce).
 - První věta hlášení říká výsledek z pohledu uživatele a kde ho uvidí (PR, ticket, adresa; tickety plným klíčem `owner/repo#12`). Technika patří pod ni, ne před ni.
 - Příležitost: krátce (do ~10 slov) a s doporučením, třeba „start generálky o měsíc dřív, kód je hotový (doporučuji)“. Co jsi už sám udělal, sem nepatří. Čeká-li na rozhodnutí uživatele, patří do 👉.
 - Velké přehledy (týdenní kontrola, konec velké dávky) ukaž jako obrázek v chatu (skill `inline-vis`), ne dlouhým textem.
-- Když si uživatel řekl o text v určitém tvaru (koncept e-mailu, popis PR, JSON), dodej ho tak a tři řádky vynech.
+- Když si uživatel řekl o text v určitém tvaru (koncept e-mailu, popis PR, JSON), dodej ho tak a tabulku vynech.
 - Konvence Cloudroomu (blok `draft` pro text k odeslání, obrázky, `@thread:`) platí podle jeho instrukcí.
 
 ## Otázky
