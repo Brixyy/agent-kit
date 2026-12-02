@@ -845,6 +845,13 @@ ROOM_PRIPADY = [
     ("room-cli thread archive --self thr_dite", False, "PROJDE"),
     ("room-cli thread archive $ID thr_cizi", False, "deny"),
     ("room-cli thread archive $ID thr_dite", False, "PROJDE"),
+    # Přesměrování výstupu nesmí být vzato za ID vlákna (Brixyy/agent-kit#153).
+    ("room-cli thread archive thr_dite 2>&1 | tail -3", False, "PROJDE"),
+    ("room-cli thread output thr_dite; room-cli thread archive thr_dite 2>&1", False, "PROJDE"),
+    ("room-cli thread archive thr_dite >/dev/null 2>&1", False, "PROJDE"),
+    ("room-cli thread archive --self 2>&1", False, "PROJDE"),
+    ("room-cli thread archive thr_cizi 2>&1 | tail -3", False, "deny"),
+    ("room-cli thread archive thr_dite thr_cizi 2>&1", False, "deny"),
     ("room-cli thread archive thr_cizi", True, "PROJDE"),
 ]
 

@@ -736,6 +736,7 @@ def cli_riziko(text):
 ROOM_VOLANI = _volani(r"(?P<nazev>room-cli|\$\{?(env:)?ROOM_CLI(_CMD)?\}?)(\.cmd|\.exe)?")
 ROOM_HODNOTA = {"--project", "--provider", "--model", "--name", "--cron", "--timezone", "--at", "--in", "--prompt",
                 "--prompt-file", "--priority", "--script", "--script-file", "--host", "--agent", "--reasoning"}
+ID_VLAKNA = re.compile(r"thr_\w+")
 CAS_ROOM_CLI_S = 2  # jeden dotaz na Cloudroom
 CAS_ROOM_CLI_CELKEM_S = 3  # všechny dotazy jednoho rozboru dohromady (rozbor má limit 6 s, vypršení by znamenalo zákaz)
 _room_cli = {"konec": None, "odpovedi": {}}
@@ -857,7 +858,8 @@ def room_riziko(text):
             return f"změna nastavení pluginu Cloudroomu (room-cli plugin config … {p[3]})"
         if p[:2] == ["thread", "archive"]:
             # I při --self se kontrolují všechna výslovně uvedená ID; proměnnou nejde rozlišit, ta projde.
-            if any(_cizi_vlakno(s) for s, prom in pozice[2:] if not prom):
+            # Za ID se bere jen slovo tvaru thr_…: přesměrování `2>&1` nechá po rozboru slovo „2“ (Brixyy/agent-kit#153).
+            if any(_cizi_vlakno(s) for s, prom in pozice[2:] if not prom and ID_VLAKNA.fullmatch(s)):
                 return "archivace cizího vlákna (room-cli thread archive; --self a vlastní děti projdou)"
     return None
 
