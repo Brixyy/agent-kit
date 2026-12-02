@@ -177,7 +177,7 @@ over("výpis: čerstvá (PR sloučené jinam než do main) → nechat",
 over("výpis: uložená práce Cloudroomu → nechat", vys[("vetev", "ulozena")][1] == "uložená práce prostředí Cloudroomu")
 over("výpis: kopie s neuloženými změnami → nechat", vys[("kopie", "spinava")] == ("nechat", "neuložené změny"))
 over("výpis: větev kopie s neuloženými změnami se nemaže",
-     vys[("vetev", "k-spinava")] == ("nechat", "checkoutnutá v ponechané kopii"))
+     vys[("vetev", "k-spinava")] == ("nechat", "otevřená v ponechané kopii (checkout, rebase nebo bisect)"))
 over("výpis: kopie živého vlákna → nechat", vys[("kopie", "zive")] == ("nechat", "používá ji neuzavřené vlákno"))
 over("výpis: hotová kopie (node_modules, stejný .env.local) → smazat", vys[("kopie", "hotova")][0] == "smazat")
 over("výpis: kopie s ignorovanými daty → nechat",
@@ -220,7 +220,7 @@ u.Repo.obsah_ve_vychozi = puvodni_obsah
 vys = radky(v)
 over("provedení bez chyb", not v.chyby)
 over("větev otevřená v kopii během běhu zůstala", ref(r, "refs/heads/otevrena") == sha["predek"]
-     and vys[("vetev", "otevrena")] == ("nechat", "checkoutnutá v ponechané kopii"))
+     and vys[("vetev", "otevrena")] == ("nechat", "otevřená v ponechané kopii (checkout, rebase nebo bisect)"))
 over("smazaná větev nemá zbytek v .git/config",
      subprocess.run(["git", "-C", r, "config", "--get-regexp", "^branch[.]squash[.]"], capture_output=True).stdout == b"")
 over("sloučená squashem a PR smazány", ref(r, "refs/heads/squash") is None and ref(r, "refs/heads/pr") is None)
@@ -323,14 +323,13 @@ vys = radky(v)
 over("výpis: kopie v rebase → nechat s důvodem", vys[("kopie", "rebase")] == ("nechat", "rozdělaný rebase/bisect"))
 over("výpis: kopie v bisectu → nechat s důvodem", vys[("kopie", "bisect")] == ("nechat", "rozdělaný rebase/bisect"))
 over("výpis: větev rebase i bisectu je otevřená",
-     vys[("vetev", "k-rebase")] == ("nechat", "checkoutnutá v ponechané kopii")
-     and vys[("vetev", "k-bisect")] == ("nechat", "checkoutnutá v ponechané kopii"))
+     vys[("vetev", "k-rebase")] == ("nechat", "otevřená v ponechané kopii (checkout, rebase nebo bisect)")
+     and vys[("vetev", "k-bisect")] == ("nechat", "otevřená v ponechané kopii (checkout, rebase nebo bisect)"))
 over("výpis: větev bez rozdělané operace se posoudí", vys[("vetev", "k-rebase-jina")][0] == "archivovat")
 v = u.uklid_repa(rb, True, TED, [], [])
-over("provedení: kopie v rebase i bisectu zůstaly a rebase jde dokončit",
+over("provedení: kopie v rebase i bisectu zůstaly a rebase stále běží",
      os.path.isdir(kr) and os.path.isdir(kb) and not v.chyby
-     and subprocess.run(["git", "-C", kr, "rebase", "--continue"], capture_output=True, text=True,
-                        env={**os.environ, "GIT_EDITOR": "true", "GIT_SEQUENCE_EDITOR": "true"}).returncode in (0, 1))
+     and os.path.isdir(g(kr, "rev-parse", "--absolute-git-dir") + "/rebase-merge"))
 over("provedení: větve rebase a bisectu nesmazány ani archivovány",
      ref(rb, "refs/heads/k-bisect") == sha_bisect and ref(rb, "refs/tags/archiv/k-bisect") is None
      and ref(rb, "refs/heads/k-rebase") is not None and ref(rb, "refs/tags/archiv/k-rebase") is None)
@@ -355,6 +354,29 @@ v = u.uklid_repa(rb, True, TED, [], [])
 u.Repo.obsah_ve_vychozi = puvodni_obsah
 over("větev rebase rozdělaného během běhu zůstala",
      ref(rb, "refs/heads/k-pozdni-rebase") is not None and ref(rb, "refs/tags/archiv/k-pozdni-rebase") is None)
+
+# BISECT_START z odpojené HEAD obsahuje SHA: větev to není.
+bs = u.rozdelano(kb)
+over("bisect: BISECT_START s názvem existující větve je větev", bs == "k-bisect")
+with open(g(kb, "rev-parse", "--absolute-git-dir") + "/BISECT_START", "w", encoding="utf-8") as f:
+    f.write(sha_bisect + "\n")
+over("bisect: BISECT_START se SHA není větev", u.rozdelano(kb) == "")
+
+# Hlavní složka zastavená v rebase: její větev je otevřená (otevrene_vetve(hlavni)).
+rh = novy_repo(os.path.join("bez-room", "hlavni-rebase"))
+rh_a = g(rh, "rev-parse", "HEAD")
+commit(rh, "m.txt", "main\n", pred=timedelta(days=100))
+g(rh, "checkout", "-q", "-b", "k-hlavni", rh_a)
+for i in range(1, 5):
+    commit(rh, f"h-{i}.txt", f"{i}\n", pred=timedelta(days=60))
+subprocess.run(["git", "-C", rh, "rebase", "-q", "-x", "exit 1", "main"], capture_output=True, text=True,
+               env={**os.environ, "GIT_SEQUENCE_EDITOR": "true"})
+over("příprava: hlavní složka v rebase, HEAD odpojená", g(rh, "branch", "--show-current") == ""
+     and os.path.isdir(g(rh, "rev-parse", "--absolute-git-dir") + "/rebase-merge"))
+v = u.uklid_repa(rh, True, TED, [], [])
+over("hlavní složka v rebase: její větev zůstala",
+     radky(v)[("vetev", "k-hlavni")][0] == "nechat" and ref(rh, "refs/heads/k-hlavni") is not None
+     and ref(rh, "refs/tags/archiv/k-hlavni") is None)
 
 # --- Prázdné složky Cloudroomu ---
 koren = os.path.join(TMP, ".gui-cloudroom", "plugins", "environment-git-worktree", "host-data", "worktrees")
