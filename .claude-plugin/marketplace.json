@@ -1,12 +1,12 @@
 {
   "name": "agent-kit",
   "owner": { "name": "Brixyy" },
-  "metadata": { "description": "Společná pravidla, skills, review agent a pojistka pro AI agenty v projektech Brixyy." },
+  "metadata": { "description": "Společná pravidla, skills, review jako pod-vlákno a pojistka pro AI agenty v projektech Brixyy." },
   "plugins": [
     {
       "name": "agent-kit",
       "source": "./",
-      "description": "Globální pravidla, pracovní postupy (skills), review agent a pojistka proti nevratným akcím."
+      "description": "Globální pravidla, pracovní postupy (skills), review jako pod-vlákno a pojistka proti nevratným akcím."
     }
   ]
 }

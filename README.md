@@ -7,9 +7,9 @@ Společná pravidla a nástroje pro AI agenty ve všech projektech Brixyy — ne
 |---|---|---|
 | `global/AGENTS.md` | Globální pravidla: kdo je uživatel, komunikace, pravdivost, autonomie, způsob práce, orchestrace | prostý Markdown (čte každý agent) |
 | `global/PODROBNOSTI.md` | Podrobnosti k pravidlům (pojistka, `.env`, rutiny, orchestrace, úklid, cloud). Nevkládá se, hook předá cestu | prostý Markdown |
-| `skills/` | Vlastní pracovní postupy: `prace-workflow`, `predavka`, `rozhodnuti`, `nez-zacnes-stavet`, `prevod-projektu`, `poznamka` (zápis do osobního asistenta Brixyy/asistent), `koordinator` (koordinační session projektu; projektová část v `KOORDINACE.md` projektu), `audit` (kompletní audit projektu 1. a 15. v měsíci; projektová část v `AUDIT.md` projektu) | otevřený standard Agent Skills (`SKILL.md`) |
-| `agents/reviewer.md` | Nezávislá kontrola PR před sloučením | subagent Claude Code |
-| `agents/overovatel-ui.md` | Ověření obrazovek v prohlížeči na desktopu i mobilu | subagent Claude Code |
+| `skills/` | Vlastní pracovní postupy: `prace-workflow`, `predavka`, `nez-zacnes-stavet`, `prevod-projektu`, `poznamka` (zápis do osobního asistenta Brixyy/asistent), `koordinator` (koordinační session projektu; projektová část v `KOORDINACE.md` projektu), `audit` (kompletní audit projektu 1. a 15. v měsíci; projektová část v `AUDIT.md` projektu) | otevřený standard Agent Skills (`SKILL.md`) |
+| `skills/reviewer` | Nezávislá kontrola PR před sloučením (pod-vlákno) | skill |
+| `skills/overovatel-ui` | Ověření obrazovek v prohlížeči na desktopu i mobilu (pod-vlákno) | skill |
 | `output-styles/pro-tebe.md` + `hooks/pro_tebe.py` + `hooks/vzhled.tsx` | Styl odpovědí „Pro tebe“: mezi kroky ticho, závěrečná zpráva začíná rámečkem 📌 pro uživatele, podrobnosti pod čarou. Mod `vzhled.tsx` (Desktop) kreslí odpověď jako barevné sekce (✅ 👉 ⛔ 💡): pruh nahoře, celá sekce podbarvená, řádky se štítky. Stop hook při zapnutém stylu vrátí delší zprávu bez rámečku jednou k doplnění rámečku. Zapnutí: `"outputStyle": "agent-kit:Pro tebe"` v `~/.claude/settings.json`; bez něj hook nic nevynucuje | Claude Code (output style, Stop) |
 | `hooks/uzivatel.py` | Vloží do session výtah z paměti osobního asistenta o uživateli (`pamet/pro-agenty.md` v soukromém Brixyy/asistent: vkus v UI, jak rozhoduje). Bere ho přes `gh api`, záložně z místní kopie `~/Dev/asistent` (může být zastaralá, když se checkout nestahuje); bez nich nevloží nic. Data v agent-kitu nejsou. V cloudu ho `cloudroom/sandbox.sh` uloží do `~/.agents/pro-agenty.md` a předá jen odkaz | Claude Code (SessionStart) |
 | `hooks/pojistka.py` | Zastaví nevratné a produkční akce i vypnutí vlastních kontrol (včetně hooků v nastavení Claude Code a Cloudroomu), zakáže otevírání a vypisování `.env` (načíst do procesu se smí). Z `room-cli` chtějí souhlas Loops (`loop create/update/delete`; smazání proběhlého jednorázového Loopu projde), `instructions set/clear/set-rule/clear-rule`, `cloud setup set`, `plugin config … set/unset` a `thread archive` cizího vlákna (`--self` a vlastní děti projdou; `secret request` také) | Claude Code (JSON) i Codex (`--exit-code`) |
@@ -26,7 +26,7 @@ Kam patří které pravidlo: **celé portfolio** → tento repozitář · **jede
 ```
 /plugin install agent-kit --marketplace Brixyy/agent-kit
 ```
-nebo v terminálu `claude plugin marketplace add Brixyy/agent-kit` a `claude plugin install agent-kit@agent-kit`. Plugin vloží globální pravidla do každé session, přidá skills, agenty `reviewer` a `overovatel-ui` a pojistku.
+nebo v terminálu `claude plugin marketplace add Brixyy/agent-kit` a `claude plugin install agent-kit@agent-kit`. Plugin vloží globální pravidla do každé session, přidá skills (včetně `reviewer` a `overovatel-ui`) a pojistku.
 
 **Codex a další agenti** na tomto počítači: `python -I scripts/install.py` — zkopíruje pravidla do `~/.agents/AGENTS.md` a `~/.codex/AGENTS.md`, skills do `~/.agents/skills/` a napojí pojistku do `~/.codex/hooks.json`.
 
@@ -45,5 +45,5 @@ Setup skript nahrazuje celý uložený skript; když v něm má být i něco jin
 - **Cloud a Codex vydání nečekají.** `cloudroom/setup.sh` a `install.py` berou `main` přímo, takže každé sloučené PR musí být bezpečné hned.
 - Před sloučením ověř `claude plugin validate .` a testy v `tests/` (CI `testy` je spouští u hotového PR, ne u konceptu, a po sloučení přeskočí strom, který už prošel v PR; vzor Levné CI v `PODROBNOSTI.md`).
 - **`global/AGENTS.md` je jádro do 8 500 znaků.** Claude Code vloží z hooku nejvýš 10 000 znaků, delší text nahradí náhledem 2 000 znaků a zbytek agent neuvidí. Nové podrobné pravidlo patří do `PODROBNOSTI.md`, do jádra jen jeho krátká verze; hlídá to `tests/test_kontext.py`.
-- Nový skill jen z opakovaného postupu, který agent sám neumí (ne obecné znalosti typu React nebo TypeScript). Skills `predavka`, `rozhodnuti` a `nez-zacnes-stavet` jsou upravené podle [davidondrej/skills](https://github.com/davidondrej/skills) (MIT).
+- Nový skill jen z opakovaného postupu, který agent sám neumí (ne obecné znalosti typu React nebo TypeScript). Skills `predavka` a `nez-zacnes-stavet` jsou upravené podle [davidondrej/skills](https://github.com/davidondrej/skills) (MIT).
 - Verze `HLAVNÍ.VEDLEJŠÍ.OPRAVA` podle největší změny v PR: oprava → poslední číslo, nové pravidlo/skill → prostřední, změna vyžadující úpravu všech projektů → první. Nikdy se nesnižuje.
