@@ -229,8 +229,10 @@ def rozdelano(cesta):
                 vetev = text[len("refs/heads/"):]
     if os.path.isfile(os.path.join(gitdir, "BISECT_START")):
         nalezeno = True
-        if vetev is None:
-            vetev = _precti(os.path.join(gitdir, "BISECT_START"))
+        zacatek = _precti(os.path.join(gitdir, "BISECT_START"))
+        # Z odpojené HEAD tam bývá SHA; za větev ho bereme, jen když taková větev existuje.
+        if vetev is None and zacatek and git(cesta, "rev-parse", "-q", "--verify", f"refs/heads/{zacatek}").returncode == 0:
+            vetev = zacatek
     return (vetev or "") if nalezeno else None
 
 
@@ -433,7 +435,7 @@ def uklid_vetvi(repo, obsazene, prostredi, provest, okamzik, v):
         if jmeno == repo.vychozi:
             continue
         if jmeno in obsazene:
-            v.pridej("vetev", jmeno, "nechat", "checkoutnutá v ponechané kopii")
+            v.pridej("vetev", jmeno, "nechat", "otevřená v ponechané kopii (checkout, rebase nebo bisect)")
             continue
         duvod = repo.obsah_ve_vychozi(sha, jmeno)
         datum = datetime.fromtimestamp(int(cas), timezone.utc)
@@ -454,7 +456,7 @@ def uklid_vetvi(repo, obsazene, prostredi, provest, okamzik, v):
                 # na rozdíl od `git branch -D` otevřenou větev nehlídá).
                 hlavni, ostatni = kopie(repo.cesta)
                 if any(jmeno in otevrene_vetve(k) for k in [hlavni, *ostatni]):
-                    v.pridej("vetev", jmeno, "nechat", "checkoutnutá v ponechané kopii", "otevřena během běhu")
+                    v.pridej("vetev", jmeno, "nechat", "otevřená v ponechané kopii (checkout, rebase nebo bisect)", "otevřena během běhu")
                     continue
                 if akce == "archivovat":
                     detail += f", značka {repo.archivuj(jmeno, sha)}"
