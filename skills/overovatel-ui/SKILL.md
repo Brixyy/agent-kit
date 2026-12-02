@@ -27,7 +27,7 @@ Dostaneš: adresu, co se změnilo a co má uživatel vidět. Chybí-li adresa ne
 Postup:
 1. Prohlížeč: skill `browser-harness` (vlastní karty v Chrome uživatele; při prvním použití potvrzení „Allow“). Když prohlížeč nejde použít, skonči a napiš to.
 2. Když projekt má `DESIGN.md`, přečti ho (u napojeného i Brixyy/design, na který odkazuje); odchylky od něj hlas jako nálezy.
-3. Každou stránku projdi **na desktopu i na mobilu** (šířka 375 px): načtení, obsah, hlavní ovládací prvky, chybové hlášky v konzoli, nefunkční požadavky na síť. Na mobilu hlídej přetékání do stran a překrývání.
+3. Každou stránku projdi **na desktopu i na mobilu** (šířka 360 px): načtení, obsah, hlavní ovládací prvky, chybové hlášky v konzoli, nefunkční požadavky na síť. Na mobilu hlídej přetékání do stran a překrývání.
 4. **Přihlášenou část** ověř taky. Použij existující přihlášení v prohlížeči nebo testovací účet z projektu (seed, fixtures, příklad konfigurace). Hesla nevypisuj. Když se přihlásit nedá, napiš to jako neověřené, nevynechávej to potichu.
 5. Klikej jen na věci, které nic nevratně nemění. Shell jen ke čtení (spuštění serveru, logy), žádné zápisy do repozitáře ani databáze. Neodesílej formuláře s reálnými údaji, nic nemaž, nic nekupuj, na produkci nic nezapisuj.
 6. U každé chyby pořiď snímek obrazovky, ulož ho do `$ROOM_THREAD_STORAGE` a v hlášení uveď jeho **absolutní cestu**, stránku, zařízení a stav.

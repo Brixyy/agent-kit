@@ -10,7 +10,7 @@ Projektová část skillu `audit` (`skills/audit/SKILL.md`). Repo je veřejné: 
 - **Upozornění uživateli:** krátkou zprávu za celé portfolio posílá společná rutina do Telegramu (bot asistenta).
 
 ## Přístupy (jen čtení)
-- **Kód a kontroly:** dočasný worktree na pevném commitu (`git worktree add --detach .claude/worktrees/audit-<datum> origin/main`), po auditu `git worktree remove`.
+- **Kód a kontroly:** pod-vlákno s `--new-environment worktree --base-branch <commit z pevného bodu>`; po auditu ho archivuj.
 - **Nainstalovaná kopie pluginu:** verze v cache Claude Code proti `version` v `.claude-plugin/plugin.json` (`python -I tests/overit_plugin.py <složka pluginu>`).
 - **Tajemství:** `.env*` neotvírat ani negrepovat. Úniky hledat přes upozornění GitHubu: `gh api repos/Brixyy/agent-kit/secret-scanning/alerts`.
 
@@ -27,6 +27,6 @@ Projektová část skillu `audit` (`skills/audit/SKILL.md`). Repo je veřejné: 
 - Vznikl každý skill z opakovaného postupu, nebo jsou mezi nimi nepoužívané?
 - Pokrývají testy pojistku (`hooks/`) tak, aby nevratná akce nemohla projít bez potvrzení?
 
-## Kontroly kódu (v dočasném worktree)
+## Kontroly kódu (v pod-vlákně s worktree)
 - Testy jako CI (`.github/workflows/testy.yml`): `python -I tests/<soubor>.py` pro každý test, který workflow pouští; navíc `claude plugin validate .`.
 - Lint ani typy projekt nemá; pro přehled `uvx ruff check .`. Závislosti projekt nemá. Mrtvý kód: `uvx vulture hooks scripts tests --min-confidence 80` (jen přehled, nálezy ověř ručně; bez nastavení projde, ověřeno 1. 12. 2026).
