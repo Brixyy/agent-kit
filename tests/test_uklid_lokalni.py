@@ -1,0 +1,257 @@
+"""Test úklidu lokálních větví a kopií: python -I tests/test_uklid_lokalni.py
+Jen dočasná repa a dočasný domov; bez sítě, `gh` a `room-cli` jsou podvržené funkce."""
+import contextlib
+import io
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from datetime import datetime, timedelta, timezone
+
+sys.stdout.reconfigure(encoding="utf-8")
+KOREN = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(KOREN, "scripts"))
+import uklid_lokalni as u  # noqa: E402
+
+chyby = 0
+# Pevný „dnešek“: testy nezávisí na skutečném datu (global/podrobnosti/ci-a-testy.md, Čas v testech).
+TED = datetime(2030, 6, 15, 12, 0, tzinfo=timezone.utc)
+u.ted = lambda: TED
+TMP = tempfile.mkdtemp(prefix="uklid-lokalni-")
+# Izolace od nastavení gitu na počítači (podpisy, hooky, autocrlf).
+prazdny = os.path.join(TMP, "gitconfig")
+open(prazdny, "w").close()
+os.environ.update(GIT_CONFIG_GLOBAL=prazdny, GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="Test",
+                  GIT_AUTHOR_EMAIL="t@example.invalid", GIT_COMMITTER_NAME="Test",
+                  GIT_COMMITTER_EMAIL="t@example.invalid", HOME=TMP, USERPROFILE=TMP)
+
+
+def over(nazev, ok):
+    global chyby
+    chyby += not ok
+    print(("OK    " if ok else "CHYBA ") + nazev)
+
+
+def g(cwd, *args, pred=None):
+    env = dict(os.environ)
+    if pred is not None:
+        datum = (TED - pred).strftime("%Y-%m-%dT%H:%M:%S+0000")
+        env.update(GIT_AUTHOR_DATE=datum, GIT_COMMITTER_DATE=datum)
+    p = subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True, encoding="utf-8", env=env)
+    if p.returncode != 0:
+        raise AssertionError(f"git {args}: {p.stderr}")
+    return p.stdout.strip()
+
+
+def zapis(cesta, text):
+    os.makedirs(os.path.dirname(cesta), exist_ok=True)
+    with open(cesta, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+
+
+def commit(cwd, soubor, text, pred=timedelta(days=90)):
+    zapis(os.path.join(cwd, soubor), text)
+    g(cwd, "add", "-A")
+    g(cwd, "commit", "-q", "-m", f"{soubor}: {text.strip()}", pred=pred)
+    return g(cwd, "rev-parse", "HEAD")
+
+
+def ref(cwd, jmeno):
+    p = subprocess.run(["git", "-C", cwd, "rev-parse", "-q", "--verify", jmeno], capture_output=True, text=True)
+    return p.stdout.strip() if p.returncode == 0 else None
+
+
+def novy_repo(nazev):
+    r = os.path.join(TMP, nazev)
+    os.makedirs(r)
+    g(r, "init", "-q", "-b", "main")
+    g(r, "config", "core.autocrlf", "false")
+    zapis(os.path.join(r, ".gitignore"), "node_modules/\n_local/\n.env.local\n")
+    commit(r, "a.txt", "1\n", pred=timedelta(days=200))
+    return r
+
+
+def vetev(r, jmeno, soubor, text, pred, od="main"):
+    g(r, "checkout", "-q", "-b", jmeno, od)
+    sha = commit(r, soubor, text, pred=pred)
+    g(r, "checkout", "-q", "main")
+    return sha
+
+
+def kopie(r, jmeno, vetev_=None, od="main"):
+    cesta = os.path.join(r, ".claude", "worktrees", jmeno)
+    if vetev_:
+        g(r, "worktree", "add", "-q", "-b", vetev_, cesta, od)
+    else:
+        g(r, "worktree", "add", "-q", "--detach", cesta, od)
+    return cesta
+
+
+def radky(v):
+    return {(druh, os.path.basename(co) if druh == "kopie" else co): (akce, duvod) for druh, co, akce, duvod, _d in v.radky}
+
+
+def postav():
+    """Repo se všemi případy; vrací (repo, cesty kopií, sha, podvržená data Cloudroomu a gh)."""
+    r = novy_repo("hlavni")
+    zapis(os.path.join(r, ".env.local"), "KLIC=x\n")
+    sha = {}
+    # Sloučená squashem: obsah větve je v main jako jeden commit.
+    sha["squash"] = vetev(r, "squash", "b.txt", "squash\n", timedelta(days=5))
+    g(r, "merge", "-q", "--squash", "squash")
+    g(r, "commit", "-q", "-m", "squash (#3)", pred=timedelta(days=4))
+    # Sloučená přes PR, ale main pak stejný řádek změnila: merge-tree nepomůže, pozná ji jen gh.
+    sha["pr"] = vetev(r, "pr", "a.txt", "z PR\n", timedelta(days=60))
+    commit(r, "a.txt", "z PR\n", pred=timedelta(days=59))
+    commit(r, "a.txt", "pozdější změna\n", pred=timedelta(days=58))
+    sha["predek"] = g(r, "rev-parse", "HEAD~1")
+    g(r, "branch", "predek", sha["predek"])
+    sha["stara"] = vetev(r, "stara", "c.txt", "stará\n", timedelta(days=60))
+    sha["kolize"] = vetev(r, "kolize", "d.txt", "kolize\n", timedelta(days=61))
+    g(r, "tag", "archiv/kolize", sha["predek"])
+    sha["cerstva"] = vetev(r, "cerstva", "e.txt", "čerstvá\n", timedelta(days=5))
+    sha["ulozena"] = vetev(r, "ulozena", "f.txt", "uložená\n", timedelta(days=90))
+    k = {}
+    k["spinava"] = kopie(r, "spinava", "k-spinava")
+    zapis(os.path.join(k["spinava"], "a.txt"), "rozdělaná práce\n")
+    k["zive"] = kopie(r, "zive", "k-zive")
+    k["hotova"] = kopie(r, "hotova", "k-hotova")
+    zapis(os.path.join(k["hotova"], "node_modules", "x.js"), "x\n")
+    zapis(os.path.join(k["hotova"], ".env.local"), "KLIC=x\n")
+    k["data"] = kopie(r, "data", "k-data")
+    zapis(os.path.join(k["data"], "_local", "vysledek.csv"), "1\n")
+    k["archiv"] = kopie(r, "archiv", "k-archiv")
+    sha["k-archiv"] = commit(k["archiv"], "g.txt", "archiv\n", pred=timedelta(days=3))
+    k["nova"] = kopie(r, "nova", "k-nova")
+    commit(k["nova"], "h.txt", "nová\n", pred=timedelta(hours=1))
+    k["chybi"] = kopie(r, "chybi", "k-chybi")
+    shutil.rmtree(k["chybi"])
+    k["odpojena"] = kopie(r, "odpojena")
+    sha["odpojena"] = commit(k["odpojena"], "i.txt", "odpojená\n", pred=timedelta(days=40))
+    vlakna = [{"id": "thr_zive", "environmentPath": k["zive"], "archivedAt": None},
+              {"id": "thr_stare", "environmentPath": k["hotova"], "archivedAt": 123}]
+    prostredi = [{"id": "env_hotova", "path": k["hotova"], "managed": False, "status": "ready",
+                  "environmentProviderId": "project-checkout"},
+                 {"id": "env_chybi", "path": k["chybi"], "managed": False, "status": "ready",
+                  "environmentProviderId": "project-checkout"},
+                 {"id": "env_hlavni", "path": r, "managed": False, "status": "ready",
+                  "environmentProviderId": "project-checkout"},
+                 {"id": "env_cloud", "path": "/jinde", "managed": True, "status": "ready", "branchName": "ulozena",
+                  "environmentProviderId": "git-worktree"}]
+    sloucene = [{"number": 7, "headRefName": "pr", "headRefOid": sha["pr"], "baseRefName": "main"},
+                {"number": 8, "headRefName": "cerstva", "headRefOid": sha["cerstva"], "baseRefName": "jina"}]
+    return r, k, sha, vlakna, prostredi, sloucene
+
+
+smazana_prostredi = []
+u.room_smaz_prostredi = smazana_prostredi.append
+
+# --- Výpis bez --provest nic nemění ---
+r, k, sha, vlakna, prostredi, sloucene = postav()
+u.gh_sloucene = lambda cesta: sloucene
+pred_vypisem = g(r, "for-each-ref", "--format=%(refname) %(objectname)")
+v = u.uklid_repa(r, False, TED, vlakna, prostredi)
+vys = radky(v)
+over("výpis nic nezmění (větve, značky, kopie, prostředí)",
+     g(r, "for-each-ref", "--format=%(refname) %(objectname)") == pred_vypisem
+     and all(os.path.isdir(c) for n, c in k.items() if n != "chybi") and not smazana_prostredi)
+over("výpis: sloučená squashem → smazat", vys[("vetev", "squash")] == ("smazat", "obsah je v main (sloučeno squashem)"))
+over("výpis: sloučené PR (merge-tree nestačí) → smazat", vys[("vetev", "pr")] == ("smazat", "sloučené PR #7"))
+over("výpis: předek main → smazat", vys[("vetev", "predek")][0] == "smazat")
+over("výpis: nesloučená stará → archivovat", vys[("vetev", "stara")][0] == "archivovat")
+over("výpis: čerstvá (PR sloučené jinam než do main) → nechat",
+     vys[("vetev", "cerstva")] == ("nechat", "poslední commit mladší 30 dní"))
+over("výpis: uložená práce Cloudroomu → nechat", vys[("vetev", "ulozena")][1] == "uložená práce prostředí Cloudroomu")
+over("výpis: kopie s neuloženými změnami → nechat", vys[("kopie", "spinava")] == ("nechat", "neuložené změny"))
+over("výpis: větev kopie s neuloženými změnami se nemaže",
+     vys[("vetev", "k-spinava")] == ("nechat", "checkoutnutá v ponechané kopii"))
+over("výpis: kopie živého vlákna → nechat", vys[("kopie", "zive")] == ("nechat", "používá ji neuzavřené vlákno"))
+over("výpis: hotová kopie (node_modules, stejný .env.local) → smazat", vys[("kopie", "hotova")][0] == "smazat")
+over("výpis: kopie s ignorovanými daty → nechat",
+     vys[("kopie", "data")] == ("nechat", "ignorované soubory, které nejdou obnovit"))
+over("výpis: kopie s commitem 3 dny → archivovat", vys[("kopie", "archiv")][0] == "archivovat")
+over("výpis: kopie s commitem 1 h → nechat", vys[("kopie", "nova")][0] == "nechat")
+over("výpis: chybějící složka → prune", vys[("kopie", "chybi")][0] == "prune")
+over("výpis: odpojená HEAD se starým commitem → archivovat", vys[("kopie", "odpojena")][0] == "archivovat")
+over("výpis: větev odstraňované kopie se posoudí (ne „checkoutnutá“)", vys[("vetev", "k-hotova")][0] == "smazat")
+over("výpis: hlásí smazání záznamů prostředí jen u odstraněných kopií",
+     {co for druh, co, *_ in v.radky if druh == "prostredi"} == {"env_hotova", "env_chybi"})
+
+# --- Provedení ---
+v = u.uklid_repa(r, True, TED, vlakna, prostredi)
+vys = radky(v)
+over("provedení bez chyb", not v.chyby)
+over("sloučená squashem a PR smazány", ref(r, "refs/heads/squash") is None and ref(r, "refs/heads/pr") is None)
+over("stará větev archivována a smazána",
+     ref(r, "refs/heads/stara") is None and ref(r, "refs/tags/archiv/stara") == sha["stara"])
+over("kolize značky → přípona -2, původní značka nedotčena",
+     ref(r, "refs/tags/archiv/kolize-2") == sha["kolize"] and ref(r, "refs/tags/archiv/kolize") == sha["predek"]
+     and ref(r, "refs/heads/kolize") is None)
+over("čerstvá, uložená a větev špinavé kopie zůstaly",
+     all(ref(r, f"refs/heads/{n}") for n in ("cerstva", "ulozena", "k-spinava", "k-zive", "k-data", "k-nova")))
+over("kopie s neuloženými změnami, živého vlákna, s daty a nová zůstaly",
+     all(os.path.isdir(k[n]) for n in ("spinava", "zive", "data", "nova")))
+with open(os.path.join(k["spinava"], "a.txt"), encoding="utf-8") as f:
+    over("neuložená práce nedotčena", f.read() == "rozdělaná práce\n")
+over("hotová kopie odstraněna a její větev smazána",
+     not os.path.exists(k["hotova"]) and ref(r, "refs/heads/k-hotova") is None)
+over("archivovaná kopie: značka na jejím commitu, kopie pryč, čerstvá větev zůstala",
+     ref(r, "refs/tags/archiv/k-archiv") == sha["k-archiv"] and not os.path.exists(k["archiv"])
+     and ref(r, "refs/heads/k-archiv") == sha["k-archiv"])
+over("odpojená HEAD: značka archiv/wt-<složka>",
+     ref(r, "refs/tags/archiv/wt-odpojena") == sha["odpojena"] and not os.path.exists(k["odpojena"]))
+over("chybějící kopie pročištěna", "chybi" not in g(r, "worktree", "list"))
+over("smazány jen záznamy prostředí odstraněných kopií (ne hlavní složky ani řízené)",
+     sorted(smazana_prostredi) == ["env_chybi", "env_hotova"])
+over("značky jen lokálně: repo nemá žádný remote", g(r, "remote") == "")
+
+# --- room-cli nedostupné ---
+smazana_prostredi.clear()
+shutil.rmtree(r, ignore_errors=True)
+TMP2 = os.path.join(TMP, "bez-room")
+os.makedirs(TMP2)
+r = novy_repo(os.path.join("bez-room", "repo"))
+sha_stara = vetev(r, "stara", "c.txt", "stará\n", timedelta(days=60))
+vetev(r, "sloucena", "j.txt", "j\n", timedelta(days=60))
+commit(r, "j.txt", "j\n", pred=timedelta(days=59))  # stejný obsah v main (jako squash) → merge-tree
+hotova = kopie(r, "hotova", "k-hotova")
+u.gh_sloucene = lambda cesta: None
+v = u.uklid_repa(r, True, TED, None, None)
+vys = radky(v)
+over("bez room-cli: čistou kopii nemaže", os.path.isdir(hotova)
+     and vys[("kopie", "hotova")] == ("nechat", "room-cli nedostupné (nejde ověřit vlákna)"))
+over("bez room-cli: nesloučenou starou větev nechá", ref(r, "refs/heads/stara") == sha_stara
+     and ref(r, "refs/tags/archiv/stara") is None)
+over("bez room-cli: větev s obsahem v main smaže", ref(r, "refs/heads/sloucena") is None)
+over("bez room-cli: větev kopie zůstala", ref(r, "refs/heads/k-hotova") is not None)
+
+# --- Prázdné složky Cloudroomu ---
+koren = os.path.join(TMP, ".gui-cloudroom", "plugins", "environment-git-worktree", "host-data", "worktrees")
+for jmeno in ("thr_aaa-1", "thr_bbb-1", "thr_ccc-1", ".spare-1"):
+    os.makedirs(os.path.join(koren, jmeno, "repo"))
+zapis(os.path.join(koren, "thr_ccc-1", "repo", "soubor.txt"), "x\n")
+vlakna = [{"id": "thr_aaa", "archivedAt": 1, "environmentPath": os.path.join(koren, "thr_aaa-1", "repo")},
+          {"id": "thr_jine", "archivedAt": None, "environmentPath": os.path.join(koren, "thr_bbb-1", "repo")}]
+v = u.slozky_cloudroomu(False, None)
+over("složky Cloudroomu bez room-cli: nic", all(r_[2] == "nechat" for r_ in v.radky) and os.path.isdir(koren + "/thr_aaa-1"))
+v = u.slozky_cloudroomu(True, vlakna)
+over("prázdná složka archivovaného vlákna smazána", not os.path.exists(os.path.join(koren, "thr_aaa-1")))
+over("prázdná složka s neuzavřeným vláknem zůstala", os.path.isdir(os.path.join(koren, "thr_bbb-1", "repo")))
+over("složka se souborem a .spare zůstaly", os.path.isfile(os.path.join(koren, "thr_ccc-1", "repo", "soubor.txt"))
+     and os.path.isdir(os.path.join(koren, ".spare-1")))
+
+# --- main: argumenty a návratový kód ---
+with contextlib.redirect_stderr(io.StringIO()):
+    over("neznámý přepínač → 2", u.main(["--smaz"]) == 2)
+    over("neexistující cesta → 2", u.main([os.path.join(TMP, "neni")]) == 2)
+u.room_vlakna, u.room_prostredi = (lambda: []), (lambda: [])
+vystup = io.StringIO()
+with contextlib.redirect_stdout(vystup):
+    kod = u.main([r])
+over("výpis nad repem → 0 a souhrn", kod == 0 and "## repo:" in vystup.getvalue()
+     and "Jen výpis" in vystup.getvalue())
+
+shutil.rmtree(TMP, ignore_errors=True)
+print(f"\n{'Vše OK' if not chyby else f'Chyb: {chyby}'}")
+sys.exit(1 if chyby else 0)
