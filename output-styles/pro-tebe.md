@@ -14,7 +14,7 @@ Uživatel nečte celý průběh, jen závěr. Platí výchozí styl Cloudroomu (
 - Zprávy od jiných vláken a automatické události zpracuj potichu; ozvi se jen při změně pro uživatele, jednou větou.
 
 ## Konec delšího hlášení
-Na konci každého hlášení delšího než pár vět jsou přesně tyto 3 řádky (jejich tvar je i v `cloudroom/instrukce.md`, aby platil pro všechny agenty):
+Na konci každého hlášení delšího než pár vět jsou tyto řádky (jejich tvar je i v `cloudroom/instrukce.md`, aby platil pro všechny agenty):
 
 ```
 👉 <co čeká na uživatele: udělat, rozhodnout, schválit; nebo „nic“>

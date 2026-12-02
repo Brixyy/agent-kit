@@ -7,7 +7,7 @@ import tempfile
 
 sys.stdout.reconfigure(encoding="utf-8")
 HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hooks", "pro_tebe.py")
-DLOUHY = "Podrobnost. " * 80
+DLOUHY = "Podrobnost. " * 60
 ZAPNUTO = tempfile.mkdtemp()  # projekt se zapnutým stylem; má přednost před ~/.claude/settings.json
 VYPNUTO = tempfile.mkdtemp()  # projekt s jiným stylem
 for slozka, styl in [(ZAPNUTO, "agent-kit:Pro tebe"), (VYPNUTO, "default")]:
@@ -37,7 +37,10 @@ def pusti(vstup):
 pripady = [
     ("dlouhá zpráva bez tří řádků se vrátí", blokuje({"last_assistant_message": DLOUHY})),
     ("tři řádky na konci projdou", pusti({"last_assistant_message": DLOUHY + "\n\n👉 schval PR\n💡 `Dělám dál` nic"})),
-    ("„nic“ na konci projde", pusti({"last_assistant_message": DLOUHY + "\n👉 nic"})),
+    ("„nic“ na konci projde", pusti({"last_assistant_message": DLOUHY + "\n👉 nic\n💡 `Dělám dál` nic"})),
+    ("jen 👉 bez Dělám dál se vrátí", blokuje({"last_assistant_message": DLOUHY + "\n👉 nic"})),
+    ("👉 jen nahoře nestačí", blokuje({"last_assistant_message": "👉 úvod\n💡 `Dělám dál` nic\n" + DLOUHY})),
+    ("zpráva nad limitem bez řádků se vrátí", blokuje({"last_assistant_message": "Podrobnost. " * 50})),
     ("starý nadpis sekce už nestačí", blokuje({"last_assistant_message": "### ✅ Hotovo, PR je sloučené\n" + DLOUHY})),
     ("starý rámeček Pro tebe už nestačí", blokuje({"last_assistant_message": "> 📌 **Pro tebe:** x\n" + DLOUHY})),
     ("krátká odpověď projde", pusti({"last_assistant_message": "Ano, je to v main."})),

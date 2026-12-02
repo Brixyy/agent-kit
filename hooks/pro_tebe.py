@@ -1,7 +1,7 @@
-"""Stop: delší závěrečná zpráva musí končit řádkem `👉 …` (output style `pro-tebe`).
+"""Stop: delší závěrečná zpráva musí končit řádky `👉 …` a `💡 …` (output style `pro-tebe`).
 
 Uživatel 14. 11. 2026 (Brixyy/agent-kit#31): v session je moc obsahu a část „pro mě“ zapadne.
-Jen když je zapnutý styl STYL: zprávu delší než LIMIT znaků bez řádku 👉 vrátí jednou agentovi,
+Jen když je zapnutý styl STYL: zprávu delší než LIMIT znaků bez těchto řádků na konci vrátí jednou agentovi,
 aby 3 řádky na konci doplnil (bez opakování podrobností). Zpráva začínající kódem nebo JSON projde.
 Podruhé (stop_hook_active) už pustí, aby se agent nezacyklil. Při jakékoli chybě pustí.
 Test: python -I tests/test_pro_tebe.py
@@ -11,8 +11,8 @@ import os
 import re
 import sys
 
-LIMIT = 800  # kratší odpověď (krátká otázka, potvrzení) tři řádky na konci nepotřebuje
-RADEK = re.compile(r"^\s*👉", re.MULTILINE)  # první ze tří řádků na konci hlášení
+LIMIT = 500  # kratší odpověď (krátká otázka, potvrzení) tři řádky na konci nepotřebuje
+KONEC = 4  # tolik posledních neprázdných řádků se hledá (👉, volitelná Příležitost, Dělám dál)
 STYL = "agent-kit:Pro tebe"  # hodnota outputStyle; jinde (cloudové rutiny, jiný styl) hook nic nevynucuje
 
 DUVOD = (
@@ -40,7 +40,9 @@ def aktivni_styl(cwd):
 
 
 def ma_ramecek(text):
-    if RADEK.search(text):
+    radky = [r.strip() for r in text.splitlines() if r.strip()]
+    konec = radky[-KONEC:]
+    if any(r.startswith("👉") for r in konec) and any(r.startswith("💡") for r in konec):
         return True
     for radek in text.splitlines():
         radek = radek.strip()
