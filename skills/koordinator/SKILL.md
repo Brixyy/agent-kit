@@ -36,7 +36,7 @@ Obecný postup pro všechny projekty. **Projektová část je v `KOORDINACE.md` 
 - Nasazení a ověření podle `KOORDINACE.md` a skillu `overovatel-ui`; výsledek do ticketu, při selhání ho znovu otevři. Když CI spadne, nejdřív zjisti, který krok (výpadek GitHubu ≠ chyba testů).
 
 ## Úklid a hlášení
-- Hotové vlákno (PR sloučené a ověřené, nebo výsledek v ticketu) archivuj hned: `room-cli thread archive <id>`. Pomocné větve smaž, servery zastav; zbylé větve uklidí `<klon agent-kitu>/scripts/uklid_vetvi.py`.
+- Hotové vlákno (PR sloučené a ověřené, nebo výsledek v ticketu) archivuj hned: `room-cli thread archive <id>`. Pomocné větve smaž, servery zastav; zbylé větve na GitHubu uklidí `<klon agent-kitu>/scripts/uklid_vetvi.py`, lokální větve a staré kopie na konci dávky `scripts/uklid_lokalni.py` (`uklid.md`).
 - Hlášení ve stylu odpovědí: úkoly (ticket, stav, kde), vlákna jako `@thread:<id>`, neověřené jako „neověřeno“, řádek „běží N z M, připraveno X, čeká na tebe K“ (v krátkém ozvání jen když N < M a X > 0).
 - Konec nebo plný kontext: nedokončenou práci zapiš komentářem do ticketu každého úkolu (co je hotové, co běží, co zbývá, kde je větev a PR; `prace-workflow`, bod 6), trvalé poznatky o projektu do `KOORDINACE.md`. Předávkový ticket ani jiný zápis „kde jsem skončil“ se nezakládá (uživatel 2. 12. 2026: „předávka pryč“, Brixyy/agent-kit#173); historii vláken drží Cloudroom.
 
