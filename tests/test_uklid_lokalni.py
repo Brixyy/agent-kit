@@ -293,6 +293,69 @@ over("bez room-cli: nesloučenou starou větev nechá", ref(r, "refs/heads/stara
 over("bez room-cli: větev s obsahem v main smaže", ref(r, "refs/heads/sloucena") is None)
 over("bez room-cli: větev kopie zůstala", ref(r, "refs/heads/k-hotova") is not None)
 
+# --- Rozdělaný rebase/bisect: kopie hlásí odpojenou HEAD, ale její větev je otevřená (Brixyy/agent-kit#178) ---
+rb = novy_repo(os.path.join("bez-room", "rebase"))
+a_sha = g(rb, "rev-parse", "HEAD")
+commit(rb, "m.txt", "main\n", pred=timedelta(days=100))  # main se posunul, větve je potřeba přeskládat
+for jmeno in ("k-rebase", "k-bisect", "k-rebase-jina"):
+    g(rb, "checkout", "-q", "-b", jmeno, a_sha)
+    for i in range(1, 5):
+        commit(rb, f"{jmeno}-{i}.txt", f"{i}\n", pred=timedelta(days=60))
+    g(rb, "checkout", "-q", "main")
+sha_rebase = g(rb, "rev-parse", "k-rebase")
+kr = os.path.join(rb, ".claude", "worktrees", "rebase")
+kb = os.path.join(rb, ".claude", "worktrees", "bisect")
+g(rb, "worktree", "add", "-q", kr, "k-rebase")
+g(rb, "worktree", "add", "-q", kb, "k-bisect")
+# Rebase zastavený na `exec` (čistá kopie, bez konfliktu) a bisect uprostřed hledání.
+p = subprocess.run(["git", "-C", kr, "rebase", "-q", "-x", "exit 1", "main"], capture_output=True, text=True,
+                   env={**os.environ, "GIT_SEQUENCE_EDITOR": "true"})
+over("příprava: rebase zastavený na exec", p.returncode != 0 and os.path.isdir(g(kr, "rev-parse", "--absolute-git-dir") + "/rebase-merge")
+     and g(kr, "status", "--porcelain") == "")
+g(kb, "bisect", "start", "HEAD", "k-bisect~3")
+over("příprava: bisect rozdělaný, HEAD odpojená", os.path.isfile(g(kb, "rev-parse", "--absolute-git-dir") + "/BISECT_START")
+     and g(kb, "branch", "--show-current") == "")
+over("příprava: obě kopie jsou v seznamu odpojené", g(rb, "worktree", "list", "--porcelain").count("detached") == 2)
+sha_bisect = g(rb, "rev-parse", "k-bisect")
+u.room_vlakna, u.room_prostredi = (lambda: []), (lambda: [])
+v = u.uklid_repa(rb, False, TED, [], [])
+vys = radky(v)
+over("výpis: kopie v rebase → nechat s důvodem", vys[("kopie", "rebase")] == ("nechat", "rozdělaný rebase/bisect"))
+over("výpis: kopie v bisectu → nechat s důvodem", vys[("kopie", "bisect")] == ("nechat", "rozdělaný rebase/bisect"))
+over("výpis: větev rebase i bisectu je otevřená",
+     vys[("vetev", "k-rebase")] == ("nechat", "checkoutnutá v ponechané kopii")
+     and vys[("vetev", "k-bisect")] == ("nechat", "checkoutnutá v ponechané kopii"))
+over("výpis: větev bez rozdělané operace se posoudí", vys[("vetev", "k-rebase-jina")][0] == "archivovat")
+v = u.uklid_repa(rb, True, TED, [], [])
+over("provedení: kopie v rebase i bisectu zůstaly a rebase jde dokončit",
+     os.path.isdir(kr) and os.path.isdir(kb) and not v.chyby
+     and subprocess.run(["git", "-C", kr, "rebase", "--continue"], capture_output=True, text=True,
+                        env={**os.environ, "GIT_EDITOR": "true", "GIT_SEQUENCE_EDITOR": "true"}).returncode in (0, 1))
+over("provedení: větve rebase a bisectu nesmazány ani archivovány",
+     ref(rb, "refs/heads/k-bisect") == sha_bisect and ref(rb, "refs/tags/archiv/k-bisect") is None
+     and ref(rb, "refs/heads/k-rebase") is not None and ref(rb, "refs/tags/archiv/k-rebase") is None)
+over("provedení: větev bez rozdělané operace archivována a smazána",
+     ref(rb, "refs/heads/k-rebase-jina") is None and ref(rb, "refs/tags/archiv/k-rebase-jina") is not None)
+# Kontrola těsně před smazáním větve: rebase se rozdělá mezi posouzením a smazáním.
+g(rb, "branch", "k-pozdni-rebase", sha_rebase)
+puvodni_obsah = u.Repo.obsah_ve_vychozi
+
+
+def rozdelej_behem_behu(self, sha_, jmeno=None):
+    if jmeno == "k-pozdni-rebase":
+        kp = os.path.join(TMP, "pozdni-rebase")
+        g(rb, "worktree", "add", "-q", kp, "k-pozdni-rebase")
+        subprocess.run(["git", "-C", kp, "rebase", "-q", "-x", "exit 1", "main"], capture_output=True,
+                       env={**os.environ, "GIT_SEQUENCE_EDITOR": "true"})
+    return puvodni_obsah(self, sha_, jmeno)
+
+
+u.Repo.obsah_ve_vychozi = rozdelej_behem_behu
+v = u.uklid_repa(rb, True, TED, [], [])
+u.Repo.obsah_ve_vychozi = puvodni_obsah
+over("větev rebase rozdělaného během běhu zůstala",
+     ref(rb, "refs/heads/k-pozdni-rebase") is not None and ref(rb, "refs/tags/archiv/k-pozdni-rebase") is None)
+
 # --- Prázdné složky Cloudroomu ---
 koren = os.path.join(TMP, ".gui-cloudroom", "plugins", "environment-git-worktree", "host-data", "worktrees")
 for jmeno in ("thr_aaa-1", "thr_bbb-1", "thr_ccc-1", "thr_ddd-1", ".spare-1"):
