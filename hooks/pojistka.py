@@ -668,12 +668,34 @@ def _slova(text):
     return vysledek
 
 
+# Přesměrování výstupu (2>&1, >/dev/null) není argument příkazu; rozbor by ho jinak vzal za ID, podpříkaz nebo
+# větev (Brixyy/agent-kit#153). Vyplní se mezerami jen pevný seznam jednoduchých tvarů, které stojí samostatně jako
+# slovo. Cokoli jiného (soubor, uvozovky, komentář #, nesoulad uvozovek, jiné mezery než mezera/tab/nový řádek,
+# zbylé < nebo >) nechá text beze změny a rozbor se zastaví u < nebo > jako vždy: pojistka se tak nikdy neoslabí,
+# nejvýš zbytečně zeptá. Seznam je záměrně krátký, každý další tvar je nová cesta, jak pojistku obejít.
+# Příkazy railway a psql se posuzují odděleně, proto rozbor_prikazu kontroluje i tvar bez přesměrování.
+PRESMEROVANI = re.compile(r"(?<![^ \t\n;&|()])(?:[12]?>&[12]|[12]?>>?[ \t]*/dev/null)(?=[ \t\n;&|)]|$)")
+
+
+def _bez_presmerovani(text):
+    maskovany = _maskuj(text)
+    if "#" in maskovany or maskovany.count("'") % 2 or maskovany.count('"') % 2 or re.search(r"[^\S \t\n]", text):
+        return text
+    znaky = list(text)
+    for m in PRESMEROVANI.finditer(maskovany):
+        for i in range(m.start(), m.end()):
+            znaky[i] = " "
+    vysledek = "".join(znaky)
+    return text if re.search(r"[<>]", _maskuj(vysledek)) else vysledek
+
+
 def _konec_prikazu(maskovany, od):
     return od + re.match(r"[^\n;&|)`<>]*", maskovany[od:]).end()
 
 
 def cli_riziko(text):
     """Popis rizika příkazu railway nebo vercel, který jen nečte, nebo None."""
+    text = _bez_presmerovani(text)
     maskovany = _maskuj(text)
     for m in CLI_VOLANI.finditer(maskovany):
         cli = m.group("cli").lower()
@@ -820,6 +842,7 @@ def _cizi_vlakno(id_vlakna):
 
 def room_riziko(text):
     """Popis rizika příkazu room-cli, který spravuje Cloudroom, nebo None."""
+    text = _bez_presmerovani(text)
     maskovany = _maskuj(text)
     for m in ROOM_VOLANI.finditer(maskovany):
         slova = _slova(text[m.end():_konec_prikazu(maskovany, m.end())])
@@ -893,6 +916,7 @@ def _v_podshellu(maskovany, od, do):
 
 
 def _pushe_textu(text):
+    text = _bez_presmerovani(text)
     maskovany = _maskuj(text)
     vysledek = []
     for m in GIT_PUSH.finditer(maskovany):
@@ -1209,7 +1233,8 @@ def rozbor_prikazu(prikaz):
     # Vzdálený příkaz bývá v uvozovkách: hledá se v textu s maskovanými uvozovkami, posuzuje v původním.
     # Kontroluje se i tvar se spojenými slovy (s\sh, s''sh) a obsah sh -c / eval (agent-kit#116).
     for text in (bez_heredocu(prikaz), *obsah_spusteni(prikaz)):
-        for tvar in (text, bez_rozdeleni_slov(text)):
+        # Tvar bez přesměrování: cli_riziko pouští railway run psql, psql_riziko ho tak musí vidět taky (agent-kit#153).
+        for tvar in (text, bez_rozdeleni_slov(text), _bez_presmerovani(text), bez_rozdeleni_slov(_bez_presmerovani(text))):
             popis = ssh_riziko(tvar) or psql_riziko(tvar)
             if popis:
                 return popis
