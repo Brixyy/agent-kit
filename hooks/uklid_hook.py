@@ -2,8 +2,8 @@
 
 - SessionEnd (skutečný konec, ne /clear ani /resume): ukončí dev servery z pracovní složky končící
   session (její worktree) a zastaví kontejnery se štítkem agent-kit.slozka=<složka>.
-- SessionStart: ukončí sirotky v celém ~/Dev (dev servery sessions, které skončily bez úklidu,
-  např. po pádu nebo zavření aplikace).
+- SessionStart: ukončí sirotky v celém ~/Dev a ve worktree Cloudroomu (dev servery sessions, které
+  skončily bez úklidu, např. po pádu nebo zavření aplikace).
 Claude Code dává SessionEnd hookům pluginu dohromady jen 1,5 s, proto hook jen zjistí složku,
 session (claude.exe CLI nad tímto procesem, PID a čas vzniku) a přepis a samotný úklid
 (scripts/uklid.py) spustí na pozadí bez okna. Výsledek je v ~/.agents/logs/uklid.log,

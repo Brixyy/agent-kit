@@ -1,6 +1,7 @@
 """Nainstaluje agent-kit na tento počítač pro agenty mimo Claude Code (Codex a další).
 
 Použití (z kořene agent-kitu): python -I scripts/install.py [--bez-pojistky]
+Pouští se po sloučení PR, které mění global/, skills/, hooks/pojistka.py nebo scripts/uklid.py: kopie se sama neobnovuje.
 - globální pravidla  global/AGENTS.md a PODROBNOSTI.md → ~/.agents/ a ~/.codex/
 - skills             skills/*         → ~/.agents/skills/ (sdílené umístění pro Codex a další agenty)
 - pojistka           hooks/pojistka.py → ~/.agents/hooks/pojistka.py + PreToolUse v ~/.codex/hooks.json

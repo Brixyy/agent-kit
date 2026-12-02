@@ -2,14 +2,16 @@
 
 Použití (bez --provest jen vypíše, co by ukončil):
   python -I scripts/uklid.py --sirotci [--provest]
-      osiřelé dev servery v ~/Dev: nad procesem už není živá session ani okno uživatele
+      osiřelé dev servery v ~/Dev a ve worktree Cloudroomu: nad procesem už není živá session ani okno uživatele
       a jeho pracovní složka nepatří živé session (viz ZIVA_S); kontejnery se štítkem
       agent-kit.slozka, jejichž složka neexistuje nebo nepatří živé session.
   python -I scripts/uklid.py --slozka <pracovní složka> [--provest]
       konec session: dev servery z dané složky, které patří této session (AGENT_KIT_UKLID_CLI),
       náhledu aplikace Claude nebo už nikomu; kontejnery se štítkem agent-kit.slozka=<složka>.
 Hook předává složku, session a přepis proměnnými AGENT_KIT_UKLID_SLOZKA, AGENT_KIT_UKLID_CLI
-(„pid:čas vzniku“) a AGENT_KIT_UKLID_PREPIS. Kořen projektů mění AGENT_KIT_DEV (výchozí ~/Dev).
+(„pid:čas vzniku“) a AGENT_KIT_UKLID_PREPIS. Kořen projektů mění AGENT_KIT_DEV (výchozí ~/Dev), kořen
+worktree Cloudroomu AGENT_KIT_WORKTREES (výchozí <ROOM_DATA_DIR, jinak ~/.gui-cloudroom>/plugins/
+environment-git-worktree/host-data/worktrees; worktree je thr_*/<repozitář>).
 
 Živá session se pozná dvojím způsobem, protože ani jeden sám nestačí:
 - strom procesů: nad procesem je claude.exe (CLI) nebo codex.exe, okno uživatele (terminál, editor,
@@ -47,6 +49,9 @@ LOG = os.path.join(os.path.expanduser("~"), ".agents", "logs", "uklid.log")
 PROJEKTY = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude"),
                         "projects")
 DEV = os.environ.get("AGENT_KIT_DEV") or os.path.join(os.path.expanduser("~"), "Dev")
+WORKTREES = os.environ.get("AGENT_KIT_WORKTREES") or os.path.join(
+    os.environ.get("ROOM_DATA_DIR") or os.path.join(os.path.expanduser("~"), ".gui-cloudroom"),
+    "plugins", "environment-git-worktree", "host-data", "worktrees")
 BEZ_OKNA = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW: úklid na pozadí nesmí blikat konzolí
 
 # JSON jde na stdout přímo jako bajty UTF-8: v kódování konzole by se uvozovky „“ z příkazových
@@ -74,17 +79,28 @@ def _varianty(slozka):
     return [re.escape(c), re.escape("\\" + c[0] + c[2:])] if re.match(r"^[a-z]:", c) else [re.escape(c)]
 
 
-def vzor_slozky(slozka):
-    """Regex na výskyt složky v textu (i v podobě /c/... z Git Bash), ne jako prefix jiného jména."""
-    return re.compile("(?:" + "|".join(_varianty(slozka)) + r")(?=$|[\\\"' ;:,=)\n])")
+def vzor_slozky(*slozky):
+    """Regex na výskyt některé ze složek v textu (i v podobě /c/... z Git Bash), ne jako prefix jiného jména."""
+    return re.compile("(?:" + "|".join(v for s in slozky for v in _varianty(s)) + r")(?=$|[\\\"' ;:,=)\n])")
 
 
-def koreny(text, dev):
-    """Pracovní složky, na které text procesu odkazuje: ~/Dev/<projekt>[/.claude/worktrees/<jméno>]."""
+def koreny(text, dev, worktrees=None):
+    """Pracovní složky, na které text procesu odkazuje: ~/Dev/<projekt>[/.claude/worktrees/<jméno>]
+    a <worktrees Cloudroomu>/thr_*/<repozitář>."""
     jmeno = r"[^\\\"' ;:,=)\n]+"
     worktree = r"\\\.claude\\worktrees\\" + jmeno
     vzor = re.compile("(?:" + "|".join(_varianty(dev)) + ")(" + worktree + r"|\\" + jmeno + "(?:" + worktree + ")?)")
-    return {normalizuj(dev) + m.group(1) for m in vzor.finditer(text)}
+    vysledek = {normalizuj(dev) + m.group(1) for m in vzor.finditer(text)}
+    if worktrees:
+        vzor = re.compile("(?:" + "|".join(_varianty(worktrees)) + r")(\\thr_" + jmeno + r"\\" + jmeno + ")")
+        vysledek |= {normalizuj(worktrees) + m.group(1) for m in vzor.finditer(text)}
+    return vysledek
+
+
+def uvnitr(cesta, *koreny_slozek):
+    """Cesta leží uvnitř některého z kořenů (ne sám kořen)."""
+    c = normalizuj(cesta)
+    return any(k and c.startswith(normalizuj(k) + "\\") for k in koreny_slozek)
 
 
 def kod_slozky(slozka):
@@ -119,11 +135,12 @@ def cerstve_prepisy(krome=None, ted=None):
 
 def ziva_slozka(slozka, krome=None, ted=None):
     """Složku používá živá session: čerstvý přepis má session spuštěná v ní, v její podsložce
-    (worktree, frontend…) nebo v nadřazené složce až po ~/Dev (hlavní checkout, ~/Dev).
-    Shoda prefixem občas označí za živou i sousední složku (trading-old), to je bezpečný směr."""
-    c, dev = normalizuj(slozka), normalizuj(DEV)
-    predci, x = set(), c
-    while x.startswith(dev):
+    (worktree, frontend…) nebo v nadřazené složce až po ~/Dev (hlavní checkout, ~/Dev); ve worktree
+    Cloudroomu po jeho kořen. Shoda prefixem občas označí za živou i sousední složku (trading-old),
+    to je bezpečný směr."""
+    c, dev, worktrees = normalizuj(slozka), normalizuj(DEV), normalizuj(WORKTREES)
+    predci, x = {kod_slozky(c)}, c  # i složka mimo kořeny: session spuštěná přímo v ní
+    while x.startswith(dev) or uvnitr(x, worktrees):
         predci.add(kod_slozky(x))
         x = x.rsplit("\\", 1)[0]
     kod = kod_slozky(c)
@@ -214,12 +231,13 @@ def stari_s(p, ted=None):
     return (ted or time.time()) - (p["vznik"] / 1e7 - 11644473600)
 
 
-def vyber(procesy, dev, slozka=None, cli=None, krome=None, ziva=ziva_slozka, min_stari=MIN_STARI_S):
-    """Procesy k ukončení. Bez složky hledá sirotky v celém kořeni projektů."""
+def vyber(procesy, dev, slozka=None, cli=None, krome=None, ziva=ziva_slozka, min_stari=MIN_STARI_S, worktrees=None):
+    """Procesy k ukončení. Bez složky hledá sirotky v celém kořeni projektů a ve worktree Cloudroomu."""
     slozka = normalizuj(slozka) if slozka else None
     ja = os.getpid()
     chranene = {ja} | ({a["pid"] for a in predkove(procesy[ja], procesy)} if ja in procesy else set())
-    vzor_dev, vzor = vzor_slozky(dev), vzor_slozky(slozka or dev)
+    vzor_dev = vzor_slozky(*([dev, worktrees] if worktrees else [dev]))
+    vzor = vzor_slozky(slozka) if slozka else vzor_dev
     vysledek = []
     for p in procesy.values():
         if p["pid"] in chranene or not je_server(p):
@@ -234,7 +252,7 @@ def vyber(procesy, dev, slozka=None, cli=None, krome=None, ziva=ziva_slozka, min
         if any((q["jmeno"] or "").lower() in SESSION for q in potomci(p, procesy)):
             continue
         if kdo != "nase":
-            slozky = koreny(text, dev)
+            slozky = koreny(text, dev, worktrees)
             # Worktree jiné session uvnitř složky (hlavní checkout → .claude\worktrees\…).
             if slozka and any(k.startswith(slozka + "\\") for k in slozky):
                 continue
@@ -317,7 +335,7 @@ def docker_kontejnery():
     return kontejnery
 
 
-def vyber_kontejnery(kontejnery, dev, slozka=None, krome=None, ziva=ziva_slozka, ziva_v=None):
+def vyber_kontejnery(kontejnery, dev, slozka=None, krome=None, ziva=ziva_slozka, ziva_v=None, worktrees=None):
     """Běžící kontejnery se štítkem: při konci session přesně její složky (podsložky kromě
     vnořených worktree), pokud je tam nepoužívá jiná živá session; mezi sirotky ty, jejichž
     složka v ~/Dev nepatří živé session."""
@@ -326,7 +344,7 @@ def vyber_kontejnery(kontejnery, dev, slozka=None, krome=None, ziva=ziva_slozka,
     vysledek = []
     for k in kontejnery:
         cil = normalizuj(k["slozka"])
-        if k["stav"] != "running" or not cil.startswith(normalizuj(dev) + "\\"):
+        if k["stav"] != "running" or not uvnitr(cil, dev, worktrees):
             continue
         if slozka:
             nalezi = cil == slozka or (cil.startswith(slozka + "\\") and "\\.claude\\worktrees\\" not in cil[len(slozka):])
@@ -359,18 +377,18 @@ def main(argv=None):
     if bool(a.sirotci) == bool(a.slozka):
         ap.error("zadej právě jedno: --sirotci, nebo --slozka")
 
-    dev = normalizuj(DEV)
+    dev, worktrees = normalizuj(DEV), normalizuj(WORKTREES)
     slozka = normalizuj(a.slozka) if a.slozka else None
-    if slozka and not slozka.startswith(dev + "\\"):
-        print(f"Složka {slozka} není uvnitř {dev} (celý kořen projektů je moc široký); nic neukončuji.")
+    if slozka and not uvnitr(slozka, dev, worktrees):
+        print(f"Složka {slozka} není uvnitř {dev} ani {worktrees} (celý kořen je moc široký); nic neukončuji.")
         return 0
     casti = [int(x) for x in a.cli.split(":") if x.strip().isdigit()]
     cli = (casti[0], casti[1] if len(casti) > 1 else 0) if casti and casti[0] else None
 
     rezim = f"konec session {slozka}" if slozka else "sirotci"
     procesy = nacti_procesy()
-    k_ukonceni = vyber(procesy, dev, slozka, cli, a.prepis, min_stari=a.min_stari)
-    kontejnery = vyber_kontejnery(docker_kontejnery(), dev, slozka, a.prepis)
+    k_ukonceni = vyber(procesy, dev, slozka, cli, a.prepis, min_stari=a.min_stari, worktrees=worktrees)
+    kontejnery = vyber_kontejnery(docker_kontejnery(), dev, slozka, a.prepis, worktrees=worktrees)
     if not k_ukonceni and not kontejnery:
         print(f"Úklid ({rezim}): nic k ukončení.")
         return 0

@@ -108,8 +108,46 @@ orchestr.update({p["pid"]: p for p in [
 over("skript se session (claude.exe) mezi potomky se neukončí",
      90 not in {p["pid"] for p, _ in uklid.vyber(orchestr, DEV, ziva=ziva)})
 
+# Worktree Cloudroomu: <data>\plugins\environment-git-worktree\host-data\worktrees\thr_*\<repozitář> (mimo ~/Dev).
+WT = r"C:\Users\Admin\.gui-cloudroom\plugins\environment-git-worktree\host-data\worktrees"
+CW = WT + r"\thr_konci-1\agent-kit"      # worktree končící session
+CZ = WT + r"\thr_ziva-1\agent-kit"       # worktree živé session (čerstvý přepis)
+CJ = WT + r"\thr_jina-1\agent-kit"       # worktree, které nikdo nepoužívá
+cloudroom = {p["pid"]: p for p in [
+    proc(1, 0, "explorer.exe"),
+    proc(100, 1, "claude.exe", program=CLI),                       # končící session
+    proc(101, 100, "bash.exe"),
+    proc(102, 101, "node.exe", f'node "{CW}\\node_modules\\vite\\bin\\vite.js"'),     # naše → ukončit
+    proc(110, 999, "node.exe", f"node {CW}\\server.js"),                              # sirotek ve worktree
+    proc(111, 999, "node.exe", "node /c/Users/Admin/.gui-cloudroom/plugins/environment-git-worktree/host-data/"
+         "worktrees/thr_konci-1/agent-kit/x.js"),                                     # sirotek, cesta z Git Bash
+    proc(120, 999, "node.exe", f"node {CZ}\\server.js"),                              # worktree živé session
+    proc(130, 999, "node.exe", f"node {CJ}\\server.js"),                              # opuštěné jiné worktree
+    proc(140, 999, "node.exe", f"node {WT}\\thr_konci-1\\jiny\\server.js"),           # jiný repozitář v téže vlákně
+]}
+
+
+def vyber_cr(slozka=None, cli=None):
+    ziva_cr = lambda s, krome=None: s == uklid.normalizuj(CZ)  # noqa: E731
+    return {p["pid"]: kdo for p, kdo in uklid.vyber(cloudroom, DEV, slozka, cli, ziva=ziva_cr, worktrees=WT)}
+
+
+konec_cr = vyber_cr(CW, (100, STARY + 100))
+over(f"worktree Cloudroomu: konec session ukončí svůj server a sirotky z worktree (vybráno {sorted(konec_cr)})",
+     konec_cr == {102: "nase", 110: "sirotek", 111: "sirotek"})
+sirotci_cr = set(vyber_cr())
+over(f"worktree Cloudroomu: sirotci jen z worktree bez živé session (vybráno {sorted(sirotci_cr)})",
+     sirotci_cr == {110, 111, 130, 140})
+over("worktree Cloudroomu: sirotci hledá jen s kořenem worktree (bez něj by je nenašel)",
+     not set(uklid.vyber(cloudroom, DEV, ziva=lambda s, krome=None: False)))
+over("worktree Cloudroomu: pracovní složka z cesty procesu (i Git Bash)",
+     uklid.koreny(uklid.text_procesu(cloudroom[111]), DEV, WT) == {uklid.normalizuj(CW)})
+over("uvnitr: worktree ano, samotný kořen a jinde ne",
+     uklid.uvnitr(CW, DEV, WT) and not uklid.uvnitr(WT, DEV, WT) and not uklid.uvnitr(r"C:\jinde\x", DEV, WT))
+
 # Živost složky podle přepisů v dočasném ~/.claude/projects.
 uklid.DEV = DEV
+uklid.WORKTREES = WT
 projekty = tempfile.mkdtemp()
 uklid.PROJEKTY = projekty
 ted = time.time()
@@ -129,6 +167,7 @@ prepis(DEV + r"\my folder")
 prepis(DEV + r"\stary", stari_s=uklid.ZIVA_S + 60)
 vlastni = prepis(DEV + r"\konci")
 prepis(DEV + r"\.claude\worktrees\kd")
+prepis(CZ)
 uklid._prepisy.clear()
 
 
@@ -142,6 +181,9 @@ over("živost: neúplná cesta se mezerou (dev\\my → my folder)", zije(r"\my")
 over("živost: worktree přímo v ~/Dev (kořen dev\\.claude)", zije(r"\.claude"))
 over("živost: jiný projekt, starý přepis ani vlastní přepis končící session nic nedokazují",
      not zije(r"\prove") and not zije(r"\stary") and not zije(r"\konci", vlastni))
+over("živost: worktree Cloudroomu mimo ~/Dev se čerstvým přepisem (i podsložka); cizí worktree ne",
+     uklid.ziva_slozka(CZ, None, ted) and uklid.ziva_slozka(CZ + r"\backend", None, ted)
+     and not uklid.ziva_slozka(CJ, None, ted))
 prepis(DEV)
 uklid._prepisy.clear()
 over("živost: session spuštěná přímo v ~/Dev chrání vše pod ~/Dev", zije(r"\prove"))
@@ -164,12 +206,23 @@ over("kontejnery: hlavní checkout nezastaví kontejner vnořeného worktree", k
 over("kontejnery: konec session nezastaví kontejner, který ve složce používá jiná živá session",
      kontejnery(W, ziva_v=lambda slozka, krome=None: True) == [])
 over("kontejnery sirotci: v ~/Dev a složka nepatří živé session", kontejnery() == ["a", "b", "d"])
+kont_cr = [{"id": "w", "stav": "running", "slozka": CW, "jmeno": "pg7"},
+           {"id": "x", "stav": "running", "slozka": CZ, "jmeno": "pg8"}]
+over("kontejnery: worktree Cloudroomu se vybere jen s jeho kořenem",
+     [k["id"] for k in uklid.vyber_kontejnery(kont_cr, DEV, CW, ziva=ziva, ziva_v=lambda s, krome=None: False,
+                                              worktrees=WT)] == ["w"]
+     and not uklid.vyber_kontejnery(kont_cr, DEV, CW, ziva=ziva, ziva_v=lambda s, krome=None: False))
 
-# --- 2. živý test (Windows, repozitář ve složce projektů) --------------------------------
-dev = os.path.join(os.path.expanduser("~"), "Dev")
-if os.name != "nt" or not uklid.normalizuj(KOREN).startswith(uklid.normalizuj(dev) + "\\"):
-    print("PŘESKOČENO živý test (jen Windows a repozitář v ~/Dev)")
+# --- 2. živý test (Windows, v dočasných kořenech; nezávisí na tom, kde leží repozitář) ----
+# Test musí běžet pod session (claude.exe nebo okno uživatele nad ním): jinak by se jeho vlastní
+# potomek („jiná živá session“) bral za sirotka. V CI (Linux) a bez Windows se přeskočí.
+if os.name != "nt" or os.environ.get("CI"):
+    print("PŘESKOČENO živý test (jen Windows mimo CI)")
 else:
+    dev = tempfile.mkdtemp(prefix="uklid-dev-")  # kořen projektů
+    wt_koren = tempfile.mkdtemp(prefix="uklid-worktrees-")  # kořen worktree Cloudroomu
+    wt_slozka = os.path.join(wt_koren, "thr_test-1", "repo")
+    os.makedirs(wt_slozka)
     slozka = os.path.join(dev, f".uklid-test-{os.getpid()}")
     ziva_slozka = os.path.join(dev, f".uklid-ziva-{os.getpid()}")  # jiný prefix: shoda prefixem by chránila i slozka
     venku = os.path.join(tempfile.gettempdir(), f"uklid-test-{os.getpid()}")
@@ -203,8 +256,9 @@ else:
     pid_sirotek = sirotek(os.path.join(slozka, "server.py"))
     pid_ziva = sirotek(os.path.join(ziva_slozka, "server.py"))
     pid_venku = sirotek(os.path.join(venku, "server.py"))
+    pid_worktree = sirotek(os.path.join(wt_slozka, "server.py"))
     potomek = subprocess.Popen([sys.executable, "-c", spanek, os.path.join(slozka, "jina-session.py")])
-    prostredi = dict(os.environ, AGENT_KIT_DEV=dev, USERPROFILE=domov, HOME=domov,
+    prostredi = dict(os.environ, AGENT_KIT_DEV=dev, AGENT_KIT_WORKTREES=wt_koren, USERPROFILE=domov, HOME=domov,
                      CLAUDE_CONFIG_DIR=os.path.join(domov, ".claude"))
     try:
         time.sleep(2)
@@ -219,7 +273,14 @@ else:
         over("živě: osiřelý proces ze složky session je ukončený", not zije(pid_sirotek))
         over("živě: proces jiné živé session ze stejné složky běží dál", potomek.poll() is None)
         over("živě: osiřelý proces ve složce s čerstvým přepisem session běží dál", zije(pid_ziva))
-        over("živě: osiřelý proces mimo ~/Dev běží dál", zije(pid_venku))
+        over("živě: osiřelý proces mimo kořeny běží dál", zije(pid_venku))
+        over("živě: osiřelý proces ve worktree Cloudroomu zůstane, dokud se neuklízí jeho složka", zije(pid_worktree))
+        for pokus in range(3):
+            uklid_slozky(wt_slozka)
+            time.sleep(1)
+            if not zije(pid_worktree):
+                break
+        over("živě: osiřelý proces ze worktree Cloudroomu je ukončený", not zije(pid_worktree))
         over("živě: ukončení je zapsané v logu",
              os.path.isfile(os.path.join(domov, ".agents", "logs", "uklid.log")))
         # Stejný potomek se session = tento test (PID a čas vzniku): teď je „náš“ a ukončí se.
@@ -227,9 +288,9 @@ else:
         time.sleep(1)
         over("živě: proces vlastní session je ukončený", potomek.poll() is not None)
     finally:
-        for pid in (pid_sirotek, pid_ziva, pid_venku, potomek.pid):
+        for pid in (pid_sirotek, pid_ziva, pid_venku, pid_worktree, potomek.pid):
             subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True)
-        for d in (slozka, ziva_slozka, domov):
+        for d in (slozka, ziva_slozka, domov, dev, wt_koren, venku):
             shutil.rmtree(d, ignore_errors=True)
 
 print("VŠE OK" if not chyby else f"{chyby} CHYB")

@@ -7,7 +7,7 @@ běží dál.
 
 Použití:
   uzivatel.py                 JSON pro SessionStart (additionalContext)
-  uzivatel.py --soubor CESTA  uloží výtah do souboru (cloud-bootstrap.sh); kód 1, když výtah není
+  uzivatel.py --soubor CESTA  uloží výtah do souboru (cloudroom/sandbox.sh); kód 1, když výtah není
 Pro testy: AGENT_KIT_VYTAH_BEZ_GH=1 vynechá gh, AGENT_KIT_VYTAH_MISTNE přepíše místní cestu.
 """
 import json
