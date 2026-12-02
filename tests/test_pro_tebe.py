@@ -61,6 +61,10 @@ pripady = [
     ("tabulka s Příležitostí projde", pusti({"last_assistant_message": DLOUHY + "\n\n| | |\n|---|---|\n"
                                             "| 👉 **Na tobě** | nic |\n| 💡 **Příležitost** | x |\n| ⏳ **Dělám dál** | nic |"})),
     ("jen 👉 bez Dělám dál se vrátí", blokuje({"last_assistant_message": DLOUHY + "\n\n| | |\n|---|---|\n| 👉 **Na tobě** | nic |"})),
+    ("řádky bez oddělovače |---| se vrátí (nevykreslí se jako tabulka)",
+     blokuje({"last_assistant_message": DLOUHY + "\n\n| 👉 **Na tobě** | nic |\n| ⏳ **Dělám dál** | nic |"})),
+    ("emoji uvnitř tučného písma projde", pusti({"last_assistant_message": DLOUHY + "\n\n| | |\n|---|---|\n"
+                                                "| **👉 Na tobě** | nic |\n| **⏳ Dělám dál** | nic |"})),
     ("tabulka jen nahoře nestačí", blokuje({"last_assistant_message": TABULKA + "\n" + DLOUHY + "\n" + "Další řádek.\n" * 5})),
     ("staré řádky mimo tabulku už nestačí", blokuje({"last_assistant_message": DLOUHY + "\n👉 nic\n💡 `Příležitost` x\n⏳ `Dělám dál` nic"})),
     ("zpráva nad limitem bez tabulky se vrátí", blokuje({"last_assistant_message": "Podrobnost. " * 50})),

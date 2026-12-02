@@ -12,7 +12,7 @@ import os
 import sys
 
 LIMIT = 500  # kratší odpověď (krátká otázka, potvrzení) tabulku na konci nepotřebuje
-KONEC = 4  # tolik posledních neprázdných řádků se hledá (👉, volitelná 💡 Příležitost, ⏳ Dělám dál)
+KONEC = 5  # tolik posledních neprázdných řádků se hledá (záhlaví, oddělovač, 👉, volitelná 💡 Příležitost, ⏳ Dělám dál)
 STYL = "agent-kit:Pro tebe"  # hodnota outputStyle; jinde (cloudové rutiny, jiný styl) hook nic nevynucuje
 
 DUVOD = (
@@ -47,8 +47,9 @@ def aktivni_styl(cwd):
 
 def ma_ramecek(text):
     radky = [r.strip() for r in text.splitlines() if r.strip()]
-    konec = [r.lstrip("| ") for r in radky[-KONEC:] if r.startswith("|")]
-    if any(r.startswith("👉") for r in konec) and any(r.startswith("⏳") for r in konec):
+    konec = [r.lstrip("|* ") for r in radky[-KONEC:] if r.startswith("|")]
+    oddelovac = any(r.startswith(("---", ":--")) for r in konec)  # bez něj Markdown tabulku nevykreslí
+    if oddelovac and any(r.startswith("👉") for r in konec) and any(r.startswith("⏳") for r in konec):
         return True
     for radek in text.splitlines():
         radek = radek.strip()
