@@ -46,7 +46,7 @@ r6, _ = spust(None, bez_gh_v_path=True)
 r7, _ = spust(VZOR, kodovani="utf-8-sig")
 s_bom = json.loads(r7.stdout)["hookSpecificOutput"]["additionalContext"] if r7.stdout.strip() else ""
 r8, _ = spust("---\nx\n---\nvkus: čšř\n", kodovani="cp1250")
-bootstrap = open(os.path.join(KOREN, "scripts", "cloud-bootstrap.sh"), encoding="utf-8").read()
+sandbox = open(os.path.join(KOREN, "cloudroom", "sandbox.sh"), encoding="utf-8").read()
 hooky = json.load(open(os.path.join(KOREN, "hooks", "hooks.json"), encoding="utf-8"))
 start = [h["command"] for b in hooky["hooks"]["SessionStart"] for h in b["hooks"]]
 
@@ -60,7 +60,7 @@ for nazev, ok in [
     ("soubor s BOM: frontmatter odstraněn", "střídmý obsah" in s_bom and "typ: vytah" not in s_bom),
     ("soubor v cp1250 háček neshodí", r8.returncode == 0 and "vkus" in r8.stdout),
     ("háček je zapsaný v SessionStart", any("uzivatel.py" in c for c in start)),
-    ("cloud-bootstrap.sh výtah ukládá a dává jen odkaz", "uzivatel.py\" --soubor" in bootstrap and "pro-agenty.md" in bootstrap),
+    ("cloudroom/sandbox.sh výtah ukládá do souboru", "uzivatel.py\" --soubor" in sandbox and "pro-agenty.md" in sandbox),
 ]:
     chyby += not ok
     print(("OK    " if ok else "CHYBA ") + nazev)

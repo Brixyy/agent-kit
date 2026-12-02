@@ -9,7 +9,17 @@ KIT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 CR = os.path.join(KIT, "cloudroom")
 
 
+def symlinky_jdou(slozka):
+    """Windows bez vývojářského režimu nebo práv symbolické odkazy nepustí (WinError 1314)."""
+    try:
+        os.symlink(sys.executable, os.path.join(slozka, "zkouska"))
+        return True
+    except (OSError, NotImplementedError):
+        return False
+
+
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")
     chyby = 0
 
     def over(podminka, popis):
@@ -30,12 +40,21 @@ def main():
         setup = f.read()
     over(len(setup) < 20_000, "setup skript pod limitem Cloudroomu 20 000 znaků")
     over("cloudroom/sandbox.sh" in setup, "setup skript spouští cloudroom/sandbox.sh z repa")
-    for skript in ("setup.sh", "sandbox.sh"):
-        r = subprocess.run(["sh", "-n", os.path.join(CR, skript)], capture_output=True)
+    sh = shutil.which("sh")
+    if not sh:
+        print("PŘESKOČENO kontrola syntaxe a běh sandbox.sh (v tomto prostředí není sh)")
+    for skript in ("setup.sh", "sandbox.sh") if sh else ():
+        r = subprocess.run([sh, "-n", os.path.join(CR, skript)], capture_output=True)
         over(r.returncode == 0, f"{skript}: syntaxe sh v pořádku")
 
     # sandbox.sh v čistém domově bez claude a bez gh: pravidla a skills se nakopírují, chybějící výtah se nahlásí.
     with tempfile.TemporaryDirectory() as d:
+        if sh and not symlinky_jdou(d):
+            print("PŘESKOČENO běh sandbox.sh (symbolické odkazy bez práv, WinError 1314; ověřuje CI)")
+            sh = None
+        if not sh:
+            print("Výsledek:", "vše OK" if not chyby else f"{chyby} chyb")
+            sys.exit(1 if chyby else 0)
         domov = os.path.join(d, "domov")
         os.makedirs(os.path.join(domov, ".codex"))
         bin_ = os.path.join(d, "bin")
@@ -46,7 +65,6 @@ def main():
                 os.symlink(cesta, os.path.join(bin_, prikaz))
         prostredi = {"HOME": domov, "USERPROFILE": domov, "PATH": bin_, "AGENT_KIT_VYTAH_BEZ_GH": "1",
                      "AGENT_KIT_VYTAH_MISTNE": os.path.join(d, "neni.md")}
-        sh = shutil.which("sh")
         r = subprocess.run([sh, os.path.join(CR, "sandbox.sh")], capture_output=True, env=prostredi)
         vystup = r.stdout.decode("utf-8", "replace")
         over(r.returncode == 0, "sandbox.sh skončí bez chyby")

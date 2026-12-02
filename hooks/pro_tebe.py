@@ -4,6 +4,7 @@ Uživatel 14. 11. 2026 (Brixyy/agent-kit#31): v session je moc obsahu a část �
 Jen když je zapnutý styl STYL: zprávu delší než LIMIT znaků bez těchto řádků na konci vrátí jednou agentovi,
 aby 3 řádky na konci doplnil (bez opakování podrobností). Zpráva začínající kódem nebo JSON projde.
 Podruhé (stop_hook_active) už pustí, aby se agent nezacyklil. Při jakékoli chybě pustí.
+Nastavení stylu se čte z CLAUDE_CONFIG_DIR (Cloudroom dává každému účtu vlastní složku), jinak z ~/.claude.
 Test: python -I tests/test_pro_tebe.py
 """
 import json
@@ -21,12 +22,17 @@ DUVOD = (
 )
 
 
+def slozka_nastaveni():
+    """Složka uživatelského nastavení Claude Code: CLAUDE_CONFIG_DIR (Cloudroom dává každému účtu vlastní), jinak ~/.claude."""
+    return os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+
+
 def aktivni_styl(cwd):
     """outputStyle podle priority nastavení: projekt lokální > projekt > uživatel."""
     soubory = []
     if cwd:
         soubory += [os.path.join(cwd, ".claude", "settings.local.json"), os.path.join(cwd, ".claude", "settings.json")]
-    soubory.append(os.path.join(os.path.expanduser("~"), ".claude", "settings.json"))
+    soubory.append(os.path.join(slozka_nastaveni(), "settings.json"))
     for cesta in soubory:
         try:
             with open(cesta, encoding="utf-8") as f:

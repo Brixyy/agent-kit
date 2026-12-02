@@ -741,6 +741,113 @@ SOUBORY = [
     ("Write", "C:\\Dev\\agent-kit\\hooks\\POJIST~1.PY", "x", "deny"),
 ]
 
+# Nastavení Claude Code s hooky: ~/.claude, profil Cloudroomu a CLAUDE_CONFIG_DIR (revize 2. 12. 2026).
+CONFIG = tempfile.mkdtemp()
+os.environ["CLAUDE_CONFIG_DIR"] = CONFIG
+SOUBORY += [
+    ("Edit", CONFIG + os.sep + "settings.json", '"hooks": {}', "deny"),
+    ("Write", CONFIG.replace("\\", "/") + "/settings.local.json", '"disableAllHooks": true', "deny"),
+    ("Edit", CONFIG + os.sep + "settings.json", '"outputStyle": "x"', "PROJDE"),
+    ("Edit", CONFIG + os.sep + "podslozka" + os.sep + "settings.json", '"hooks": {}', "PROJDE"),
+    ("Edit", "C:\\Users\\Admin\\.gui-cloudroom\\plugins\\accounts\\profiles\\abc\\settings.json", '"PreToolUse": []', "deny"),
+    ("Edit", "/home/u/.gui-cloudroom/plugins/accounts/profiles/abc/settings.local.json", '"hooks": {}', "deny"),
+    ("Edit", "/home/u/.gui-cloudroom/plugins/accounts/profiles/abc/settings.json", '"theme": "dark"', "PROJDE"),
+    ("Edit", "/tmp/jiny/settings.json", '"hooks": {}', "PROJDE"),
+]
+
+# Správa Cloudroomu přes room-cli: tyto případy se nedotazují serveru (testy nesmí záviset na běžícím Cloudroomu).
+PRIPADY += [
+    ("room-cli loop create --project p --name x --in 5m --prompt y", "deny"),
+    ("room-cli loop update auto_1 --project p --prompt y", "deny"),
+    ("room-cli automation create --project p --name x --cron '0 * * * *'", "deny"),
+    ("room-cli instructions set nove instrukce", "deny"),
+    ("room-cli instructions clear", "deny"),
+    ("room-cli instructions set-rule claude-code '*' text", "deny"),
+    ("room-cli instructions clear-rule claude-code '*'", "deny"),
+    ("room-cli cloud setup set < setup.sh", "deny"),
+    ("room-cli plugin config connect set klic hodnota", "deny"),
+    ("room-cli plugin config connect unset klic", "deny"),
+    ('"$ROOM_CLI" loop create --project p --name x --in 5m', "deny"),
+    ("& $env:ROOM_CLI_CMD loop create --project p --name x --in 5m", "deny"),
+    ('& "C:\\Users\\Admin\\AppData\\Local\\Programs\\Cloudroom\\room-cli.cmd" instructions clear', "deny"),
+    ("/usr/local/bin/room-cli --json instructions set x", "deny"),
+    ("cd x && room-cli cloud setup set < setup.sh", "deny"),
+    ("room-cli thread archive --self", "PROJDE"),
+    ("room-cli thread archive --self --json", "PROJDE"),
+    ("room-cli thread archive $ID", "PROJDE"),
+    ("room-cli secret request --name X", "PROJDE"),
+    ("room-cli loop list --project p", "PROJDE"),
+    ("room-cli loop pause auto_1 --project p", "PROJDE"),
+    ("room-cli loop run auto_1 --project p", "PROJDE"),
+    ("room-cli wake 2m 'zkontroluj nasazení'", "PROJDE"),
+    ("room-cli thread spawn --parent-self --project p --prompt 'room-cli loop create'", "PROJDE"),
+    ("room-cli thread output thr_abc", "PROJDE"),
+    ("room-cli plugin config connect", "PROJDE"),
+    ("room-cli instructions get", "PROJDE"),
+    ("room-cli status --json", "PROJDE"),
+    ("echo room-cli loop create", "PROJDE"),
+    ('gh pr create --body "room-cli loop delete x --yes"', "PROJDE"),
+]
+
+# Dotazy na Cloudroom (archivace vlákna, smazání Loopu) nahradí odpověď z testu.
+VLASTNI_VLAKNO = "thr_vlastni"
+os.environ["ROOM_THREAD_ID"] = VLASTNI_VLAKNO
+os.environ["ROOM_PROJECT_ID"] = "proj_test"
+ROOM_ODPOVEDI = {
+    ("loop", "show", "auto_hotovy"): {"trigger": {"triggerType": "once"}, "nextRunAt": None, "lastRunAt": 1, "runCount": 1,
+                                      "lastRunStatus": "succeeded", "lastError": None},
+    ("loop", "show", "auto_selhal"): {"trigger": {"triggerType": "once"}, "nextRunAt": None, "lastRunAt": 1, "runCount": 1,
+                                      "lastRunStatus": "skipped", "lastError": "Paused because its thread is archived."},
+    # Cloudový Loop: plochý JSON v snake_case, bez klíče trigger (ověřeno na živém room-cli loop show).
+    ("loop", "show", "cl_hotovy"): {"cron": None, "run_at": 5, "next_run_at": None, "last_run_at": 6, "runs": 1,
+                                    "failures": 0, "last_error": None},
+    ("loop", "show", "cl_selhal"): {"cron": None, "run_at": 5, "next_run_at": None, "last_run_at": 6, "runs": 1,
+                                    "failures": 1, "last_error": "boom"},
+    ("loop", "show", "cl_cron"): {"cron": "0 * * * *", "run_at": None, "next_run_at": 9, "last_run_at": 6, "runs": 3,
+                                  "failures": 0, "last_error": None},
+    ("loop", "show", "auto_ceka"): {"trigger": {"triggerType": "once"}, "nextRunAt": 5, "lastRunAt": None, "runCount": 0},
+    ("loop", "show", "auto_cron"): {"trigger": {"triggerType": "cron"}, "nextRunAt": None, "lastRunAt": 1, "runCount": 3},
+}
+room_nedostupny = False
+
+
+def _room_cli_json(argumenty, cas=2):
+    if room_nedostupny:
+        return None
+    if argumenty[0] == "loop" and "--project" not in argumenty and argumenty[2].startswith("auto_"):
+        return None  # místní Loop se bez --project nenajde
+    if argumenty[:2] == ["thread", "list"]:
+        assert argumenty[argumenty.index("--parent-thread") + 1] == VLASTNI_VLAKNO
+        return [{"id": "thr_dite"}, {"id": "thr_druhe_dite"}]
+    return ROOM_ODPOVEDI.get(tuple(argumenty[:3]))
+
+
+pojistka._room_cli_json = _room_cli_json
+ROOM_PRIPADY = [
+    ("room-cli loop delete auto_hotovy --project p --yes", False, "PROJDE"),
+    ("room-cli loop delete auto_hotovy --yes", False, "PROJDE"),
+    ("room-cli loop delete auto_ceka --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_cron --project p --yes", False, "deny"),
+    ("room-cli loop delete neznamy --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_hotovy auto_ceka --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_hotovy --project p --yes", True, "deny"),
+    ("room-cli loop delete auto_selhal --project p --yes", False, "deny"),
+    ("room-cli loop delete cl_hotovy --yes", False, "PROJDE"),
+    ("room-cli loop delete cl_selhal --yes", False, "deny"),
+    ("room-cli loop delete cl_cron --yes", False, "deny"),
+    ("room-cli loop delete $ID --project p --yes", False, "deny"),
+    ("room-cli thread archive thr_vlastni", False, "PROJDE"),
+    ("room-cli thread archive thr_dite", False, "PROJDE"),
+    ("room-cli thread archive thr_dite thr_druhe_dite --json", False, "PROJDE"),
+    ("room-cli thread archive thr_cizi", False, "deny"),
+    ("room-cli thread archive thr_dite thr_cizi", False, "deny"),
+    ("room-cli thread archive --self thr_cizi", False, "deny"),
+    ("room-cli thread archive --self thr_dite", False, "PROJDE"),
+    ("room-cli thread archive $ID thr_cizi", False, "deny"),
+    ("room-cli thread archive $ID thr_dite", False, "PROJDE"),
+    ("room-cli thread archive thr_cizi", True, "PROJDE"),
+]
+
 
 def bash(prikaz, cwd=VETEV):
     return {"tool_name": "Bash", "tool_use_id": "test", "tool_input": {"command": prikaz}, "cwd": cwd}
@@ -759,10 +866,12 @@ def v_procesu(data):
     return "deny" if druh else "PROJDE"
 
 
-def hook(data, *argumenty, prostredi=PROSTREDI):
-    """Celá cesta hooku ve vlastním procesu; s --exit-code (Codex) je zákaz kód 2."""
+def hook(data, *argumenty, prostredi=PROSTREDI, slozka=None):
+    """Celá cesta hooku ve vlastním procesu; s --exit-code (Codex) je zákaz kód 2.
+    Proces běží v dané složce, jinak mimo repozitář: push bez cíle se posuzuje podle složky procesu,
+    výsledek testu tak nezávisí na tom, odkud se spouští."""
     v = subprocess.run([sys.executable, "-I", HOOK, *argumenty], input=json.dumps(data), capture_output=True,
-                       text=True, encoding="utf-8", env=prostredi)
+                       text=True, encoding="utf-8", env=prostredi, cwd=slozka or MIMO)
     if "--exit-code" in argumenty:
         return "deny" if v.returncode == 2 else "PROJDE"
     return "deny" if '"deny"' in v.stdout else "PROJDE"
@@ -792,6 +901,11 @@ for nastroj, vstup, ocekavano in MCP_PRIPADY:
 for nastroj, cesta, text, ocekavano in SOUBORY:
     skutecne = v_procesu(soubor(nastroj, cesta, text))
     zapis(skutecne == ocekavano, skutecne.ljust(7) + nastroj + " " + cesta)
+for prikaz, nedostupny, ocekavano in ROOM_PRIPADY:
+    room_nedostupny = nedostupny
+    skutecne = v_procesu(bash(prikaz))
+    zapis(skutecne == ocekavano, skutecne.ljust(7) + prikaz + (" (Cloudroom nedostupný)" if nedostupny else ""))
+room_nedostupny = False
 print(f"rozbor v jednom procesu: {time.time() - zacatek:.1f} s")
 
 
@@ -852,7 +966,33 @@ for prikaz in ("xargs" + " -n 1" * 24 + " x; " + SSH + " vps 'sudo reboot'", "cp
 # Push bez cíle volá git: hodně pushů za sebou musí skončit včas (strop ověřování, review #131).
 ulohy.append(("výkon git push × 300", lambda: vykon("git push; " * 300), None))
 # Vstup neobvyklého tvaru hook neshodí (pád hooku by zablokoval vše).
-ulohy.append(("hook: cwd není text", lambda: hook(dict(bash("git push"), cwd=123)), "PROJDE"))
+ulohy.append(("hook: cwd není text (proces ve větvi)", lambda: hook(dict(bash("git push"), cwd=123), slozka=VETEV), "PROJDE"))
+ulohy.append(("hook: cwd není text (proces na main)", lambda: hook(dict(bash("git push"), cwd=123), slozka=MAIN), "deny"))
+# Visící room-cli (Windows: cmd + node drží roury): víc ID archivace musí skončit včas a projít (archivace je vratná).
+POMALY = tempfile.mkdtemp()
+with open(os.path.join(POMALY, "room-cli"), "w", newline="\n") as f:
+    f.write("#!/bin/sh\nsleep 8\n")
+os.chmod(os.path.join(POMALY, "room-cli"), 0o755)
+with open(os.path.join(POMALY, "room-cli.cmd"), "w", newline="\r\n") as f:
+    f.write("@echo off\r\nping -n 9 127.0.0.1 >nul\r\n")
+PROSTREDI_POMALY = dict(PROSTREDI, PATH=POMALY + os.pathsep + PROSTREDI.get("PATH", ""), ROOM_THREAD_ID="thr_vlastni")
+
+
+def pomaly_room_cli(prikaz):
+    zacatek = time.time()
+    vysledek = hook(bash(prikaz), prostredi=PROSTREDI_POMALY)
+    return vysledek, time.time() - zacatek
+
+
+def archivace_pomalu():
+    vysledek, trvani = pomaly_room_cli("room-cli thread archive thr_1 thr_2 thr_3 thr_4")
+    return vysledek == "PROJDE" and trvani < 6, f"{vysledek} {trvani:.2f} s"
+
+
+ulohy.append(("pomalý room-cli: archivace více ID projde včas", archivace_pomalu, None))
+ulohy.append(("hook: room-cli loop create", lambda: hook(bash("room-cli loop create --project p --name x --in 5m")), "deny"))
+ulohy.append(("hook: room-cli thread archive --self", lambda: hook(bash("room-cli thread archive --self")), "PROJDE"))
+ulohy.append(("codex: room-cli instructions set", lambda: hook({"tool_input": {"command": "room-cli instructions set x"}}, "--exit-code"), "deny"))
 ulohy.append(("hook: tool_input není slovník", lambda: hook({"tool_name": SQL, "tool_input": "x"}), "deny"))
 zacatek = time.time()
 with concurrent.futures.ThreadPoolExecutor(max_workers=max(2, min(8, os.cpu_count() or 2))) as pool:

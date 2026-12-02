@@ -15,7 +15,7 @@ LIMIT = 10_000  # https://code.claude.com/docs/en/hooks (additionalContext a std
 REZERVA = 9_000
 JADRO = 8_500  # rezerva pro výtah o uživateli a delší cesty (audit Brixyy/agent-kit#96)
 CESTA = 150  # rozpočet na absolutní cestu k podrobnostem; skutečná délka závisí na stroji
-CLOUD_HLAVICKA = 600  # úvodní řádky, odkaz na podrobnosti a na výtah o uživateli z cloud-bootstrap.sh
+CLOUD_HLAVICKA = 600  # úvodní řádky, odkaz na podrobnosti a na výtah o uživateli z cloudroom/sandbox.sh
 
 def spust(source):
     vystup = subprocess.run(

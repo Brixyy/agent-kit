@@ -16,21 +16,41 @@ for slozka, styl in [(ZAPNUTO, "agent-kit:Pro tebe"), (VYPNUTO, "default")]:
         json.dump({"outputStyle": styl}, f)
 
 
-def spust(vstup):
+# Uživatelské nastavení: dočasný domov (~/.claude) a CLAUDE_CONFIG_DIR; test nesmí číst skutečné.
+PRAZDNY = tempfile.mkdtemp()  # projekt bez nastavení: rozhoduje uživatelské nastavení
+DOMOV = tempfile.mkdtemp()
+CONFIG = tempfile.mkdtemp()
+os.makedirs(os.path.join(DOMOV, ".claude"))
+with open(os.path.join(DOMOV, ".claude", "settings.json"), "w", encoding="utf-8") as f:
+    json.dump({"outputStyle": "default"}, f)
+with open(os.path.join(CONFIG, "settings.json"), "w", encoding="utf-8") as f:
+    json.dump({"outputStyle": "agent-kit:Pro tebe"}, f)
+
+
+def prostredi(config=None):
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
+    env.update(HOME=DOMOV, USERPROFILE=DOMOV)
+    if config:
+        env["CLAUDE_CONFIG_DIR"] = config
+    return env
+
+
+def spust(vstup, config=None):
     if isinstance(vstup, dict):
         vstup = {"cwd": ZAPNUTO, **vstup}
     data = vstup if isinstance(vstup, str) else json.dumps(vstup, ensure_ascii=False)
-    p = subprocess.run([sys.executable, "-I", HOOK], input=data, capture_output=True, text=True, encoding="utf-8")
+    p = subprocess.run([sys.executable, "-I", HOOK], input=data, capture_output=True, text=True, encoding="utf-8",
+                       env=prostredi(config))
     return p.returncode, p.stdout.strip()
 
 
-def blokuje(vstup):
-    kod, out = spust(vstup)
+def blokuje(vstup, config=None):
+    kod, out = spust(vstup, config)
     return kod == 0 and out != "" and json.loads(out)["decision"] == "block"
 
 
-def pusti(vstup):
-    kod, out = spust(vstup)
+def pusti(vstup, config=None):
+    kod, out = spust(vstup, config)
     return kod == 0 and out == ""
 
 
@@ -49,6 +69,10 @@ pripady = [
     ("zpráva začínající JSON projde", pusti({"last_assistant_message": "{\"a\": 1}\n" + DLOUHY})),
     ("chybí zpráva → projde", pusti({})),
     ("rozbitý vstup → projde", pusti("není json")),
+    # Styl z uživatelského nastavení: CLAUDE_CONFIG_DIR má přednost před ~/.claude.
+    ("CLAUDE_CONFIG_DIR zapíná styl", blokuje({"cwd": PRAZDNY, "last_assistant_message": DLOUHY}, config=CONFIG)),
+    ("bez CLAUDE_CONFIG_DIR se čte ~/.claude (jiný styl)", pusti({"cwd": PRAZDNY, "last_assistant_message": DLOUHY})),
+    ("projekt má přednost před CLAUDE_CONFIG_DIR", pusti({"cwd": VYPNUTO, "last_assistant_message": DLOUHY}, config=CONFIG)),
 ]
 
 chyby = 0

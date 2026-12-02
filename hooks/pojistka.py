@@ -8,6 +8,9 @@ výslovně schválil v chatu. Dva druhy:
   nástroje obsahuje text některého kroku; jiná riziková akce se zastaví.
 Potvrzení chce i vypnutí vlastních kontrol: úprava pojistky a hooků, hooky v nastavení
 agenta, vypnutí nebo smazání GitHub workflow (Brixyy/asistent#105).
+Potvrzení chce i správa Cloudroomu přes room-cli: Loops (create, update, delete), instrukce agentů,
+nastavení cloudu a pluginů a archivace cizího vlákna. Bez potvrzení projde archivace --self a vlastních dětí
+(když je nejde rozlišit, i ostatní: je vratná), smazání proběhlého jednorázového Loopu a `room-cli secret request`.
 Otevírání a vypisování souborů .env se blokuje vždy, bez možnosti potvrzení.
 Načíst je do procesu (source, --env-file) se smí; zápis jen skriptem scripts/env_nastav.py se zálohou.
 U produkce platí „čtení projde, ostatní chce souhlas“ (uživatel 1. 12. 2026, Brixyy/agent-kit#123, #124, #125):
@@ -21,6 +24,7 @@ import bisect
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -39,10 +43,27 @@ CAS_PUSHU_S = 2  # ověření aktuální větve gitem po rozboru, celkem (6 + 2 
 # který vlastní kontrolou agenta není; při pochybnosti pojistka blokuje dál.
 # Spouštěč spust.sh se hlídá v hooks/ nebo bez cesty (jiné projekty můžou mít vlastní scripts/spust.sh).
 VLASTNI_KONTROLY = (
-    r"(?<![\w-])((?<!prove_statika[\\/])pojistka\.py|pojist~\d+\.py|cloud-pojistka\.sh"
+    r"(?<![\w-])((?<!prove_statika[\\/])pojistka\.py|pojist~\d+\.py"
     r"|hooks[\\/]spust\.sh|(?<![\w-][\\/])spust\.sh|hooks[\\/]hooks\.json|\.codex[\\/]hooks\.json)"
 )
 NASTAVENI = re.compile(r"/\.claude/settings(\.local)?\.json$", re.I)
+# Nastavení Cloudroomu: profil účtu (…/.gui-cloudroom/…/profiles/<id>/settings.json) a složka CLAUDE_CONFIG_DIR.
+NASTAVENI_CLOUDROOM = re.compile(r"/\.gui-cloudroom/(.*/)?settings(\.local)?\.json$", re.I)
+
+
+def je_nastaveni_agenta(cesta):
+    """Nastavení Claude Code s hooky: ~/.claude, projektové .claude, profil Cloudroomu, CLAUDE_CONFIG_DIR."""
+    cesta = cesta.replace("\\", "/")
+    if NASTAVENI.search(cesta) or NASTAVENI_CLOUDROOM.search(cesta):
+        return True
+    slozka = os.environ.get("CLAUDE_CONFIG_DIR")
+    if slozka:
+        zaklad = os.path.normcase(os.path.normpath(slozka))
+        return os.path.normcase(os.path.normpath(os.path.dirname(cesta))) == zaklad and bool(
+            re.fullmatch(r"settings(\.local)?\.json", os.path.basename(cesta), re.I))
+    return False
+
+
 # Příkazy, které soubor mažou, přesouvají, přepisují nebo vrací do jiné verze.
 MENI_SOUBOR = (
     r"(?<![\w-])(rm|rmdir|rd|del|erase|Remove-Item|mv|move|Move-Item|ren|rni|Rename-Item|tee|truncate|sed\s+-i"
@@ -188,7 +209,7 @@ def _maskuj(text):
     zůstane vidět."""
     def nahrad(m):
         obsah = m.group(0)
-        if re.search(r"[\\/](" + SSH_NAZVY + r"|" + PSQL_NAZEV + r"|git(\.exe)?|(vercel|railway)(\.cmd|\.exe)?)[\"']$",
+        if re.search(r"[\\/](" + SSH_NAZVY + r"|" + PSQL_NAZEV + r"|git(\.exe)?|(vercel|railway|room-cli)(\.cmd|\.exe)?)[\"']$",
                      obsah, re.I):
             return re.sub(r"\s", "_", obsah)
         return obsah[0] + re.sub(r"[^\n]", " ", obsah[1:-1]) + obsah[-1] if re.search(r"\s", obsah) else obsah
@@ -709,6 +730,138 @@ def cli_riziko(text):
     return None
 
 
+# Správa Cloudroomu přes room-cli (Brixyy/agent-kit, revize 2. 12. 2026): Loops, instrukce agentů, nastavení cloudu
+# a pluginů a archivace cizího vlákna chtějí souhlas. Volá se i přes $ROOM_CLI, $env:ROOM_CLI_CMD nebo cestu
+# k programu. Projde: room-cli secret request, vlákna (spawn, wait, …), loop pause/resume/run/show, wake.
+ROOM_VOLANI = _volani(r"(?P<nazev>room-cli|\$\{?(env:)?ROOM_CLI(_CMD)?\}?)(\.cmd|\.exe)?")
+ROOM_HODNOTA = {"--project", "--provider", "--model", "--name", "--cron", "--timezone", "--at", "--in", "--prompt",
+                "--prompt-file", "--priority", "--script", "--script-file", "--host", "--agent", "--reasoning"}
+CAS_ROOM_CLI_S = 2  # jeden dotaz na Cloudroom
+CAS_ROOM_CLI_CELKEM_S = 3  # všechny dotazy jednoho rozboru dohromady (rozbor má limit 6 s, vypršení by znamenalo zákaz)
+_room_cli = {"konec": None, "odpovedi": {}}
+
+
+def _zabij_strom(proces):
+    """Ukončí proces i s potomky: room-cli.cmd na Windows spouští node, který drží roury i po konci cmd."""
+    try:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(proces.pid)], capture_output=True, timeout=2)
+        else:
+            os.killpg(proces.pid, 9)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    try:
+        proces.kill()
+    except OSError:
+        pass
+
+
+def _room_cli_json(argumenty):
+    """Odpověď room-cli jako JSON, nebo None (program není k dispozici, selhal nebo nestihl).
+    Odpovědi se pamatují po dobu rozboru a všechny dotazy sdílejí společný časový rozpočet."""
+    klic = tuple(argumenty)
+    if klic in _room_cli["odpovedi"]:
+        return _room_cli["odpovedi"][klic]
+    program = shutil.which("room-cli") or os.environ.get("ROOM_CLI_CMD") or os.environ.get("ROOM_CLI")
+    if _room_cli["konec"] is None:
+        _room_cli["konec"] = time.monotonic() + CAS_ROOM_CLI_CELKEM_S
+    zbyva = min(CAS_ROOM_CLI_S, _room_cli["konec"] - time.monotonic())
+    odpoved = None
+    if program and zbyva > 0:
+        try:
+            proces = subprocess.Popen([program, *argumenty, "--json"], stdin=subprocess.DEVNULL,
+                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                      start_new_session=(os.name != "nt"))
+            try:
+                vystup, _ = proces.communicate(timeout=zbyva)
+                odpoved = json.loads(vystup.decode("utf-8", "replace")) if proces.returncode == 0 else None
+            except subprocess.TimeoutExpired:
+                _zabij_strom(proces)
+                try:
+                    proces.communicate(timeout=1)
+                except (subprocess.TimeoutExpired, OSError):
+                    pass
+        except (OSError, ValueError):
+            odpoved = None
+    _room_cli["odpovedi"][klic] = odpoved
+    return odpoved
+
+
+def _probehly_jednorazovy_loop(id_loopu, projekt):
+    """True, jen když Loop je jednorázový, už proběhl a poslední běh uspěl (smazat ho je úklid).
+    Místní Loop (`trigger`, camelCase) i cloudový (plochý JSON, snake_case); co nejde zjistit, je False."""
+    if not id_loopu:
+        return False
+    projekt = projekt or os.environ.get("ROOM_PROJECT_ID")
+    loop = (projekt and _room_cli_json(["loop", "show", id_loopu, "--project", projekt])) or _room_cli_json(["loop", "show", id_loopu])
+    if not isinstance(loop, dict):
+        return False
+    spoust = loop.get("trigger")
+    if isinstance(spoust, dict):  # místní
+        return (spoust.get("triggerType") == "once" and loop.get("nextRunAt") is None
+                and loop.get("lastRunAt") is not None and loop.get("lastRunStatus") == "succeeded"
+                and not loop.get("lastError"))
+    return (loop.get("cron") is None and loop.get("run_at") is not None and loop.get("next_run_at") is None  # cloudový
+            and loop.get("last_run_at") is not None and not loop.get("last_error") and not loop.get("failures"))
+
+
+def _cizi_vlakno(id_vlakna):
+    """True, jen když jde ověřit, že vlákno není tohle ani jeho dítě. Co nejde rozlišit, projde (archivace je vratná)."""
+    vlastni = os.environ.get("ROOM_THREAD_ID")
+    if not vlastni:
+        return False
+    if id_vlakna == vlastni:
+        return False
+    deti = _room_cli_json(["thread", "list", "--parent-thread", vlastni, "--include-archived", "--include-hidden"])
+    if not isinstance(deti, list):
+        return False
+    return id_vlakna not in {d.get("id") for d in deti if isinstance(d, dict)}
+
+
+def room_riziko(text):
+    """Popis rizika příkazu room-cli, který spravuje Cloudroom, nebo None."""
+    maskovany = _maskuj(text)
+    for m in ROOM_VOLANI.finditer(maskovany):
+        slova = _slova(text[m.end():_konec_prikazu(maskovany, m.end())])
+        pozice, prepinace, projekt, i = [], set(), None, 0
+        while i < len(slova):
+            s, prom = slova[i]
+            if s.startswith("-") and len(s) > 1:
+                nazev, _, hodnota = s.partition("=")
+                prepinace.add(nazev)
+                if nazev in ROOM_HODNOTA and not hodnota and i + 1 < len(slova):
+                    hodnota = slova[i + 1][0]
+                    i += 1
+                if nazev == "--project":
+                    projekt = hodnota
+            else:
+                pozice.append((s, prom))
+            i += 1
+        if any(prom for _, prom in pozice[:2]):
+            return "příkaz room-cli s proměnnou (nejde ověřit, že nespravuje Cloudroom)"
+        p = [s for s, _ in pozice]
+        if p[:1] == ["automation"]:
+            p[0] = "loop"
+        if p[:2] in (["loop", "create"], ["loop", "update"]):
+            return f"založení nebo změna Loopu (room-cli loop {p[1]})"
+        if p[:2] == ["loop", "delete"]:
+            if len(p) > 2 and not any(prom for _, prom in pozice[2:]) and all(
+                    _probehly_jednorazovy_loop(i, projekt) for i in p[2:]):
+                continue
+            return "smazání Loopu (room-cli loop delete; proběhlý jednorázový projde)"
+        if p[:1] == ["instructions"] and p[1:2] and p[1] in ("set", "clear", "set-rule", "clear-rule"):
+            return f"změna instrukcí agentů v Cloudroomu (room-cli instructions {p[1]})"
+        if p[:3] == ["cloud", "setup", "set"]:
+            return "změna skriptu cloudu (room-cli cloud setup set)"
+        if p[:2] == ["plugin", "config"] and len(p) > 3 and p[3] in ("set", "unset"):
+            return f"změna nastavení pluginu Cloudroomu (room-cli plugin config … {p[3]})"
+        if p[:2] == ["thread", "archive"]:
+            # I při --self se kontrolují všechna výslovně uvedená ID; proměnnou nejde rozlišit, ta projde.
+            if any(_cizi_vlakno(s) for s, prom in pozice[2:] if not prom):
+                return "archivace cizího vlákna (room-cli thread archive; --self a vlastní děti projdou)"
+    return None
+
+
 # Push bez výslovné cílové větve (git push, git push -u origin HEAD) jde do aktuální větve; tu zjistí
 # git ve složce příkazu (cwd, cd …, git -C …). --all a --mirror pošlou i main (Brixyy/agent-kit#123).
 HLAVNI_VETVE = ("main", "master")
@@ -1050,7 +1203,7 @@ def rozbor_prikazu(prikaz):
         if re.search(vzor, kontrolovany, re.IGNORECASE) or re.search(vzor, upraveny, re.IGNORECASE):
             return nazev
     for text in (bez_heredocu(prikaz), *obsah_spusteni(prikaz)):
-        popis = cli_riziko(text)
+        popis = cli_riziko(text) or room_riziko(text)
         if popis:
             return popis
     # Vzdálený příkaz bývá v uvozovkách: hledá se v textu s maskovanými uvozovkami, posuzuje v původním.
@@ -1118,7 +1271,7 @@ def riziko_nastroje(data, v_podprocesu=True):
         cela = cela.replace("\\", "/")
         text = " ".join(str(vstup.get(k, "")) for k in ("old_string", "new_string", "content"))
         if re.search(VLASTNI_KONTROLY + "$", cela, re.I) or (
-                NASTAVENI.search(cela) and re.search(r"\bhooks\b|disableAllHooks|PreToolUse|pojistka|agent-kit@", text)):
+                je_nastaveni_agenta(cela) and re.search(r"\bhooks\b|disableAllHooks|PreToolUse|pojistka|agent-kit@", text)):
             return "potvrzeni", "úprava pojistky nebo hooků"
         return None, None
 
