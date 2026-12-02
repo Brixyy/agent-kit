@@ -549,12 +549,14 @@ PRIPADY = [
 PUSH_PRIPADY = [
     *[(p, MAIN, "deny") for p in (
         "git push", "git push -u origin HEAD", "git push origin", "git push origin HEAD", "git push --force-with-lease",
-        "git push -u origin @", "git -C . push", 'bash -c "git push"', "git push --follow-tags", "git push -o ci.skip")],
+        "git push -u origin @", "git -C . push", 'bash -c "git push"', "git push --follow-tags", "git push -o ci.skip",
+        "git push origin 2>&1", "git push origin 2>/dev/null", "git push 2>&1 | tail -3", "git push >/dev/null origin")],
     ("git push", MASTER, "deny"),
     *[(p, MAIN, "PROJDE") for p in (
         "git push origin feat/x", "git push -u origin HEAD:feat/x", "git push --tags", "git push origin v1.0",
         'git commit -m "git push"', "git status")],
-    *[(p, VETEV, "PROJDE") for p in ("git push", "git push -u origin HEAD", "git push origin HEAD", "git -C . push")],
+    *[(p, VETEV, "PROJDE") for p in ("git push", "git push -u origin HEAD", "git push origin HEAD", "git -C . push",
+                                     "git push origin HEAD 2>&1 | tail -3")],
     *[(p, VETEV, "deny") for p in (
         "git push origin --all", "git push --mirror origin", "git push --all", "git push --branches",
         f"cd {MAIN} && git push", f"git -C {MAIN} push -u origin HEAD", f'cd "{MAIN}" && git push -u origin HEAD',
@@ -608,7 +610,8 @@ PRIPADY += [
         "vercel ls --prod", "vercel inspect x --logs", "vercel logs x", "vercel env ls", "vercel env pull .env.local",
         "vercel alias ls", "vercel domains ls", "vercel --version", "vercel whoami", "vercel link --yes",
         "vercel pull --yes --environment=production", "vercel api /v9/projects", "vercel build --prod",
-        "vercel --cwd web ls", "grep -rn vercel docs", 'git commit -m "vercel deploy a railway up"',
+        "vercel --cwd web ls", "vercel --version 2>&1", "railway --help 2>/dev/null", "railway status >/dev/null 2>&1",
+        "grep -rn vercel docs", 'git commit -m "vercel deploy a railway up"',
         "rg 'railway up' docs", "pg_restore -l zaloha.dump", "gh secret list", "gh release view v1",
         "gh release list", "curl -X DELETE http://localhost:3000/api/x", "curl https://example.com",
         "curl -X POST http://127.0.0.1:8000/x", "docker compose down", "docker compose ps", "grep -rn dropdb scripts",
@@ -852,6 +855,12 @@ ROOM_PRIPADY = [
     ("room-cli thread archive --self 2>&1", False, "PROJDE"),
     ("room-cli thread archive thr_cizi 2>&1 | tail -3", False, "deny"),
     ("room-cli thread archive thr_dite thr_cizi 2>&1", False, "deny"),
+    ("room-cli thread archive >/dev/null thr_cizi", False, "deny"),
+    ("room-cli thread archive 2>&1 thr_cizi", False, "deny"),
+    ("room-cli thread archive &>/dev/null thr_cizi", False, "deny"),
+    ("room-cli thread archive thr_dite &>/dev/null", False, "PROJDE"),
+    ("room-cli loop delete auto_hotovy --project p --yes 2>&1", False, "PROJDE"),
+    ("room-cli loop delete auto_ceka --project p --yes 2>/dev/null", False, "deny"),
     ("room-cli thread archive thr_cizi", True, "PROJDE"),
 ]
 

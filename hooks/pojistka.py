@@ -668,12 +668,29 @@ def _slova(text):
     return vysledek
 
 
+# Přesměrování (2>&1, >/dev/null, &>soubor, <soubor, >&2) není argument příkazu; rozbor by ho jinak vzal za ID,
+# podpříkaz nebo větev (Brixyy/agent-kit#153). Hledá se v textu bez uvozovek, vyplní se mezerami stejné délky.
+PRESMEROVANI = re.compile(
+    r"(?:(?<![^\s;&|()])\d+)?(?:&>>?|>>?|<<<|<<|<)(?:&(?:\d+-?|-)|&?[ \t]*[^\s;&|()<>`]+)?")
+
+
+def _bez_presmerovani(text):
+    maskovany = _maskuj(text)
+    znaky = list(text)
+    for m in PRESMEROVANI.finditer(maskovany):
+        for i in range(m.start(), m.end()):
+            if znaky[i] != "\n":
+                znaky[i] = " "
+    return "".join(znaky)
+
+
 def _konec_prikazu(maskovany, od):
     return od + re.match(r"[^\n;&|)`<>]*", maskovany[od:]).end()
 
 
 def cli_riziko(text):
     """Popis rizika příkazu railway nebo vercel, který jen nečte, nebo None."""
+    text = _bez_presmerovani(text)
     maskovany = _maskuj(text)
     for m in CLI_VOLANI.finditer(maskovany):
         cli = m.group("cli").lower()
@@ -736,7 +753,6 @@ def cli_riziko(text):
 ROOM_VOLANI = _volani(r"(?P<nazev>room-cli|\$\{?(env:)?ROOM_CLI(_CMD)?\}?)(\.cmd|\.exe)?")
 ROOM_HODNOTA = {"--project", "--provider", "--model", "--name", "--cron", "--timezone", "--at", "--in", "--prompt",
                 "--prompt-file", "--priority", "--script", "--script-file", "--host", "--agent", "--reasoning"}
-ID_VLAKNA = re.compile(r"thr_\w+")
 CAS_ROOM_CLI_S = 2  # jeden dotaz na Cloudroom
 CAS_ROOM_CLI_CELKEM_S = 3  # všechny dotazy jednoho rozboru dohromady (rozbor má limit 6 s, vypršení by znamenalo zákaz)
 _room_cli = {"konec": None, "odpovedi": {}}
@@ -821,6 +837,7 @@ def _cizi_vlakno(id_vlakna):
 
 def room_riziko(text):
     """Popis rizika příkazu room-cli, který spravuje Cloudroom, nebo None."""
+    text = _bez_presmerovani(text)
     maskovany = _maskuj(text)
     for m in ROOM_VOLANI.finditer(maskovany):
         slova = _slova(text[m.end():_konec_prikazu(maskovany, m.end())])
@@ -858,8 +875,7 @@ def room_riziko(text):
             return f"změna nastavení pluginu Cloudroomu (room-cli plugin config … {p[3]})"
         if p[:2] == ["thread", "archive"]:
             # I při --self se kontrolují všechna výslovně uvedená ID; proměnnou nejde rozlišit, ta projde.
-            # Za ID se bere jen slovo tvaru thr_…: přesměrování `2>&1` nechá po rozboru slovo „2“ (Brixyy/agent-kit#153).
-            if any(_cizi_vlakno(s) for s, prom in pozice[2:] if not prom and ID_VLAKNA.fullmatch(s)):
+            if any(_cizi_vlakno(s) for s, prom in pozice[2:] if not prom):
                 return "archivace cizího vlákna (room-cli thread archive; --self a vlastní děti projdou)"
     return None
 
@@ -895,6 +911,7 @@ def _v_podshellu(maskovany, od, do):
 
 
 def _pushe_textu(text):
+    text = _bez_presmerovani(text)
     maskovany = _maskuj(text)
     vysledek = []
     for m in GIT_PUSH.finditer(maskovany):
