@@ -1,10 +1,12 @@
 """Nainstaluje agent-kit na tento počítač pro agenty mimo Claude Code (Codex a další).
 
-Použití (z kořene agent-kitu): python -I scripts/install.py
+Použití (z kořene agent-kitu): python -I scripts/install.py [--bez-pojistky]
 - globální pravidla  global/AGENTS.md a PODROBNOSTI.md → ~/.agents/ a ~/.codex/
 - skills             skills/*         → ~/.agents/skills/ (sdílené umístění pro Codex a další agenty)
 - pojistka           hooks/pojistka.py → ~/.agents/hooks/pojistka.py + PreToolUse v ~/.codex/hooks.json
 - úklid procesů      scripts/uklid.py  → ~/.agents/scripts/uklid.py (ruční úklid sirotků; hook úklidu má jen Claude Code)
+--bez-pojistky vynechá pojistku a hook Codexu (cloud sandbox Cloudroomu, cloudroom/sandbox.sh:
+potvrzení důvěry k hooku by tam nikdo neodklikl).
 Claude Code dostává totéž přes plugin agent-kit@agent-kit (marketplace Brixyy/agent-kit).
 Existující soubory s jiným obsahem nejdřív zazálohuje jako *.bak. Opakované spuštění je bezpečné.
 """
@@ -42,6 +44,10 @@ def main():
         shutil.copytree(os.path.join(KIT, "skills", nazev), cil, dirs_exist_ok=True)
         print("  ", cil)
 
+    if "--bez-pojistky" in sys.argv[1:]:
+        print("Pojistka: vynechána (--bez-pojistky).")
+        print("Hotovo. Claude Code: plugin agent-kit@agent-kit.")
+        return
     print("Pojistka:")
     pojistka = os.path.join(AGENTS, "hooks", "pojistka.py")
     kopiruj(os.path.join(KIT, "hooks", "pojistka.py"), pojistka)
