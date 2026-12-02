@@ -765,10 +765,12 @@ def cli_riziko(text):
 
 # Správa Cloudroomu přes room-cli (Brixyy/agent-kit, revize 2. 12. 2026): Loops, instrukce agentů, nastavení cloudu
 # a pluginů a archivace cizího vlákna chtějí souhlas. Volá se i přes $ROOM_CLI, $env:ROOM_CLI_CMD nebo cestu
-# k programu. Projde: room-cli secret request, vlákna (spawn, wait, …), loop pause/resume/run/show, wake.
+# k programu. Projde: room-cli secret request, vlákna (spawn, wait, …), loop pause/resume/run/show, wake
+# a jednorázová kontrola loop create --at/--in (Brixyy/agent-kit#155).
 ROOM_VOLANI = _volani(r"(?P<nazev>room-cli|\$\{?(env:)?ROOM_CLI(_CMD)?\}?)(\.cmd|\.exe)?")
 ROOM_HODNOTA = {"--project", "--provider", "--model", "--name", "--cron", "--timezone", "--at", "--in", "--prompt",
                 "--prompt-file", "--priority", "--script", "--script-file", "--host", "--agent", "--reasoning"}
+LOOP_SE_SOUHLASEM = {"--cron", "--webhook", "--template", "--script", "--script-file", "--jev", "--act", "--act-file"}
 CAS_ROOM_CLI_S = 2  # jeden dotaz na Cloudroom
 CAS_ROOM_CLI_CELKEM_S = 3  # všechny dotazy jednoho rozboru dohromady (rozbor má limit 6 s, vypršení by znamenalo zákaz)
 _room_cli = {"konec": None, "odpovedi": {}}
@@ -820,14 +822,23 @@ def _room_cli_json(argumenty):
     return odpoved
 
 
+def _loop_show(id_loopu, projekt):
+    """Loop jako slovník z room-cli loop show, nebo None. Proměnná s projektem tohoto vlákna ($ROOM_PROJECT_ID,
+    ${ROOM_PROJECT_ID}, $env:ROOM_PROJECT_ID) se dosadí; jiná proměnná se nerozvine a Loop se nenajde (#155)."""
+    if not id_loopu:
+        return None
+    if projekt and re.fullmatch(r"\$(\{(env:)?ROOM_PROJECT_ID\}|(env:)?ROOM_PROJECT_ID)", projekt):
+        projekt = None
+    projekt = projekt or os.environ.get("ROOM_PROJECT_ID")
+    loop = (projekt and _room_cli_json(["loop", "show", id_loopu, "--project", projekt])) or _room_cli_json(["loop", "show", id_loopu])
+    return loop if isinstance(loop, dict) else None
+
+
 def _probehly_jednorazovy_loop(id_loopu, projekt):
     """True, jen když Loop je jednorázový, už proběhl a poslední běh uspěl (smazat ho je úklid).
     Místní Loop (`trigger`, camelCase) i cloudový (plochý JSON, snake_case); co nejde zjistit, je False."""
-    if not id_loopu:
-        return False
-    projekt = projekt or os.environ.get("ROOM_PROJECT_ID")
-    loop = (projekt and _room_cli_json(["loop", "show", id_loopu, "--project", projekt])) or _room_cli_json(["loop", "show", id_loopu])
-    if not isinstance(loop, dict):
+    loop = _loop_show(id_loopu, projekt)
+    if loop is None:
         return False
     spoust = loop.get("trigger")
     if isinstance(spoust, dict):  # místní
@@ -838,17 +849,37 @@ def _probehly_jednorazovy_loop(id_loopu, projekt):
             and loop.get("last_run_at") is not None and not loop.get("last_error") and not loop.get("failures"))
 
 
+def _deti_vlakna():
+    """ID dětí tohoto vlákna, nebo None (nejde zjistit)."""
+    vlastni = os.environ.get("ROOM_THREAD_ID")
+    deti = vlastni and _room_cli_json(["thread", "list", "--parent-thread", vlastni, "--include-archived", "--include-hidden"])
+    return {d.get("id") for d in deti if isinstance(d, dict)} if isinstance(deti, list) else None
+
+
 def _cizi_vlakno(id_vlakna):
     """True, jen když jde ověřit, že vlákno není tohle ani jeho dítě. Co nejde rozlišit, projde (archivace je vratná)."""
-    vlastni = os.environ.get("ROOM_THREAD_ID")
-    if not vlastni:
+    if id_vlakna == os.environ.get("ROOM_THREAD_ID"):
         return False
-    if id_vlakna == vlastni:
+    deti = _deti_vlakna()
+    return deti is not None and id_vlakna not in deti
+
+
+def _budik_vlastniho_vlakna(id_loopu, projekt):
+    """True, jen když Loop je místní jednorázový budík agenta (room-cli wake, `origin: agent`) a jde ověřit, že míří
+    do tohoto vlákna nebo jeho dítěte; i neproběhlý. Koordinátor ho před archivací dítěte převádí na samostatnou
+    kontrolu (#155). Loop založený uživatelem nebo bez pole origin je False."""
+    loop = _loop_show(id_loopu, projekt)
+    if not loop or loop.get("origin") != "agent":
         return False
-    deti = _room_cli_json(["thread", "list", "--parent-thread", vlastni, "--include-archived", "--include-hidden"])
-    if not isinstance(deti, list):
+    spoust = loop.get("trigger")
+    vykon = loop.get("execution")
+    cil = vykon.get("targetThreadId") if isinstance(vykon, dict) else None
+    if not (isinstance(spoust, dict) and spoust.get("triggerType") == "once" and isinstance(cil, str) and cil):
         return False
-    return id_vlakna not in {d.get("id") for d in deti if isinstance(d, dict)}
+    if os.environ.get("ROOM_THREAD_ID") and cil == os.environ.get("ROOM_THREAD_ID"):
+        return True
+    deti = _deti_vlakna()
+    return deti is not None and cil in deti
 
 
 def room_riziko(text):
@@ -857,13 +888,19 @@ def room_riziko(text):
     text = _bez_presmerovani(text).replace("<<HEREDOC", " " * len("<<HEREDOC"))
     maskovany = _maskuj(text)
     for m in ROOM_VOLANI.finditer(maskovany):
-        slova = _slova(text[m.end():_konec_prikazu(maskovany, m.end())])
-        pozice, prepinace, projekt, i = [], set(), None, 0
+        konec = _konec_prikazu(maskovany, m.end())
+        slova = _slova(text[m.end():konec])
+        # Čistý konec: konec textu, ; & | nebo nový řádek bez pokračování (\ na konci). Za < > ` ) může pokračovat
+        # tentýž příkaz (2>err.log --cron …, $(…) --cron …), tam rozbor nevidí všechny přepínače (review #176).
+        cisty_konec = konec == len(maskovany) or maskovany[konec] in ";&|" or (
+            maskovany[konec] == "\n" and not maskovany[m.end():konec].rstrip(" \t\r").endswith("\\"))
+        pozice, prepinace, projekt, prom_prepinac, i = [], set(), None, False, 0
         while i < len(slova):
             s, prom = slova[i]
             if s.startswith("-") and len(s) > 1:
                 nazev, _, hodnota = s.partition("=")
                 prepinace.add(nazev)
+                prom_prepinac = prom_prepinac or bool(re.search(r"[$`]", nazev))
                 if nazev in ROOM_HODNOTA and not hodnota and i + 1 < len(slova):
                     hodnota = slova[i + 1][0]
                     i += 1
@@ -877,14 +914,23 @@ def room_riziko(text):
         p = [s for s, _ in pozice]
         if p[:1] == ["automation"]:
             p[0] = "loop"
-        # Změna existujícího Loopu (loop update) je vratná a projde (uživatel 2. 12. 2026, Brixyy/agent-kit#166).
+        # Jednorázová kontrola agentem (--at/--in) projde (uživatel 2. 12. 2026, Brixyy/agent-kit#155); opakovaný,
+        # webhook, šablona a skript chtějí souhlas. Proměnná mimo hodnotu známého přepínače může skrývat --cron.
+        # Drobná změna existujícího Loopu (loop update: zadání, čas, model) projde (#166); přepnutí na opakovaný,
+        # webhook nebo skript chce souhlas, jinak by šla jednorázová kontrola bez ptaní změnit na rutinu (review #176).
+        opakovani = (prepinace & LOOP_SE_SOUHLASEM or prom_prepinac or not cisty_konec
+                     or any(prom for _, prom in pozice[2:]))
         if p[:2] == ["loop", "create"]:
-            return "založení Loopu (room-cli loop create)"
+            if prepinace & {"--at", "--in"} and not opakovani:
+                continue
+            return "založení opakovaného Loopu nebo Loopu se skriptem (room-cli loop create; jednorázová kontrola --at/--in projde)"
+        if p[:2] == ["loop", "update"] and opakovani:
+            return "změna Loopu na opakovaný, webhook nebo skript (room-cli loop update; zadání, čas a model projdou)"
         if p[:2] == ["loop", "delete"]:
             if len(p) > 2 and not any(prom for _, prom in pozice[2:]) and all(
-                    _probehly_jednorazovy_loop(i, projekt) for i in p[2:]):
+                    _probehly_jednorazovy_loop(i, projekt) or _budik_vlastniho_vlakna(i, projekt) for i in p[2:]):
                 continue
-            return "smazání Loopu (room-cli loop delete; proběhlý jednorázový projde)"
+            return "smazání Loopu (room-cli loop delete; proběhlý jednorázový a budík vlastního vlákna či dítěte projdou)"
         if p[:1] == ["instructions"] and p[1:2] and p[1] in ("set", "clear", "set-rule", "clear-rule"):
             return f"změna instrukcí agentů v Cloudroomu (room-cli instructions {p[1]})"
         if p[:3] == ["cloud", "setup", "set"]:
