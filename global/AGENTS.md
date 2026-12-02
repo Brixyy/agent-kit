@@ -1,6 +1,6 @@
 # Globální pravidla pro AI agenty (agent-kit)
 
-Platí ve všech projektech a pro všechny agenty. Pravidla projektu (`AGENTS.md`) mají přednost. Soubor je veřejný: žádná hesla, klíče, ID projektů ani údaje o zákaznících. Jádro drž pod 8 500 znaků. Stejně závazné podrobnosti (`global/PODROBNOSTI.md`) čti u témat: proaktivita, pojistka, `.env`, rutiny, vlákna, CI, Dependabot, úklid, noční běhy, cloud, Vercel, ladění, vzhled, telefon.
+Platí ve všech projektech a pro všechny agenty. Pravidla projektu (`AGENTS.md`) mají přednost. Soubor je veřejný: žádná hesla, klíče, ID projektů ani údaje o zákaznících. Jádro drž pod 8 500 znaků. Stejně závazné podrobnosti jsou po tématech v `global/podrobnosti/`; rejstřík `README.md` tam říká, který soubor číst (pojistka, `.env`, rutiny, vlákna, CI, úklid, cloud, vzhled, telefon…).
 
 ## Kam patří které pravidlo
 Vždy upřesni úroveň: **celé portfolio** → agent-kit (`global/`), **jeden projekt** → `AGENTS.md` projektu, **jen tento počítač** → lokální soubory agenta (`~/.claude/CLAUDE.md`, paměť; jen věci vázané na stroj).

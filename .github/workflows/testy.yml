@@ -1,4 +1,4 @@
-# Levné CI podle PODROBNOSTI (oddíl Levné CI, audit Brixyy/agent-kit#96): koncept PR nic nespouští,
+# Levné CI podle global/podrobnosti/ci-a-testy.md (oddíl Levné CI, audit Brixyy/agent-kit#96): koncept PR nic nespouští,
 # po sloučení do main se znovu netestuje strom, který už prošel v PR. Repozitář je veřejný, proto
 # běží na runnerech GitHubu (zdarma); job „testy“ je povinná kontrola ruleset main.
 name: testy
@@ -56,6 +56,14 @@ jobs:
             python -I "$t"
             echo "::endgroup::"
           done
+      # Souběh dvou PR se stejnou novou verzí: druhé PR může běžet dřív, než se první sloučí. Proto na konci
+      # běhu znovu proti čerstvé main (kdo se sloučí dřív, bere číslo; druhý ho musí zvýšit). Co se přesto
+      # vloudí, zachytí první krok na `push` do main (main zčervená, oprava je první úkol).
+      - name: Verze proti čerstvé main
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --quiet --depth=1 origin main
+          python3 -I scripts/kontrola_verze.py HEAD^1 FETCH_HEAD
       # Jen když všechno výše prošlo (výchozí podmínka success()).
       - name: Značka otestovaného stromu
         if: github.event_name == 'pull_request'

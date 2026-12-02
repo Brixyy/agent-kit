@@ -1,9 +1,17 @@
-"""Kontrola verze pluginu v CI: python -I scripts/kontrola_verze.py [základ]
+"""Kontrola verze pluginu v CI: python -I scripts/kontrola_verze.py [základ [čerstvá-main]]
 
 Změna obsahu pluginu (OBSAH) musí zvýšit `version` v `.claude-plugin/plugin.json` proti základu
 (výchozí HEAD^1: u PR v CI základní větev slučovacího commitu, na main předchozí commit). Claude Code
 obnoví mezipaměť pluginu jen při změně verze, jinak sessions dostávají stará pravidla
-(Brixyy/agent-kit#141). Návratový kód: 0 v pořádku, 1 chybí zvýšení verze, 2 chyba gitu.
+(Brixyy/agent-kit#141).
+
+Souběh: dvě PR, která obě zvýšila verzi na stejné číslo, projdou, když druhé běželo před sloučením
+prvního (Brixyy/agent-kit#146 a #147, obě 2.47.0). Proto CI na konci běhu PR zavolá skript podruhé
+s čerstvě stažené main (`čerstvá-main`): verze musí být vyšší i než ta. Co se mezi koncem běhu a sloučením
+přesto vloudí, chytí běh na `push` do main (základ HEAD^1 = předchozí commit main): main zčervená a
+zelená hlavní větev je první úkol koordinátora.
+
+Návratový kód: 0 v pořádku, 1 chybí zvýšení verze, 2 chyba gitu.
 Test: python -I tests/test_kontrola_verze.py
 """
 import json
@@ -12,9 +20,9 @@ import subprocess
 import sys
 
 PLUGIN = ".claude-plugin/plugin.json"
-# Co Claude Code z pluginu používá: pravidla, hooky, skills, agenti, styl odpovědí, manifest
+# Co Claude Code z pluginu používá: pravidla, hooky, skills, styl odpovědí, manifest
 # a skript, který spouští hook úklidu.
-OBSAH = ("global/", "hooks/", "skills/", "agents/", "output-styles/", ".claude-plugin/", "scripts/uklid.py")
+OBSAH = ("global/", "hooks/", "skills/", "output-styles/", ".claude-plugin/", "scripts/uklid.py")
 
 
 def klic(verze):
@@ -25,8 +33,8 @@ def plugin(nazev):
     return nazev.startswith(OBSAH)
 
 
-def posoudit(zmenene, stara, nova):
-    """Vrátí českou hlášku chyby, nebo None, když je verze v pořádku."""
+def posoudit(zmenene, stara, nova, cerstva=False):
+    """Vrátí českou hlášku chyby, nebo None, když je verze v pořádku. `cerstva`: základem je čerstvá main."""
     pluginove = sorted(n for n in zmenene if plugin(n))
     if not pluginove or stara is None:  # beze změny pluginu nebo plugin.json v základu není
         return None
@@ -35,7 +43,10 @@ def posoudit(zmenene, stara, nova):
     ukazka = ", ".join(pluginove[:5]) + (f" a dalších {len(pluginove) - 5}" if len(pluginove) > 5 else "")
     return (f"Změna mění obsah pluginu ({ukazka}), ale nezvyšuje verzi v {PLUGIN} "
             f"(základ {stara}, teď {nova or 'chybí'}). Zvyš ji (oprava → poslední číslo, nové pravidlo "
-            f"nebo skill → prostřední), jinak Claude Code nový obsah nestáhne. Pravidlo: README, „Úpravy, testy, verze“.")
+            f"nebo skill → prostřední), jinak Claude Code nový obsah nestáhne. "
+            + ("Čerstvá main už má stejnou nebo vyšší verzi (jiné PR bylo sloučeno dřív): srovnej větev s main "
+               "(`git pull --no-rebase origin main`) a zvyš verzi na další volnou. " if cerstva else "")
+            + "Pravidlo: README, „Úpravy, testy, verze“.")
 
 
 def git(*argumenty):
@@ -51,9 +62,12 @@ def verze(ref):
 
 def main(argv):
     zaklad = argv[1] if len(argv) > 1 else "HEAD^1"
+    cerstva = argv[2] if len(argv) > 2 else None
     try:
         zmenene = [n for n in git("diff", "--name-only", "--no-renames", "-z", zaklad, "HEAD").split("\0") if n]
         hlaska = posoudit(zmenene, verze(zaklad), verze("HEAD"))
+        if not hlaska and cerstva:  # co PR mění, se bere proti základu, verze se porovnává s čerstvou main
+            hlaska = posoudit(zmenene, verze(cerstva), verze("HEAD"), cerstva=True)
     except (subprocess.CalledProcessError, OSError, ValueError, KeyError) as e:
         print(f"Kontrolu verze nejde provést: {e}", file=sys.stderr)
         return 2

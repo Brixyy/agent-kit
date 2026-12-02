@@ -14,7 +14,7 @@ import uklid_vetvi as u  # noqa: E402
 
 chyby = 0
 REPO = "Brixyy/demo"
-# Pevný „dnešek“: testy nezávisí na skutečném datu (PODROBNOSTI, Čas v testech).
+# Pevný „dnešek“: testy nezávisí na skutečném datu (global/podrobnosti/ci-a-testy.md, Čas v testech).
 TED = datetime(2030, 6, 15, 12, 0, tzinfo=timezone.utc)
 
 

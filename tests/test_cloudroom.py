@@ -68,7 +68,7 @@ def main():
         r = subprocess.run([sh, os.path.join(CR, "sandbox.sh")], capture_output=True, env=prostredi)
         vystup = r.stdout.decode("utf-8", "replace")
         over(r.returncode == 0, "sandbox.sh skončí bez chyby")
-        for cil in ((".agents", "AGENTS.md"), (".codex", "AGENTS.md"), (".agents", "PODROBNOSTI.md"),
+        for cil in ((".agents", "AGENTS.md"), (".codex", "AGENTS.md"), (".agents", "podrobnosti", "README.md"), (".codex", "podrobnosti", "uklid.md"),
                     (".agents", "skills", "prace-workflow", "SKILL.md")):
             over(os.path.isfile(os.path.join(domov, *cil)), "nakopírováno ~/" + "/".join(cil))
         over(not os.path.exists(os.path.join(domov, ".codex", "hooks.json")), "bez hooku pojistky pro Codex")

@@ -170,9 +170,9 @@ over("čisté repo vrátí 0 při kontrole i srovnání",
      stitky.main(["a", "--kontrola"]) == 0 and stitky.main(["a"]) == 0)
 
 # pravidlo je popsané v podrobnostech
-with open(os.path.join(KOREN, "global", "PODROBNOSTI.md"), encoding="utf-8") as f:
+with open(os.path.join(KOREN, "global", "podrobnosti", "stitky.md"), encoding="utf-8") as f:
     podrobnosti = f.read()
-over("PODROBNOSTI mají oddíl o štítcích a odkaz na skript",
+over("podrobnosti o štítcích mají oddíl a odkaz na skript",
      "## Štítky issues" in podrobnosti and "scripts/stitky.py" in podrobnosti
      and all(f"`{j}`" in podrobnosti for j in stitky.STAVY))
 

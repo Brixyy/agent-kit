@@ -1,6 +1,6 @@
 """SessionStart a UserPromptSubmit: upozorní, když je hlavní větev projektu ve `cwd` červená.
 
-Pravidlo „Zelená hlavní větev jako první“ (global/PODROBNOSTI.md, Orchestrace; Brixyy/agent-kit#132):
+Pravidlo „Zelená hlavní větev jako první“ (global/podrobnosti/cekani-a-rychlost.md; Brixyy/agent-kit#132):
 hlavní větev Elyonu byla 1. 12. 2026 celé dopoledne červená a nikdo si toho nevšiml. Hook proto
 nespoléhá na paměť koordinátora:
 - Najde GitHub repozitář projektu (`git remote get-url origin`) a jeho výchozí větev
@@ -130,8 +130,8 @@ def vyzva(repo, vysledek):
     behy = ", ".join("%s: %s" % (b["workflow"], b["url"]) for b in vysledek["cervene"])
     return (
         f"Hlavní větev `{vysledek['vetev']}` projektu {repo} je červená ({behy}). Oprava je první úkol; "
-        "do opravy se slučují jen PR, která ji opravují, a nic se nenasazuje (global/PODROBNOSTI.md, "
-        "Orchestrace, Zelená hlavní větev jako první). Jednou větou to řekni uživateli."
+        "do opravy se slučují jen PR, která ji opravují, a nic se nenasazuje (global/podrobnosti/"
+        "cekani-a-rychlost.md, Zelená hlavní větev jako první). Jednou větou to řekni uživateli."
     )
 
 

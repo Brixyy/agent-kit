@@ -1,7 +1,7 @@
 """SessionStart: vloží do každé session (lokální i cloudové) jádro globálních pravidel z global/AGENTS.md.
 
 Claude Code vloží z hooku nejvýš 10 000 znaků; delší text nahradí náhledem prvních 2 000.
-Podrobnosti (global/PODROBNOSTI.md) se proto nevkládají, jen se předá jejich cesta.
+Podrobnosti (global/podrobnosti/) se proto nevkládají, jen se předá cesta k jejich rejstříku.
 Po zkrácení kontextu (zdroj `compact`) přidá navrch připomínku jazyka: agenti po souhrnu
 kontextu opakovaně přecházeli do angličtiny, i když to pravidlo zakazuje (Brixyy/asistent#390).
 Velikost a připomínku hlídá tests/test_kontext.py.
@@ -15,7 +15,7 @@ GLOBAL = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "global")
 
 PO_ZKRACENI = (
     "Kontext byl právě zkrácen. Piš dál česky s plnou diakritikou: průběžné hlášky mezi nástroji "
-    "i závěrečnou odpověď. Anglická věta je chyba (PODROBNOSTI, Formát hlášení, Jazyk).\n\n"
+    "i závěrečnou odpověď. Anglická věta je chyba (podrobnosti/proaktivita-a-komunikace.md, Formát hlášení, Jazyk).\n\n"
 )
 
 
@@ -33,7 +33,7 @@ def kontext(source=None):
     with open(os.path.join(GLOBAL, "AGENTS.md"), encoding="utf-8") as f:
         text = f.read()
     uvod = PO_ZKRACENI if source == "compact" else ""
-    return uvod + text + f"\nPodrobnosti globálních pravidel: `{os.path.join(GLOBAL, 'PODROBNOSTI.md')}`\n"
+    return uvod + text + f"\nPodrobnosti globálních pravidel (rejstřík témat → soubor): `{os.path.join(GLOBAL, 'podrobnosti', 'README.md')}`\n"
 
 
 if __name__ == "__main__":

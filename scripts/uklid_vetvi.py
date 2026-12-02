@@ -11,7 +11,7 @@ Pro každou větev mimo výchozí:
 Má-li větev po posledním PR další commity, nebo bylo PR sloučené jinam než do výchozí větve,
 posuzuje se jako větev bez PR (nové commity PR neobnoví, obsah nemusí být ve výchozí větvi).
 Návratový kód: 0 hotovo, 2 chyba API nebo špatné argumenty (výsledek je pak neúplný).
-Pravidlo: global/PODROBNOSTI.md, oddíl Úklid (Pracovní složky a větve), Brixyy/agent-kit#134.
+Pravidlo: global/podrobnosti/uklid.md (Pracovní složky a větve), Brixyy/agent-kit#134.
 """
 import json
 import subprocess

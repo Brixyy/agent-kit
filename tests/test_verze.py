@@ -73,7 +73,7 @@ try:
     over("novější verze → upozornění s verzemi",
          "agent-kitu 2.10.1" in text and "běží na 2.9.0" in text)
     over("upozornění ukazuje na nové jádro a podrobnosti",
-         os.path.join(nova, "global", "AGENTS.md") in text and "PODROBNOSTI.md" in text)
+         os.path.join(nova, "global", "AGENTS.md") in text and os.path.join(nova, "global", "podrobnosti") in text)
     over("upozornění žádá ohlásit uživateli", "ohlas uživateli" in text)
     over("stejná verze podruhé neupozorní", zprava("s1", stara) == "")
 

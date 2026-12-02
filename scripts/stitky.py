@@ -6,7 +6,7 @@ hodnoty, aby šla vrátit. Anglické bug, enhancement a documentation přejmenuj
 zůstane na issues i PR), ostatní výchozí anglické smaže (SMAZAT); uživatel 21. 11. 2026.
 `--nanecisto` jen vypíše plán. `--kontrola` nic nemění a vypíše otevřená issues, která nemají
 právě jeden štítek stavu. Návratový kód: 0 v pořádku, 1 nález, 2 chyba gh nebo neznámý přepínač.
-Pravidlo a význam štítků: global/PODROBNOSTI.md, oddíl „Štítky issues“.
+Pravidlo a význam štítků: global/podrobnosti/stitky.md.
 """
 import json
 import subprocess

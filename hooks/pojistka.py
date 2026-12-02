@@ -12,7 +12,7 @@ Potvrzení chce i správa Cloudroomu přes room-cli: Loops (create, update, dele
 nastavení cloudu a pluginů a archivace cizího vlákna. Bez potvrzení projde archivace --self a vlastních dětí
 (když je nejde rozlišit, i ostatní: je vratná), smazání proběhlého jednorázového Loopu a `room-cli secret request`.
 Otevírání a vypisování souborů .env se blokuje vždy, bez možnosti potvrzení.
-Načíst je do procesu (source, --env-file) se smí; zápis jen skriptem scripts/env_nastav.py se zálohou.
+Načíst je do procesu (source, --env-file) se smí; tajemství od uživatele přes `room-cli secret request`, záložně skriptem scripts/env_nastav.py.
 U produkce platí „čtení projde, ostatní chce souhlas“ (uživatel 1. 12. 2026, Brixyy/agent-kit#123, #124, #125):
 konektory a příkazy railway/vercel pustí jen čtení, databáze jen SELECT (i v transakci READ ONLY)
 a push bez cílové větve se posuzuje podle aktuální větve.
@@ -1264,8 +1264,8 @@ def riziko_nastroje(data, v_podprocesu=True):
         cela = re.sub(r"::\$DATA$", "", str(vstup.get("file_path", "")).rstrip(" .\t"), flags=re.I).rstrip(" .\t")
         if re.fullmatch(ENV_SOUBOR, os.path.basename(cela)):
             return "deny", ("Pojistka: soubory .env se neotevírají (hodnoty by byly v kontextu). Načti je do procesu "
-                            "(`set -a; . ./.env; set +a`, `--env-file`) a zapisuj skriptem scripts/env_nastav.py "
-                            "z agent-kitu (dělá zálohu).")
+                            "(`set -a; . ./.env; set +a`, `--env-file`). Tajemství od uživatele zapiš přes "
+                            "`room-cli secret request`; skript scripts/env_nastav.py (dělá zálohu) jen jako zálohu.")
         if nastroj == "Read":
             return None, None
         cela = cela.replace("\\", "/")
