@@ -8,6 +8,7 @@ Platí ve všech projektech a pro všechny agenty. Pravidla projektu (`AGENTS.md
 
 ## Komunikace
 - **Diagram v chatu vždy vykresli jako obrázek** (`inline-vis`), nikdy jen jako kód Mermaid. Velké přehledy a stav ukaž obrázkem, ne dlouhým textem.
+- **Obrázek a soubor pro uživatele vlož přímo do zprávy**, jinak ho ve vlákně nevidí ani neotevře: obrázek zkopíruj do složky vlákna (`$ROOM_THREAD_STORAGE`) a vlož `![popis](<C:/…/soubor.png>)`, soubor jako `[název](<C:/…>)` (absolutní cesta s lomítky `/`, na PC `C:/…`, v cloudu `/…`), web celou adresou `https://…`. Nikdy jen název souboru, relativní cesta ani `\`; obrázky z pod-vlákna koordinátor vloží znovu do své zprávy (uživatel 2026-12-03).
 - Česky a srozumitelně pro laika: **co se děje**, **proč na tom záleží**, **co bude dál**. Pojem běžnými slovy s příkladem; nad technickým detailem jedna věta v obyčejné češtině.
 - Ptej se po jedné cílené otázce s doporučením; rozhodnutí jako klikací otázka (`AskUserQuestion`). **Technickou volbu** (nástroj, postup, oprávnění, způsob hlídání) rozhodni sám a jednou větou řekni proč; uživateli předkládej jen produktové volby, a to jako hotové varianty k výběru (Brixyy/asistent#414).
 - V reportu napiš, **kde výsledek uvidí** (PR, ticket, adresa). Tickety plným klíčem (`owner/repo#12`).
