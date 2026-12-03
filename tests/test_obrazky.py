@@ -1,6 +1,8 @@
 """Test hooku obrázků ve zprávě (Stop): python -I tests/test_obrazky.py"""
 import json
+import atexit
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,12 +17,16 @@ DOCASNY = os.path.join(SLOZKA, "temp", "b.png").replace("\\", "/")
 for cesta in (OBRAZEK, DOCASNY):
     os.makedirs(os.path.dirname(cesta), exist_ok=True)
     open(cesta, "wb").close()
+atexit.register(shutil.rmtree, ULOZISTE, True)  # úklid i po pádu testu
+atexit.register(shutil.rmtree, SLOZKA, True)
 
 
-def spust(zprava, cloudroom=True, **navic):
-    env = {k: v for k, v in os.environ.items() if k != "ROOM_THREAD_ID"}
+def spust(zprava, cloudroom=True, ROOM_STORAGE=None, **navic):
+    env = {k: v for k, v in os.environ.items() if k not in ("ROOM_THREAD_ID", "ROOM_THREAD_STORAGE")}
     if cloudroom:
         env["ROOM_THREAD_ID"] = "thr_test"
+    if ROOM_STORAGE:
+        env["ROOM_THREAD_STORAGE"] = ROOM_STORAGE
     data = json.dumps({"last_assistant_message": zprava, **navic}, ensure_ascii=False)
     p = subprocess.run([sys.executable, "-I", HOOK], input=data, capture_output=True, text=True, encoding="utf-8", env=env)
     return p.returncode, p.stdout.strip()
@@ -55,6 +61,11 @@ pripady = [
     ("obrázek v bloku kódu", pusti("```powershell\nCopy-Item a.png C:\\x\\b.png\n```")),
     ("ukázka zápisu v `…`", pusti("Vlož ho jako `![popis](<C:/cesta/soubor.png>)`.")),
     ("kotva a mailto", pusti("[nahoru](#zacatek), [mail](mailto:a@b.cz)")),
+    ("jméno vedle vloženého obrázku", pusti(f"Návrh A (`navrh a.png`):\n\n![A](<{OBRAZEK}>)")),
+    ("soubory webového projektu", pusti("Změnil jsem `public/favicon.svg`, `app/og-image.png` a `src/logo.png`.")),
+    ("blok kódu s ~~~", pusti("~~~\ncp a.png b.png\n~~~")),
+    ("HTML a adresa bez https", pusti('<img src="navrh.png"> a example.com/a.png')),
+    ("obrázek ve složce vlákna pod tmp", pusti(f"![b](<{DOCASNY}>)", ROOM_STORAGE=os.path.dirname(DOCASNY))),
     # mimo Cloudroom a podruhé pustí
     ("mimo Cloudroom pustí", pusti("Snímek `e6.png`.", cloudroom=False)),
     ("podruhé pustí (stop_hook_active)", pusti("Snímek `e6.png`.", stop_hook_active=True)),
@@ -65,9 +76,6 @@ kod, out = spust("Snímek `e6.png` a `C:\\x\\y.png`.")
 duvod = json.loads(out)["reason"] if out else ""
 pripady.append(("důvod jmenuje nálezy a návod", "`e6.png`" in duvod and "ROOM_THREAD_STORAGE" in duvod and "![popis]" in duvod))
 
-for cesta in (OBRAZEK,):
-    os.remove(cesta)
-os.rmdir(ULOZISTE)
 chyby = [n for n, ok in pripady if not ok]
 for n, ok in pripady:
     print(("OK  " if ok else "CHYBA ") + n)

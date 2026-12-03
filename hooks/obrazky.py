@@ -14,10 +14,12 @@ import re
 import sys
 from urllib.parse import unquote
 
-KOD = re.compile(r"```.*?(```|\Z)", re.S)
+KOD = re.compile(r"(```|~~~).*?(\1|\Z)", re.S)
 UKAZKA = re.compile(r"`[^`\n]*\]\([^`\n]*`")  # ukázka zápisu odkazu v `…`, ne skutečný odkaz
 ODKAZ = re.compile(r"(!?)\[[^\]\n]*\]\(\s*(<[^>\n]*>|[^)\s]+)[^)\n]*\)")
-SOUBOR = re.compile(r"[\w\\/:.\-]*[\w\-]\.(?:png|jpe?g|gif|webp|svg|pdf)\b", re.I)
+SOUBOR = re.compile(r"[\w\\/:.\-]*[\w\-]\.(?:png|jpe?g|gif|webp|pdf)\b", re.I)  # bez svg: skoro vždy soubor v kódu
+KODOVE = re.compile(r"^(?:\./)?(?:public|src|app|assets|static|images?|img|icons?)/", re.I)  # soubor webového projektu
+WEB = re.compile(r"(?:https?://|www\.)\S+|\b[\w-]+(?:\.[\w-]+)+/\S+|<img\b[^>]*>")  # adresa bez https:// a HTML značka
 DOCASNE = re.compile(r"[\\/](?:temp|tmp|worktrees)[\\/]", re.I)
 MAX = 5  # tolik nálezů stačí agentovi ukázat
 
@@ -26,7 +28,7 @@ DUVOD = (
     "Cloudroom zobrazí jen obrázek vložený jako `![popis](<C:/absolutní/cesta/soubor.png>)` a otevře jen odkaz "
     "`[název](<C:/absolutní/cesta>)`, vždy s lomítky `/` a na soubor, který existuje; v cloudu `![popis](</code/…>)`. "
     "Obrázky zkopíruj do složky vlákna (proměnná ROOM_THREAD_STORAGE), Temp a worktree se mažou. Napiš teď jen krátký "
-    "doplněk: každý obrázek, který má uživatel vidět, vlož jednou, soubory jako odkaz; tabulku neopakuj. Pokud jde "
+    "doplněk: každý obrázek, který má uživatel vidět, vlož jednou, soubory jako odkaz; závěrečnou tabulku stylu, máš-li ji, dej na konec. Pokud jde "
     "jen o soubor v kódu, který uživatel vidět nemá, napiš jen „Obrázky nejsou potřeba.“"
 )
 
@@ -35,6 +37,16 @@ def misto(cesta):
     """Kam vede místní cesta z odkazu: bez `<>`, `%20`, kotvy `#…` a čísla řádku `:12`."""
     cesta = unquote(cesta.strip("<>").strip()).split("#")[0]
     return re.sub(r"(:\d+){1,2}$", "", cesta)
+
+
+def v_slozce_vlakna(cesta):
+    """Složka vlákna (ROOM_THREAD_STORAGE) se nemaže, i kdyby ležela pod /tmp."""
+    slozka = os.environ.get("ROOM_THREAD_STORAGE", "").replace("\\", "/").rstrip("/").lower()
+    return bool(slozka) and cesta.replace("\\", "/").lower().startswith(slozka + "/")
+
+
+def jmeno(cesta):
+    return os.path.basename(cesta.replace("\\", "/")).lower()
 
 
 def nalezy(text):
@@ -51,11 +63,13 @@ def nalezy(text):
             vysledek.append(f"`{cesta}` (zpětná lomítka)")
         elif not os.path.exists(cesta):
             vysledek.append(f"`{cesta}` (soubor neexistuje)")
-        elif obrazek and DOCASNE.search(cesta):
+        elif obrazek and DOCASNE.search(cesta) and not v_slozce_vlakna(cesta):
             vysledek.append(f"`{cesta}` (dočasná složka)")
-    zbytek = ODKAZ.sub("", text)
-    zbytek = re.sub(r"https?://\S+", "", zbytek)
-    vysledek += [f"`{s}` (jen název nebo cesta v textu)" for s in dict.fromkeys(SOUBOR.findall(zbytek))]
+    vlozene = {jmeno(misto(c)) for _, c in ODKAZ.findall(text)}  # jméno vedle vloženého obrázku nevadí
+    zbytek = WEB.sub("", ODKAZ.sub("", text))
+    for s in dict.fromkeys(SOUBOR.findall(zbytek)):
+        if not any(v.endswith(jmeno(s)) for v in vlozene) and not KODOVE.match(s):  # endswith: jméno s mezerou
+            vysledek.append(f"`{s}` (jen název nebo cesta v textu)")
     return vysledek
 
 
