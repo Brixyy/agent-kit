@@ -442,7 +442,9 @@ PRIPADY = [
         CTENI + " $X", CTENI + " sql $X", CTENI + " `id`", CTENI + " sh", CTENI + " sql extra", CTENI + " ",
         CTENI + "  sql", "sudo -u root /opt/elyon/cteni.sh sql", "sudo /opt/elyon/cteni.sh sql",
         "sudo -u elyon /opt/elyon/zapis.sh sql", "sudo -u elyon /opt/elyon/cteni.shx sql",
-        "sudo -u elyon /opt/elyon/cteni.sh SQL", " " + CTENI + " sql")],
+        "sudo -u elyon /opt/elyon/cteni.sh SQL", " " + CTENI + " sql",
+        # Jiný uživatel a složka (dřívější název před přejmenováním, Brixyy/agent-kit#193) neprojde.
+        "sudo -u jiny /opt/jiny/cteni.sh sql", "sudo -u jiny /opt/elyon/cteni.sh sql", "sudo -u elyon /opt/jiny/cteni.sh sql")],
     (SSH + f' vps "{CTENI} sql" < dotaz.sql', "deny"),
     (SSH + f" -t vps '{CTENI} sql' < dotaz.sql", "deny"),
     (SSH + f" root@vps '{CTENI} sql' < dotaz.sql", "deny"),
@@ -1004,6 +1006,16 @@ _mrtvy("auto_mrtvy_ceka", 2 * HODINA_MS)
 ROOM_ODPOVEDI[("loop", "show", "auto_mrtvy_ceka")]["nextRunAt"] = int(time.time() * 1000) + HODINA_MS
 _mrtvy("auto_mrtvy_cron", 2 * HODINA_MS)
 ROOM_ODPOVEDI[("loop", "show", "auto_mrtvy_cron")]["trigger"] = {"triggerType": "cron"}
+_mrtvy("auto_mrtvy_jiny_beh", 2 * HODINA_MS)  # poslední běh v seznamu není poslední běh Loopu
+ROOM_ODPOVEDI[("loop", "runs", "auto_mrtvy_jiny_beh")]["runs"][0]["startedAt"] -= 5000
+_mrtvy("auto_mrtvy_bez_konce", 2 * HODINA_MS)
+del ROOM_ODPOVEDI[("loop", "runs", "auto_mrtvy_bez_konce")]["runs"][0]["finishedAt"]
+_mrtvy("auto_mrtvy_konec_text", 2 * HODINA_MS)
+_beh = ROOM_ODPOVEDI[("loop", "runs", "auto_mrtvy_konec_text")]["runs"][0]
+_beh["finishedAt"] = str(_beh["finishedAt"])
+_mrtvy("auto_mrtvy_konec_desetinny", 2 * HODINA_MS)
+_beh = ROOM_ODPOVEDI[("loop", "runs", "auto_mrtvy_konec_desetinny")]["runs"][0]
+_beh["finishedAt"] = float(_beh["finishedAt"])
 room_nedostupny = False
 
 
@@ -1041,6 +1053,10 @@ ROOM_PRIPADY = [
     ("room-cli loop delete auto_mrtvy_bez_behu --project p --yes", False, "deny"),
     ("room-cli loop delete auto_mrtvy_ceka --project p --yes", False, "deny"),
     ("room-cli loop delete auto_mrtvy_cron --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_mrtvy_jiny_beh --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_mrtvy_bez_konce --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_mrtvy_konec_text --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_mrtvy_konec_desetinny --project p --yes", False, "deny"),
     ("room-cli loop delete auto_mrtvy auto_mrtvy_cerstvy --project p --yes", False, "deny"),
     ("room-cli loop delete cl_hotovy --yes", False, "PROJDE"),
     ("room-cli loop delete cl_selhal --yes", False, "deny"),
