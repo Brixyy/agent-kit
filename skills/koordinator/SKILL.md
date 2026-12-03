@@ -1,6 +1,6 @@
 ---
 name: koordinator
-description: Hlavní koordinační vlákno projektu – odpracovává zásobník úkolů podle priority, deleguje samostatné kroky do pod-vláken, hlídá PR do sloučení, nasazuje, ověřuje a archivuje hotová vlákna. Použij, když uživatel řekne „rozjeď projekt“, „!start“, „koordinuj“, „koordinátor“ nebo „odpracuj zásobník“, a také když hlavní vlákno rozděluje práci do pod-vláken.
+description: Hlavní koordinační vlákno projektu – odpracovává zásobník úkolů podle priority, deleguje samostatné kroky do pod-vláken, hlídá PR do sloučení, nasazuje, ověřuje a archivuje hotová vlákna. Použij, když uživatel řekne „rozjeď projekt“, „!den“, „koordinuj“, „koordinátor“ nebo „odpracuj zásobník“, a také když hlavní vlákno rozděluje práci do pod-vláken.
 user-invocable: false
 ---
 
