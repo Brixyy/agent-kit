@@ -1,4 +1,4 @@
-"""Stop: delší závěrečná zpráva musí končit tabulkou s řádky ✅ Výsledek, 👉 Na tobě, 💡 Příležitost a ⏳ Dělám dál; buňka nejvýš BUNKA znaků (output style `pro-tebe`).
+"""Stop: delší závěrečná zpráva musí končit tabulkou s řádky ✅ Výsledek, 👉 Na tobě, 💡 Příležitost a ⏳ Dělám dál (volitelně 📦 Archivace); buňka nejvýš BUNKA znaků (output style `pro-tebe`).
 
 Uživatel 14. 11. 2026 (Brixyy/agent-kit#31): v session je moc obsahu a část „pro mě“ zapadne.
 Jen když je zapnutý styl STYL: zprávu delší než LIMIT znaků bez těchto řádků na konci vrátí jednou agentovi,
@@ -12,9 +12,10 @@ import os
 import sys
 
 LIMIT = 500  # kratší odpověď (krátká otázka, potvrzení) tabulku na konci nepotřebuje
-KONEC = 6  # tolik posledních neprázdných řádků se hledá (záhlaví, oddělovač, ✅, 👉, 💡, ⏳)
+KONEC = 7  # tolik posledních neprázdných řádků se hledá (záhlaví, oddělovač, ✅, 👉, 💡, ⏳, volitelně 📦)
 BUNKA = 250  # nejdelší text buňky; uživatel čte jen tabulku, chce v ní krátké věty (2. 12. 2026)
 ZNAKY = ("✅", "👉", "💡", "⏳")
+ARCHIVACE = "📦"  # volitelný pátý řádek: hotové hlavní vlákno jde archivovat (3. 12. 2026)
 STYL = "agent-kit:Pro tebe"  # hodnota outputStyle; jinde (cloudové rutiny, jiný styl) hook nic nevynucuje
 
 DUVOD = (
@@ -66,11 +67,11 @@ def ma_ramecek(text):
 
 
 def dlouha_bunka(text):
-    """Má některý řádek závěrečné tabulky (✅ 👉 💡 ⏳) text delší než BUNKA?"""
+    """Má některý řádek závěrečné tabulky (✅ 👉 💡 ⏳ 📦) text delší než BUNKA?"""
     radky = [r.strip() for r in text.splitlines() if r.strip()][-KONEC:]
     for r in radky:
         bunky = [b.strip() for b in r.strip("|").split("|")]
-        if len(bunky) >= 2 and bunky[0].lstrip("* ").startswith(ZNAKY) and len("|".join(bunky[1:])) > BUNKA:
+        if len(bunky) >= 2 and bunky[0].lstrip("* ").startswith(ZNAKY + (ARCHIVACE,)) and len("|".join(bunky[1:])) > BUNKA:
             return True
     return False
 

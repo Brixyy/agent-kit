@@ -64,6 +64,8 @@ pripady = [
                                               "| ✅ **Výsledek** | hotovo |\n| 👉 **Na tobě** | nic |\n| ⏳ **Dělám dál** | nic |"})),
     ("bez řádku Výsledek se vrátí", blokuje({"last_assistant_message": DLOUHY + "\n\n| | |\n|---|---|\n"
                                            "| 👉 **Na tobě** | nic |\n| 💡 **Příležitost** | nic |\n| ⏳ **Dělám dál** | nic |"})),
+    ("pátý řádek Archivace projde", pusti({"last_assistant_message": DLOUHY + "\n\n" + TABULKA + "\n| 📦 **Archivace** | doporučeno |"})),
+    ("dlouhá buňka Archivace se vrátí", blokuje({"last_assistant_message": DLOUHY + "\n\n" + TABULKA + "\n| 📦 **Archivace** | " + "x" * 260 + " |"})),
     ("dlouhá buňka se vrátí", blokuje({"last_assistant_message": DLOUHY + "\n\n" + TABULKA.replace("schval PR", "x" * 260)})),
     ("buňka do limitu projde", pusti({"last_assistant_message": DLOUHY + "\n\n" + TABULKA.replace("schval PR", "x" * 240)})),
     ("jen 👉 bez Dělám dál se vrátí", blokuje({"last_assistant_message": DLOUHY + "\n\n| | |\n|---|---|\n| ✅ **Výsledek** | hotovo |\n| 👉 **Na tobě** | nic |"})),
