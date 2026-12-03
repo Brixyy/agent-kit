@@ -1181,6 +1181,45 @@ for prikaz, nedostupny, ocekavano in ROOM_PRIPADY:
     skutecne = v_procesu(bash(prikaz))
     zapis(skutecne == ocekavano, skutecne.ljust(7) + prikaz + (" (Cloudroom nedostupný)" if nedostupny else ""))
 room_nedostupny = False
+
+
+# loop show je jeden dotaz (Brixyy/agent-kit#201): záložní dotaz bez --project místní Loop nikdy nenajde (živé room-cli
+# „Missing required option --project“). Bez známého projektu se najde jen cloudový Loop; místní znamená souhlas.
+def _dotazy_loop_show(id_loopu, projekt, prostredi_projekt):
+    dotazy = []
+    pojistka._room_cli_json = lambda argumenty: dotazy.append(argumenty) or _room_cli_json(argumenty)
+    puvodni = os.environ.pop("ROOM_PROJECT_ID", None)
+    if prostredi_projekt:
+        os.environ["ROOM_PROJECT_ID"] = prostredi_projekt
+    try:
+        return pojistka._loop_show(id_loopu, projekt), dotazy
+    finally:
+        os.environ.pop("ROOM_PROJECT_ID", None)
+        if puvodni is not None:
+            os.environ["ROOM_PROJECT_ID"] = puvodni
+        pojistka._room_cli_json = _room_cli_json
+
+
+for id_loopu, projekt, prostredi_projekt, nalezen, dotaz in [
+    ("auto_hotovy", "p", None, True, ["loop", "show", "auto_hotovy", "--project", "p"]),
+    ("auto_neexistuje", "p", None, False, ["loop", "show", "auto_neexistuje", "--project", "p"]),
+    ("auto_hotovy", None, "proj_test", True, ["loop", "show", "auto_hotovy", "--project", "proj_test"]),
+    ("auto_hotovy", "$ROOM_PROJECT_ID", "proj_test", True, ["loop", "show", "auto_hotovy", "--project", "proj_test"]),
+    ("auto_hotovy", None, None, False, ["loop", "show", "auto_hotovy"]),
+    ("cl_hotovy", None, None, True, ["loop", "show", "cl_hotovy"]),
+    ("cl_hotovy", "p", None, True, ["loop", "show", "cl_hotovy", "--project", "p"]),
+]:
+    loop, dotazy = _dotazy_loop_show(id_loopu, projekt, prostredi_projekt)
+    zapis((loop is not None) == nalezen and dotazy == [dotaz],
+          f"loop show {id_loopu} (projekt {projekt}, prostředí {prostredi_projekt}): {dotazy}")
+for prikaz, ocekavano in [("room-cli loop delete cl_hotovy --yes", "PROJDE"),
+                          ("room-cli loop delete auto_hotovy --yes", "deny")]:
+    puvodni = os.environ.pop("ROOM_PROJECT_ID")
+    try:
+        skutecne = v_procesu(bash(prikaz))
+    finally:
+        os.environ["ROOM_PROJECT_ID"] = puvodni
+    zapis(skutecne == ocekavano, skutecne.ljust(7) + prikaz + " (bez ROOM_PROJECT_ID)")
 print(f"rozbor v jednom procesu: {time.time() - zacatek:.1f} s")
 
 
