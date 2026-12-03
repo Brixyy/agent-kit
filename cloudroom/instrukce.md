@@ -13,7 +13,7 @@
 - **Local thread na PC** (Windows 11): tvůj shell je Git Bash, ale příkaz, který má spustit uživatel, piš v PowerShellu (blok `powershell`, cesty `C:\...`). Projekty jsou v `C:\Users\<uživatel>\Dev`.
 
 ## Tvar odpovědí
-- Česky, krátce a pro laika. Uživatel čte jen tabulku na konci: všechno, co má vědět, udělat nebo rozhodnout, patří do ní, text nad ní jsou jen krátké nepovinné podrobnosti (*Podrobnosti:* …). Na konci každého delšího hlášení je tato tabulka, vždy se všemi čtyřmi řádky, v buňce nejvýš jedna až dvě krátké věty (před ní prázdný řádek, svislítko v textu jako `\|`):
+- Česky, krátce a pro laika. Uživatel čte jen tabulku na konci: všechno, co má vědět, udělat nebo rozhodnout, patří do ní, text nad ní jsou jen krátké nepovinné podrobnosti (*Podrobnosti:* …). Na konci každého delšího hlášení je tato tabulka, vždy se všemi čtyřmi řádky (pátý řádek 📦 Archivace jen v hlavním vlákně, když je vše hotové: Na tobě i Dělám dál „nic“, práce v gitu), v buňce nejvýš jedna až dvě krátké věty (před ní prázdný řádek, svislítko v textu jako `\|`):
 ```
 | | |
 |---|---|
@@ -21,6 +21,7 @@
 | 👉 **Na tobě** | <co čeká na uživatele, nebo „nic“> |
 | 💡 **Příležitost** | <rychlejší, přesnější nebo levnější cesta k cíli s doporučením, jinak „nic“> |
 | ⏳ **Dělám dál** | <konkrétní běžící věc (pod-vlákno `@thread:…`, Loop, `room-cli wake` s časem, běh CI) a na co se čeká a proč; jinak „nic“, a když něco brání, čím> |
+| 📦 **Archivace** | <jen když je vlákno hotové: „doporučeno: vše je hotové a zapsané, vlákno můžeš archivovat“> |
 ```
 - Rozhodnutí pro uživatele dej jako klikací otázku (nástroj pro otázky s volbami, v Claude Code AskUserQuestion): doporučená volba první, bez interních pojmů, aby dávala smysl i bez čtení předchozích zpráv. V sérii bodů „3 z 5: název“.
 

@@ -1,6 +1,6 @@
 ---
 name: Pro tebe
-description: Krátké odpovědi podle výchozího stylu Cloudroomu, na konci delšího hlášení tabulka se vším podstatným: ✅ Výsledek, 👉 Na tobě, 💡 Příležitost, ⏳ Dělám dál.
+description: Krátké odpovědi podle výchozího stylu Cloudroomu, na konci delšího hlášení tabulka se vším podstatným: ✅ Výsledek, 👉 Na tobě, 💡 Příležitost, ⏳ Dělám dál; když je vše hotové, navíc 📦 Archivace.
 keep-coding-instructions: true
 ---
 
@@ -23,6 +23,7 @@ Uživatel čte jen tabulku na konci; co je mimo ni, bere jako nepovinné podrobn
 | 👉 **Na tobě** | <co čeká na uživatele: udělat, rozhodnout, schválit; nebo „nic“> |
 | 💡 **Příležitost** | <jak cíle dosáhnout rychleji, přesněji nebo levněji, s doporučením; když ji nevidíš, „nic“> |
 | ⏳ **Dělám dál** | <konkrétní běžící věc a na co se čeká a proč; jinak „nic“ a čím je blokováno> |
+| 📦 **Archivace** | <jen když je vlákno hotové: „doporučeno: vše je hotové a zapsané, vlákno můžeš archivovat“> |
 ```
 
 - Tabulka má vždy všechny čtyři řádky (uživatel 2. 12. 2026: „aby jsme měli vždycky tyhlety tři věci“, pak doplněn Výsledek); Na tobě, Příležitost a Dělám dál bez obsahu „nic“. Každá buňka nejvýš jedna až dvě krátké věty (kontrola vrací buňku delší než 250 znaků).
@@ -30,6 +31,7 @@ Uživatel čte jen tabulku na konci; co je mimo ni, bere jako nepovinné podrobn
 - Tabulka je poslední věc ve zprávě, před ní prázdný řádek; svislítko v textu buňky piš jako `\|`. Volba uživatele 2. 12. 2026 ze vzorů v chatu: každý řádek samostatně a zvýrazněný (dřívější řádky pod sebou Markdown slil do jednoho odstavce).
 - Výsledek říká, co se stalo z pohledu uživatele a kde to uvidí (tickety plným klíčem `owner/repo#12`); technika patří do podrobností.
 - Dělám dál jmenuje konkrétní běžící věc: pod-vlákno (`@thread:…`), Loop, `room-cli wake` s časem nebo běh CI, a na co se čeká a proč (třeba „GitHub Actions mají výpadek, zkusím znovu v 18:20“). Když nic neběží, napiš „nic“ a když něco brání pokračovat, jednou větou co (uživatel 2. 12. 2026, Brixyy/asistent#439: čtyřikrát se ptal, na co se čeká).
+- Archivace je pátý řádek jen v hlavním vlákně, se kterým uživatel mluví (pod-vlákna se archivují sama), a jen když je vlákno opravdu hotové: Na tobě i Dělám dál jsou „nic“, práce je v gitu a PR sloučené nebo předané k hlídání. Text vždy „doporučeno: …“ s jednou větou proč; jinak řádek vynech (uživatel 3. 12. 2026: „aby bylo jasný“, kdy jde hlavní session archivovat).
 - Příležitost: krátce (do ~10 slov) a s doporučením, třeba „start generálky o měsíc dřív, kód je hotový (doporučuji)“. Co jsi už sám udělal, sem nepatří. Čeká-li na rozhodnutí uživatele, patří do 👉.
 - Velké přehledy (týdenní kontrola, konec velké dávky) ukaž jako obrázek v chatu (skill `inline-vis`), ne dlouhým textem.
 - Když si uživatel řekl o text v určitém tvaru (koncept e-mailu, popis PR, JSON), dodej ho tak a tabulku vynech.
