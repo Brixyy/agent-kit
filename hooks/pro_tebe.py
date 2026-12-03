@@ -1,4 +1,4 @@
-"""Stop: delší závěrečná zpráva musí končit tabulkou s řádky ✅ Výsledek, 👉 Na tobě, 💡 Příležitost a ⏳ Dělám dál (volitelně 📦 Archivace); buňka nejvýš BUNKA znaků (output style `pro-tebe`).
+"""Stop: delší závěrečná zpráva musí končit tabulkou s řádky ✅ Výsledek, 👉 Na tobě, 💡 Příležitost, ⏳ Dělám dál a 📦 Archivace; buňka nejvýš BUNKA znaků (output style `pro-tebe`).
 
 Uživatel 14. 11. 2026 (Brixyy/agent-kit#31): v session je moc obsahu a část „pro mě“ zapadne.
 Jen když je zapnutý styl STYL: zprávu delší než LIMIT znaků bez těchto řádků na konci vrátí jednou agentovi,
@@ -12,21 +12,21 @@ import os
 import sys
 
 LIMIT = 500  # kratší odpověď (krátká otázka, potvrzení) tabulku na konci nepotřebuje
-KONEC = 7  # tolik posledních neprázdných řádků se hledá (záhlaví, oddělovač, ✅, 👉, 💡, ⏳, volitelně 📦)
+KONEC = 7  # tolik posledních neprázdných řádků se hledá (záhlaví, oddělovač, ✅, 👉, 💡, ⏳, 📦)
 BUNKA = 250  # nejdelší text buňky; uživatel čte jen tabulku, chce v ní krátké věty (2. 12. 2026)
-ZNAKY = ("✅", "👉", "💡", "⏳")
-ARCHIVACE = "📦"  # volitelný pátý řádek: hotové hlavní vlákno jde archivovat (3. 12. 2026)
+ZNAKY = ("✅", "👉", "💡", "⏳", "📦")  # 📦 Archivace vždy „ano/ne + proč“ (uživatel 3. 12. 2026: řádek často chyběl)
 STYL = "agent-kit:Pro tebe"  # hodnota outputStyle; jinde (cloudové rutiny, jiný styl) hook nic nevynucuje
 
 DUVOD = (
     "Závěrečná zpráva nekončí tabulkou stylu. Napiš teď jen krátký doplněk: prázdný řádek, záhlaví `| | |` "
     "a `|---|---|`, pak řádky `| ✅ **Výsledek** | … |` (co se stalo a kde to uvidí), `| 👉 **Na tobě** | … |` (co čeká na uživatele, nebo „nic“), "
-    "`| 💡 **Příležitost** | … |` (nebo „nic“) a `| ⏳ **Dělám dál** | … |` (konkrétní běžící věc a na co se čeká, nebo „nic“). Každá buňka nejvýš dvě krátké "
+    "`| 💡 **Příležitost** | … |` (nebo „nic“), `| ⏳ **Dělám dál** | … |` (konkrétní běžící věc a na co se čeká, nebo „nic“) a "
+    "`| 📦 **Archivace** | … |` („ano: <proč>“, nebo „ne: <co ještě chybí>“). Každá buňka nejvýš dvě krátké "
     "věty. Shrň do buněk vše, co má uživatel vědět; podrobnosti nad tabulkou neopakuj. Nic dalšího nedělej."
 )
 DUVOD_DELKA = (
     "Buňka závěrečné tabulky je delší než " + str(BUNKA) + " znaků. Napiš teď jen tabulku znovu (záhlaví `| | |`, "
-    "`|---|---|` a řádky ✅ Výsledek, 👉 Na tobě, 💡 Příležitost, ⏳ Dělám dál), každou buňku nejvýš dvěma krátkými "
+    "`|---|---|` a řádky ✅ Výsledek, 👉 Na tobě, 💡 Příležitost, ⏳ Dělám dál, 📦 Archivace), každou buňku nejvýš dvěma krátkými "
     "větami. Nic dalšího nedělej."
 )
 
@@ -71,7 +71,7 @@ def dlouha_bunka(text):
     radky = [r.strip() for r in text.splitlines() if r.strip()][-KONEC:]
     for r in radky:
         bunky = [b.strip() for b in r.strip("|").split("|")]
-        if len(bunky) >= 2 and bunky[0].lstrip("* ").startswith(ZNAKY + (ARCHIVACE,)) and len("|".join(bunky[1:])) > BUNKA:
+        if len(bunky) >= 2 and bunky[0].lstrip("* ").startswith(ZNAKY) and len("|".join(bunky[1:])) > BUNKA:
             return True
     return False
 
