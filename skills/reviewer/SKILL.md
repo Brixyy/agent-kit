@@ -13,9 +13,9 @@ Cloudroom nativní subagenty nespouští. Review je proto samostatné vlákno, k
 2. Napiš soubor zadání do `$ROOM_THREAD_STORAGE`: nejdřív řádky `PR: <owner/repo#č>`, `Ticket: <owner/repo#č>` a `Kolo: 1` (u opakovaného kola `Kolo: 2` a nálezy z minula), pod ně celou sekci „Zadání“ (bez nadpisu). Do zadání nedávej svůj souhrn ani závěr, jen odkazy.
 3. Spusť:
    ```
-   room-cli thread spawn --parent-self --project "$ROOM_PROJECT_ID" --new-environment worktree --base-branch origin/<větev-PR> <provider, model a úsilí reviewera> --title "review PR #<č>" --prompt-file <soubor>
+   room-cli thread spawn --parent-self --project "$ROOM_PROJECT_ID" --new-environment worktree --base-branch origin/<větev-PR> <provider, model a úsilí reviewera> --title "Review PR #<č>" --prompt-file <soubor>
    ```
-   Název vlákna přesně `review PR #<č>`, bez dalších slov. Větev PR musí být pushnutá, jinak by vlákno běželo nad hlavní větví a nic z PR by neviděl. Provider, model a úsilí (`--reasoning-level`) reviewera určuje jediné místo: `global/podrobnosti/orchestrace.md`, Volba modelů, řádek Review. Když zvolený model nejde (chybí přihlášení, došel limit), použij zálohu podle téhož řádku a napiš to do výsledku. Spawn nemá režim jen pro čtení, „jen čti“ drží text zadání.
+   Název vlákna přesně `Review PR #<č>`, bez dalších slov. Větev PR musí být pushnutá, jinak by vlákno běželo nad hlavní větví a nic z PR by neviděl. Provider, model a úsilí (`--reasoning-level`) reviewera určuje jediné místo: `global/podrobnosti/orchestrace.md`, Volba modelů, řádek Review. Když zvolený model nejde (chybí přihlášení, došel limit), použij zálohu podle téhož řádku a napiš to do výsledku. Spawn nemá režim jen pro čtení, „jen čti“ drží text zadání.
 4. Ukonči tah, Cloudroom tě vzbudí, až review doběhne. Výsledek: `room-cli thread output <id>`. Pak vlákno archivuj: `room-cli thread archive <id>`.
 5. Nálezy oprav nebo je výslovně uveď v PR. Opakované kolo podle `prace-workflow`, Review po opravách.
 
