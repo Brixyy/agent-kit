@@ -13,7 +13,7 @@ Cloudroom nativní subagenty nespouští. Ověření je proto samostatné **Loca
 2. Napiš soubor zadání do `$ROOM_THREAD_STORAGE`: řádky `Adresa:`, `Co se změnilo:`, `Co má uživatel vidět:` a `Stránky:`, pod ně celou sekci „Zadání“ (bez nadpisu).
 3. Spusť:
    ```
-   room-cli thread spawn --parent-self --project "$ROOM_PROJECT_ID" --machine local --provider claude-code --model claude-sonnet-5-5 --reasoning-level medium --title "ověření UI #<č PR>" --prompt-file <soubor>
+   room-cli thread spawn --parent-self --project "$ROOM_PROJECT_ID" --machine local --provider claude-code --model claude-sonnet-5-5 --reasoning-level medium --title "ověření UI #<č>" --prompt-file <soubor>
    ```
    Spawn nemá režim jen pro čtení, „nic neměň“ drží text zadání.
 4. Ukonči tah, Cloudroom tě vzbudí. Výsledek: `room-cli thread output <id>`, snímky podle cest v hlášení. Vlákno archivuj: `room-cli thread archive <id>`.
