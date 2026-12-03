@@ -21,7 +21,7 @@ Obecný postup pro všechny projekty. **Projektová část je v `KOORDINACE.md` 
 - **Rozhodnutí pro uživatele hlas hned** klikací otázkou, víc rozhodnutí jako sérii „1 z N“ (styl `Pro tebe`).
 
 ## Delegace
-- `room-cli thread spawn --parent-self --project "$ROOM_PROJECT_ID" --new-environment worktree --provider P --model M --title "<č>: <název>" --prompt-file <zadání>`; provider, model a úsilí podle `podrobnosti/orchestrace.md`, Volba modelů; zadání česky, úplné, podle šablony níže, soubor do `$ROOM_THREAD_STORAGE`.
+- `room-cli thread spawn --parent-self --project "$ROOM_PROJECT_ID" --new-environment worktree --provider P --model M --title "#<č> <2–3 slova>" --prompt-file <zadání>`; provider, model a úsilí podle `podrobnosti/orchestrace.md`, Volba modelů; zadání česky, úplné, podle šablony níže, soubor do `$ROOM_THREAD_STORAGE`.
 - **5 a více dětí nebo těžký build:** místo `--new-environment worktree` použij `--machine cloud --base-branch <pushnutá větev>` (model stejně); Local děti sdílejí CPU uživatele. Strop v `KOORDINACE.md` proto zvlášť pro Local a Cloud.
 - Dva zapisující agenti nikdy nemění tytéž soubory. Drobnosti s nízkým rizikem jdou jednomu vláknu do jednoho PR (`podrobnosti/cekani-a-rychlost.md`, „Drobnosti v jednom PR“).
 - **Těžké úlohy jen v CI** (`podrobnosti/cekani-a-rychlost.md`, „Těžké testy při souběžných sessions jen v CI“): do zadání napiš, co smí vlákno pustit lokálně a co nechá na CI.
