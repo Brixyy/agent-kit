@@ -17,6 +17,7 @@ Kontroly úměrné změně: během práce rychlé a cílené, celá sada v CI po
   - **Vrstvy:** rychlé jednotkové testy (celá sada cílí do ~5 minut, i když na PR běží jen dotčená část); pomalé a e2e jen na kritické cesty. Nestabilní test se opraví, nikdy se neopakuje (viz Levné CI, bod 5).
   - **Čas v testech:** test nesmí záviset na dnešním datu ani hodinách. Kód dostane „teď“ parametrem (nebo test nastaví hodiny, např. `vi.setSystemTime`, `freezegun`) a test s datem účinnosti zkouší obě strany hranice. Pevné datum, které jednou proběhne, z testu udělá časovanou bombu: 1. 12. 2026 tak současně zčervenalo CI Elyonu (3 testy brány, `live_dsr_from`) a hubu (4 testy spotřeby od 26. 11., Brixyy/hub#318), takže nešlo sloučit ani bezpečnostní opravy (audit portfolia 2026-12-01).
   - **Zbytečný test poznáš tak,** že nikdy nepadl a totéž hlídá jiný test, testuje mock místo kódu, nebo jen zdvojuje kontrolu typů či lintu. Takový test smaž (s důvodem v PR).
+  - **Revize celé sady** (zbytečné a pomalé testy, cena CI, rozdělit sadu, nebo ne): skill `revize-testu`.
 
 ## Levné CI
 Uživatel 21. 11. 2026 (Brixyy/asistent#300): placené runnery stály v listopadu ~29,55 $ za 21 dní a mířily k ~65 $/měsíc. Minuty nežraly testy samotné, ale opakování: běh na každý mezikrokový push (11 % minut na zrušené běhy), průměrně 2 běhy na PR a nové testování stejného kódu po sloučení (35 % minut). Testy přitom chytají skutečnou chybu zhruba v 1 z 13 PR, proto se **pokrytí nesnižuje, odstraňuje se jen opakování**:
