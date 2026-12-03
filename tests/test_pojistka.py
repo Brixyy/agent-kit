@@ -1024,8 +1024,8 @@ def _room_cli_json(argumenty, cas=2):
         return None
     if argumenty[0] == "loop" and "--project" not in argumenty and argumenty[2].startswith("auto_"):
         return None  # místní Loop se bez --project nenajde
-    if "--project" in argumenty and "$" in argumenty[argumenty.index("--project") + 1]:
-        return None  # nerozvinutá proměnná není projekt (Brixyy/agent-kit#155)
+    if "--project" in argumenty and "$" in argumenty[argumenty.index("--project") + 1] and argumenty[2].startswith("auto_"):
+        return None  # nerozvinutá proměnná není projekt (#155); cloudový Loop se najde s jakýmkoli --project (#201)
     if argumenty[:2] == ["thread", "list"]:
         assert argumenty[argumenty.index("--parent-thread") + 1] == VLASTNI_VLAKNO
         return [{"id": "thr_dite"}, {"id": "thr_druhe_dite"}]
@@ -1068,6 +1068,7 @@ ROOM_PRIPADY = [
     ("room-cli loop delete auto_hotovy --project=${ROOM_PROJECT_ID} --yes", False, "PROJDE"),
     ("room-cli loop delete auto_hotovy --project $env:ROOM_PROJECT_ID --yes", False, "PROJDE"),
     ('room-cli loop delete auto_hotovy --project "$JINY_PROJEKT" --yes', False, "deny"),
+    ('room-cli loop delete cl_hotovy --project "$JINY_PROJEKT" --yes', False, "PROJDE"),
     ('room-cli loop delete auto_ceka --project "$ROOM_PROJECT_ID" --yes', False, "deny"),
     # Jednorázový Loop (budík) vlastního vlákna nebo dítěte jde smazat i neproběhlý: koordinátor ho před
     # archivací dítěte převádí na samostatnou kontrolu (Brixyy/agent-kit#155). Cizí a opakovaný chce souhlas.
