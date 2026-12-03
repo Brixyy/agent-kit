@@ -63,7 +63,7 @@ MERGE = "gh pr " + "merge 5"
 SSH = "ss" + "h"
 PSQL = "ps" + "ql"
 ENV = "cat " + ".env"
-CTENI = "sudo -u trading /opt/trading/cteni.sh"
+CTENI = "sudo -u elyon /opt/elyon/cteni.sh"
 
 
 PRIPADY = [
@@ -114,10 +114,10 @@ PRIPADY = [
     # Force push přes +větev a vzdálené servery (audit Brixyy/agent-kit#96).
     ("git push origin +feat/x", "deny"),
     ("git push origin feat/x:feat/y", "PROJDE"),
-    (SSH + " vps 'sudo systemctl restart trading'", "deny"),
-    (SSH + ' vps "cd /opt/trading && git pull && uv sync"', "deny"),
+    (SSH + " vps 'sudo systemctl restart elyon'", "deny"),
+    (SSH + ' vps "cd /opt/elyon && git pull && uv sync"', "deny"),
     (SSH + " vps rm -rf /opt/x", "deny"),
-    (SSH + " vps 'echo x > /opt/trading/config.bak'", "deny"),
+    (SSH + " vps 'echo x > /opt/elyon/config.bak'", "deny"),
     (SSH + " vps 'psql -c \"delete from t\"'", "deny"),
     (SSH + " vps bash -s < skript.sh", "deny"),
     (SSH + " vps", "deny"),
@@ -126,10 +126,10 @@ PRIPADY = [
     (SSH + " vps 'find /tmp -name x -delete'", "deny"),
     (SSH + " vps 'curl -X POST http://127.0.0.1:8000/x'", "deny"),
     ("cd repo && " + SSH + " vps 'tail -n 50 /var/log/x.log | grep ERROR'", "PROJDE"),
-    (SSH + " vps 'sudo journalctl -u trading -n 100 --no-pager'", "PROJDE"),
-    (SSH + ' vps "systemctl status trading; df -h; free -m"', "PROJDE"),
+    (SSH + " vps 'sudo journalctl -u elyon -n 100 --no-pager'", "PROJDE"),
+    (SSH + ' vps "systemctl status elyon; df -h; free -m"', "PROJDE"),
     (SSH + " vps 'docker ps && docker logs --tail 50 app 2>&1'", "PROJDE"),
-    (SSH + " vps 'cd /opt/trading && git log -1 && ls -la > /dev/null'", "PROJDE"),
+    (SSH + " vps 'cd /opt/elyon && git log -1 && ls -la > /dev/null'", "PROJDE"),
     (SSH + " -N -L 8000:127.0.0.1:8000 vps", "PROJDE"),
     (SSH + " -T git@github.com", "PROJDE"),
     (SSH + "-keygen -t ed25519 -f klic", "PROJDE"),
@@ -183,7 +183,7 @@ PRIPADY = [
     (SSH + " vps uptime > uptime.txt", "PROJDE"),
     (SSH + " vps 'docker compose ps && docker compose logs --tail 20'", "PROJDE"),
     (SSH + " vps 'git -C /opt/app log -1'", "PROJDE"),
-    (SSH + " vps 'systemctl --no-pager status trading'", "PROJDE"),
+    (SSH + " vps 'systemctl --no-pager status elyon'", "PROJDE"),
     (SSH + " vps 'sudo -n journalctl -u x -n 50'", "PROJDE"),
     (SSH + " -p 22 vps uptime", "PROJDE"),
     ("rsync -av dist/ ./zaloha/", "PROJDE"),
@@ -440,9 +440,9 @@ PRIPADY = [
     *[(SSH + f" vps '{uvnitr}' < dotaz.sql", "deny") for uvnitr in (
         CTENI + " sql; rm x", CTENI + " sql && rm x", CTENI + " sql | sh", CTENI + " sql > /x", CTENI + " sql &",
         CTENI + " $X", CTENI + " sql $X", CTENI + " `id`", CTENI + " sh", CTENI + " sql extra", CTENI + " ",
-        CTENI + "  sql", "sudo -u root /opt/trading/cteni.sh sql", "sudo /opt/trading/cteni.sh sql",
-        "sudo -u trading /opt/trading/zapis.sh sql", "sudo -u trading /opt/trading/cteni.shx sql",
-        "sudo -u trading /opt/trading/cteni.sh SQL", " " + CTENI + " sql")],
+        CTENI + "  sql", "sudo -u root /opt/elyon/cteni.sh sql", "sudo /opt/elyon/cteni.sh sql",
+        "sudo -u elyon /opt/elyon/zapis.sh sql", "sudo -u elyon /opt/elyon/cteni.shx sql",
+        "sudo -u elyon /opt/elyon/cteni.sh SQL", " " + CTENI + " sql")],
     (SSH + f' vps "{CTENI} sql" < dotaz.sql', "deny"),
     (SSH + f" -t vps '{CTENI} sql' < dotaz.sql", "deny"),
     (SSH + f" root@vps '{CTENI} sql' < dotaz.sql", "deny"),
@@ -976,6 +976,34 @@ ROOM_ODPOVEDI = {
                                          "execution": {"mode": "agent", "targetThreadId": "thr_dite"},
                                          "nextRunAt": 9, "lastRunAt": 1, "runCount": 3},
 }
+
+
+# Mrtvý budík: jednorázový Loop, jehož běh byl přeskočen, protože cílové vlákno je archivované (Brixyy/agent-kit#199).
+# Tvar z živého room-cli loop show a loop runs (auto_0o9jm3-d-0a, 3. 12. 2026); časy v ms.
+def _mrtvy(id_loopu, pred_ms, status="skipped", duvod="target thread thr_archiv is archived", stav="skipped"):
+    zacatek = int(time.time() * 1000) - pred_ms
+    ROOM_ODPOVEDI[("loop", "show", id_loopu)] = {
+        "id": id_loopu, "projectId": "proj_test", "enabled": False, "trigger": {"triggerType": "once", "runAt": zacatek - 2000},
+        "execution": {"mode": "agent", "targetThreadId": "thr_archiv"}, "origin": "agent", "nextRunAt": None,
+        "lastRunAt": zacatek, "runCount": 1, "lastRunStatus": stav,
+        "lastError": "Paused because its thread is archived. Unarchive the thread to resume this loop."}
+    ROOM_ODPOVEDI[("loop", "runs", id_loopu)] = {"runs": [{
+        "id": "arun_1", "automationId": id_loopu, "threadId": None, "status": status, "trigger": "schedule",
+        "skipReason": duvod, "error": None, "startedAt": zacatek, "finishedAt": zacatek + 34}], "nextCursor": None}
+
+
+HODINA_MS = 60 * 60 * 1000
+_mrtvy("auto_mrtvy", 2 * HODINA_MS)
+_mrtvy("auto_mrtvy_cerstvy", 10 * 60 * 1000)
+_mrtvy("auto_mrtvy_jiny_duvod", 2 * HODINA_MS, duvod="previous run still active")
+_mrtvy("auto_mrtvy_jine_vlakno", 2 * HODINA_MS, duvod="target thread thr_jine is archived")
+_mrtvy("auto_mrtvy_selhal", 2 * HODINA_MS, status="failed", stav="failed")
+_mrtvy("auto_mrtvy_bez_behu", 2 * HODINA_MS)
+ROOM_ODPOVEDI[("loop", "runs", "auto_mrtvy_bez_behu")] = {"runs": [], "nextCursor": None}
+_mrtvy("auto_mrtvy_ceka", 2 * HODINA_MS)
+ROOM_ODPOVEDI[("loop", "show", "auto_mrtvy_ceka")]["nextRunAt"] = int(time.time() * 1000) + HODINA_MS
+_mrtvy("auto_mrtvy_cron", 2 * HODINA_MS)
+ROOM_ODPOVEDI[("loop", "show", "auto_mrtvy_cron")]["trigger"] = {"triggerType": "cron"}
 room_nedostupny = False
 
 
@@ -1002,6 +1030,18 @@ ROOM_PRIPADY = [
     ("room-cli loop delete auto_hotovy auto_ceka --project p --yes", False, "deny"),
     ("room-cli loop delete auto_hotovy --project p --yes", True, "deny"),
     ("room-cli loop delete auto_selhal --project p --yes", False, "deny"),
+    # Mrtvý budík (přeskočený kvůli archivovanému cílovému vláknu) projde až hodinu po běhu; jinak souhlas (#199).
+    ("room-cli loop delete auto_mrtvy --project p --yes", False, "PROJDE"),
+    ("room-cli loop delete auto_mrtvy --project $ROOM_PROJECT_ID --yes", False, "PROJDE"),
+    ("room-cli loop delete auto_mrtvy --project p --yes", True, "deny"),
+    ("room-cli loop delete auto_mrtvy_cerstvy --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_mrtvy_jiny_duvod --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_mrtvy_jine_vlakno --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_mrtvy_selhal --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_mrtvy_bez_behu --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_mrtvy_ceka --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_mrtvy_cron --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_mrtvy auto_mrtvy_cerstvy --project p --yes", False, "deny"),
     ("room-cli loop delete cl_hotovy --yes", False, "PROJDE"),
     ("room-cli loop delete cl_selhal --yes", False, "deny"),
     ("room-cli loop delete cl_cron --yes", False, "deny"),

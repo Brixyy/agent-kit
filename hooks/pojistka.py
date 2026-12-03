@@ -12,7 +12,9 @@ Stejně pro nástroj Edit/Write i pro zápis z terminálu (přesměrování, sed
 heredoc pro python/node/perl, Brixyy/agent-kit#162). Obsah hotového skriptu (python skript.py) pojistka nevidí.
 Potvrzení chce i správa Cloudroomu přes room-cli: Loops (create, delete; update projde), instrukce agentů,
 nastavení cloudu a pluginů a archivace cizího vlákna. Bez potvrzení projde archivace --self a vlastních dětí
-(když je nejde rozlišit, i ostatní: je vratná), smazání proběhlého jednorázového Loopu a `room-cli secret request`.
+(když je nejde rozlišit, i ostatní: je vratná), smazání proběhlého jednorázového Loopu (poslední běh uspěl,
+nebo místní mrtvý budík: přeskočený kvůli archivovanému cílovému vláknu aspoň před hodinou, #199)
+a `room-cli secret request`.
 Otevírání a vypisování souborů .env se blokuje vždy, bez možnosti potvrzení.
 Načíst je do procesu (source, --env-file) se smí; tajemství od uživatele přes `room-cli secret request`, záložně skriptem scripts/env_nastav.py.
 U produkce platí „čtení projde, ostatní chce souhlas“ (uživatel 1. 12. 2026, Brixyy/agent-kit#123, #124, #125):
@@ -155,7 +157,7 @@ SSH_VERZE = re.compile(r"ssh(\.exe)?[ \t]+-V" + SSH_ZA, re.I)
 # zápisu. Projdou přesně tyto dva tvary se vstupem jen ze souboru (< soubor) a nic dalšího:
 # žádná předpona, roura, přepínač, proměnná ani další znak shellu uvnitř ani za voláním.
 SSH_CTECI_VSTUP = re.compile(
-    r"ssh vps 'sudo -u trading /opt/trading/cteni\.sh (?P<rezim>sql|py)'[ \t]*<[ \t]*"
+    r"ssh vps 'sudo -u elyon /opt/elyon/cteni\.sh (?P<rezim>sql|py)'[ \t]*<[ \t]*"
     # Soubor jen s příponou režimu (.sql / .py), bez síťové cesty a tajných složek (.env, .ssh, .agents).
     r"(?![\w./:-]*//)(?i:(?![\w./:-]*(\.env|\.ssh|\.agents)))[\w./:-]+\.(?P=rezim)[ \t]*\Z")
 # SSH_CTECI_VSTUP smí stát jen na začátku příkazu: na začátku textu, za novým řádkem, ; nebo &&
@@ -773,6 +775,7 @@ ROOM_HODNOTA = {"--project", "--provider", "--model", "--name", "--cron", "--tim
 LOOP_SE_SOUHLASEM = {"--cron", "--webhook", "--template", "--script", "--script-file", "--jev", "--act", "--act-file"}
 CAS_ROOM_CLI_S = 2  # jeden dotaz na Cloudroom
 CAS_ROOM_CLI_CELKEM_S = 3  # všechny dotazy jednoho rozboru dohromady (rozbor má limit 6 s, vypršení by znamenalo zákaz)
+MRTVY_BUDIK_PO_MS = 60 * 60 * 1000  # mrtvý budík jde smazat bez potvrzení až hodinu po přeskočeném běhu (#199)
 _room_cli = {"konec": None, "odpovedi": {}}
 
 
@@ -834,17 +837,39 @@ def _loop_show(id_loopu, projekt):
     return loop if isinstance(loop, dict) else None
 
 
+def _mrtvy_budik(loop, id_loopu):
+    """True, jen když poslední běh místního Loopu (room-cli loop runs) byl přeskočen, protože jeho cílové vlákno
+    je archivované, a skončil aspoň před hodinou (#199). Tvar dat z živého room-cli 3. 12. 2026: běh má status
+    `skipped`, skipReason „target thread thr_… is archived“ a časy v ms; co nesedí nebo chybí, je False."""
+    vykon, projekt = loop.get("execution"), loop.get("projectId")
+    cil = vykon.get("targetThreadId") if isinstance(vykon, dict) else None
+    if not (isinstance(cil, str) and cil and isinstance(projekt, str) and projekt):
+        return False
+    behy = _room_cli_json(["loop", "runs", id_loopu, "--project", projekt, "--limit", "1"])
+    behy = behy.get("runs") if isinstance(behy, dict) else None
+    beh = behy[0] if isinstance(behy, list) and behy and isinstance(behy[0], dict) else {}
+    konec = beh.get("finishedAt")
+    return (beh.get("status") == "skipped" and beh.get("skipReason") == f"target thread {cil} is archived"
+            and beh.get("startedAt") == loop.get("lastRunAt") and type(konec) is int
+            and time.time() * 1000 - konec >= MRTVY_BUDIK_PO_MS)
+
+
 def _probehly_jednorazovy_loop(id_loopu, projekt):
-    """True, jen když Loop je jednorázový, už proběhl a poslední běh uspěl (smazat ho je úklid).
-    Místní Loop (`trigger`, camelCase) i cloudový (plochý JSON, snake_case); co nejde zjistit, je False."""
+    """True, jen když Loop je jednorázový, už nepoběží a poslední běh uspěl (smazat ho je úklid), nebo je to místní
+    mrtvý budík (poslední běh přeskočen kvůli archivovanému cílovému vláknu, aspoň před hodinou, #199).
+    Místní Loop (`trigger`, camelCase) i cloudový (plochý JSON, snake_case); co nejde zjistit, je False.
+    Cloudový Loop stav ani důvod přeskočení běhu nehlásí, mrtvý budík proto platí jen pro místní."""
     loop = _loop_show(id_loopu, projekt)
     if loop is None:
         return False
     spoust = loop.get("trigger")
     if isinstance(spoust, dict):  # místní
-        return (spoust.get("triggerType") == "once" and loop.get("nextRunAt") is None
-                and loop.get("lastRunAt") is not None and loop.get("lastRunStatus") == "succeeded"
-                and not loop.get("lastError"))
+        if not (spoust.get("triggerType") == "once" and loop.get("nextRunAt") is None
+                and loop.get("lastRunAt") is not None):
+            return False
+        if loop.get("lastRunStatus") == "succeeded":
+            return not loop.get("lastError")
+        return loop.get("lastRunStatus") == "skipped" and _mrtvy_budik(loop, id_loopu)
     return (loop.get("cron") is None and loop.get("run_at") is not None and loop.get("next_run_at") is None  # cloudový
             and loop.get("last_run_at") is not None and not loop.get("last_error") and not loop.get("failures"))
 
@@ -930,7 +955,8 @@ def room_riziko(text):
             if len(p) > 2 and not any(prom for _, prom in pozice[2:]) and all(
                     _probehly_jednorazovy_loop(i, projekt) or _budik_vlastniho_vlakna(i, projekt) for i in p[2:]):
                 continue
-            return "smazání Loopu (room-cli loop delete; proběhlý jednorázový a budík vlastního vlákna či dítěte projdou)"
+            return ("smazání Loopu (room-cli loop delete; proběhlý jednorázový, budík archivovaného vlákna hodinu"
+                    " po přeskočeném běhu a budík vlastního vlákna či dítěte projdou)")
         if p[:1] == ["instructions"] and p[1:2] and p[1] in ("set", "clear", "set-rule", "clear-rule"):
             return f"změna instrukcí agentů v Cloudroomu (room-cli instructions {p[1]})"
         if p[:3] == ["cloud", "setup", "set"]:
