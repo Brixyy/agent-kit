@@ -827,13 +827,15 @@ def _room_cli_json(argumenty):
 
 def _loop_show(id_loopu, projekt):
     """Loop jako slovník z room-cli loop show, nebo None. Proměnná s projektem tohoto vlákna ($ROOM_PROJECT_ID,
-    ${ROOM_PROJECT_ID}, $env:ROOM_PROJECT_ID) se dosadí; jiná proměnná se nerozvine a Loop se nenajde (#155)."""
+    ${ROOM_PROJECT_ID}, $env:ROOM_PROJECT_ID) se dosadí; jiná proměnná se nerozvine a Loop se nenajde (#155).
+    Jeden dotaz (živé room-cli 3. 12. 2026, #201): místní Loop chce --project, bez něj „Missing required option
+    --project“; cloudový se najde s jakýmkoli --project i bez něj. Bez známého projektu se tak najde jen cloudový."""
     if not id_loopu:
         return None
     if projekt and re.fullmatch(r"\$(\{(env:)?ROOM_PROJECT_ID\}|(env:)?ROOM_PROJECT_ID)", projekt):
         projekt = None
     projekt = projekt or os.environ.get("ROOM_PROJECT_ID")
-    loop = (projekt and _room_cli_json(["loop", "show", id_loopu, "--project", projekt])) or _room_cli_json(["loop", "show", id_loopu])
+    loop = _room_cli_json(["loop", "show", id_loopu, *(["--project", projekt] if projekt else [])])
     return loop if isinstance(loop, dict) else None
 
 
