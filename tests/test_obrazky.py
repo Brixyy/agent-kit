@@ -65,6 +65,9 @@ pripady = [
     ("soubory webového projektu", pusti("Změnil jsem `public/favicon.svg`, `app/og-image.png` a `src/logo.png`.")),
     ("blok kódu s ~~~", pusti("~~~\ncp a.png b.png\n~~~")),
     ("HTML a adresa bez https", pusti('<img src="navrh.png"> a example.com/a.png')),
+    ("obrázek ve složce assets", blokuje("Návrhy jsou v `assets/navrh-a.png`.")),
+    ("cesta se složkou s tečkou jen v textu", blokuje("Snímek: C:/Users/x/2.68.0/navrh.png")),
+    ("jiné jméno se stejným koncem", blokuje("Viz `a.png`.\n\n![A](https://example.com/navrh-a.png)")),
     ("obrázek ve složce vlákna pod tmp", pusti(f"![b](<{DOCASNY}>)", ROOM_STORAGE=os.path.dirname(DOCASNY))),
     # mimo Cloudroom a podruhé pustí
     ("mimo Cloudroom pustí", pusti("Snímek `e6.png`.", cloudroom=False)),

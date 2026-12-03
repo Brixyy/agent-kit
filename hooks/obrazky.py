@@ -18,8 +18,8 @@ KOD = re.compile(r"(```|~~~).*?(\1|\Z)", re.S)
 UKAZKA = re.compile(r"`[^`\n]*\]\([^`\n]*`")  # ukázka zápisu odkazu v `…`, ne skutečný odkaz
 ODKAZ = re.compile(r"(!?)\[[^\]\n]*\]\(\s*(<[^>\n]*>|[^)\s]+)[^)\n]*\)")
 SOUBOR = re.compile(r"[\w\\/:.\-]*[\w\-]\.(?:png|jpe?g|gif|webp|pdf)\b", re.I)  # bez svg: skoro vždy soubor v kódu
-KODOVE = re.compile(r"^(?:\./)?(?:public|src|app|assets|static|images?|img|icons?)/", re.I)  # soubor webového projektu
-WEB = re.compile(r"(?:https?://|www\.)\S+|\b[\w-]+(?:\.[\w-]+)+/\S+|<img\b[^>]*>")  # adresa bez https:// a HTML značka
+KODOVE = re.compile(r"^(?:\./)?(?:public|src|app)/", re.I)  # soubor webového projektu
+WEB = re.compile(r"(?:https?://|www\.)\S+|(?<![\w/:.\\-])[\w-]+(?:\.[\w-]+)+/\S+|<img\b[^>]*>")  # adresa bez https:// a HTML značka
 DOCASNE = re.compile(r"[\\/](?:temp|tmp|worktrees)[\\/]", re.I)
 MAX = 5  # tolik nálezů stačí agentovi ukázat
 
@@ -68,7 +68,7 @@ def nalezy(text):
     vlozene = {jmeno(misto(c)) for _, c in ODKAZ.findall(text)}  # jméno vedle vloženého obrázku nevadí
     zbytek = WEB.sub("", ODKAZ.sub("", text))
     for s in dict.fromkeys(SOUBOR.findall(zbytek)):
-        if not any(v.endswith(jmeno(s)) for v in vlozene) and not KODOVE.match(s):  # endswith: jméno s mezerou
+        if not any(v == jmeno(s) or v.endswith(" " + jmeno(s)) for v in vlozene) and not KODOVE.match(s):  # jméno s mezerou
             vysledek.append(f"`{s}` (jen název nebo cesta v textu)")
     return vysledek
 
