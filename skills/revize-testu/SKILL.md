@@ -17,13 +17,13 @@ Nižší cena a kratší doba CI **bez ztráty kontroly chování**.
 ## 2. Nejdřív data
 Bez měření žádný návrh. Zjisti:
 - **Časy jednotlivých testů:** `pytest --durations=0 --junitxml=casy.xml`, `vitest run --reporter=junit --outputFile=casy.xml`, `jest --json` apod. Ideálně z CI (artefakt), ne z vlastního počítače. Top 20 nejpomalejších a jejich podíl na čase kroku i celého jobu.
-- **Minuty a cena jobů** z GitHub API za posledních 30 dní: `gh api "repos/<repo>/actions/runs?created=>=<datum>&per_page=100" --paginate` a joby běhu `gh api repos/<repo>/actions/runs/<id>/jobs` (`started_at`, `completed_at`, `labels` s `ubicloud-*`, kroky s časy). Pro každý job ceil(minuty), součet po jobech a strojích. Dotazy šetři (Levné CI, bod 5): jeden průchod, výsledek do souboru.
+- **Minuty a cena jobů** z GitHub API za posledních 30 dní: běhy `gh api "repos/<repo>/actions/runs?created=<od>..<do>&per_page=100" --paginate` po týdnech (s filtrem `created` vrátí API nejvýš 1 000 běhů; porovnej `total_count` s počtem stažených) a joby běhu `gh api "repos/<repo>/actions/runs/<id>/jobs?filter=all&per_page=100" --paginate` (bez `filter=all` jen poslední pokus, opakování by chyběla; `started_at`, `completed_at`, `labels` s `ubicloud-*`, kroky s časy). Pro každý job ceil(minuty), součet po jobech a strojích. Dotazy šetři (Levné CI, bod 5): jeden průchod, výsledek do souboru.
 - **Ztráty:** podíl minut na padající, zrušené a opakované běhy (`run_attempt > 1`); padající testy podle názvu (nestabilní test = Levné CI, bod 6).
 - **Příprava jobu:** čas kroků mimo testy (start stroje, checkout, instalace, kontejnery). Platí se v každém jobu znovu.
 
 ## 3. Cenový model CI (Ubicloud)
 Ceník ověř aktuálně na https://www.ubicloud.com/docs/about/pricing a ve zprávě uveď datum. Stav 3. 12. 2026: `ubicloud-standard-2` 0,00125 $/min, `standard-4` 0,0025 $/min, `standard-8` 0,005 $/min (x64 i arm64 stejně); ceník píše jen „billed by the minute“.
-- **Každý job se účtuje zvlášť, zaokrouhleně nahoru na celou minutu.** Změřeno u nás: přesný čas jobů 25 274 min, faktura 33 190 min (listopad 2026, +31 %). Navíc se v každém jobu platí příprava.
+- **Každý job se účtuje zvlášť, zaokrouhleně nahoru na celou minutu.** Změřeno u nás: součet přesných časů jobů z GitHub API 25 274 min, faktura Ubicloudu 33 190 min (listopad 2026, +31 %; analýza asistenta 3. 12. 2026, Brixyy/agent-kit#195). Navíc se v každém jobu platí příprava.
 - **Vzorec:** cena ≈ Σ přes joby ceil(minuty jobu) × cena za minutu stroje.
 - **Větší stroj** se vyplatí, jen když zrychlí víc, než kolikrát je dražší. Elyon 22.–23. 11. 2026: `standard-4` dvakrát dražší, rychlejší jen o třetinu → dráž. Ověř vždy měřením na stejném commitu.
 
@@ -48,7 +48,7 @@ Kandidát není rozsudek. Každý kandidát potřebuje důkaz (bod 1), jinak zů
 - Sdílená příprava: drahé fixture na širší rozsah (`scope="module"` nebo `"session"`), když test data nemění; databáze v transakci s návratem místo nového schématu.
 - Zbytečný `sleep`, skutečná síť nebo externí služba → řízené hodiny, podvržená odpověď na hranici systému.
 - Velká vstupní data → menší reprezentativní vzorek; přesnost výpočtu hlídá jeden test na plných datech v noční sadě.
-- Těžké testy označ (`@pytest.mark.slow`, `describe.skip` podle proměnné) a pouštěj je v noci nebo před nasazením, ne na každém PR. Kritické cesty zůstávají v sadě PR.
+- Těžké testy označ (`@pytest.mark.slow`, ve Vitestu `describe.skipIf(<podmínka>)`) a pouštěj je v noci nebo před nasazením, ne na každém PR. Kritické cesty zůstávají v sadě PR.
 
 ## 7. Výstup
 - **Zpráva v projektu** (soubor nebo komentář v ticketu revize) s tabulkou:
