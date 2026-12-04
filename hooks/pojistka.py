@@ -160,7 +160,14 @@ SSH_CTECI_VSTUP = re.compile(
     r"ssh vps 'sudo -u elyon /opt/elyon/cteni\.sh (?P<rezim>sql|py)'[ \t]*<[ \t]*"
     # Soubor jen s příponou režimu (.sql / .py), bez síťové cesty a tajných složek (.env, .ssh, .agents).
     r"(?![\w./:-]*//)(?i:(?![\w./:-]*(\.env|\.ssh|\.agents)))[\w./:-]+\.(?P=rezim)[ \t]*\Z")
-# SSH_CTECI_VSTUP smí stát jen na začátku příkazu: na začátku textu, za novým řádkem, ; nebo &&
+# Čtecí API Elyonu (Brixyy/agent-kit#212): api-cteni.sh na čtecím přístupu vps pošle jen GET na jednu
+# cestu a nevrací skutečné peníze ani Telegram (Brixyy/elyon#1926). Projde jen přesně tento tvar;
+# cesta bez tečky, % a // (skrytá místa), ? jen v dvojitých uvozovkách. Bez &: PowerShell 5.1 vnitřní
+# uvozovky zahodí a vzdálený bash by za & spustil další příkaz (review #213).
+SSH_CTECI_API = re.compile(
+    r"ssh vps 'sudo -u elyon /opt/elyon/api-cteni\.sh (?!\S*//)(/[A-Za-z0-9/_=,:+-]*|\"/[A-Za-z0-9/_?=,:+-]*\")'"
+    + SSH_ZA)
+# SSH_CTECI_VSTUP a SSH_CTECI_API smí stát jen na začátku příkazu: na začátku textu, za novým řádkem, ; nebo &&
 # (ne za \, uvozovkou, rourou ani předponou jako xargs, sudo, X=1).
 SSH_CTECI_PRED = re.compile(r"(\A|(?<!\\)(\n|;|&&))[ \t]*\Z")
 STAZENI = re.compile(
@@ -273,7 +280,8 @@ def ssh_riziko(prikaz, maskovat=True):
             return "příkaz na vzdáleném serveru (" + nastroj + ")"
         if SSH_VERZE.match(prikaz, zacatek):
             continue
-        if not ma_cr and SSH_CTECI_VSTUP.match(prikaz, zacatek) and SSH_CTECI_PRED.search(prikaz[:zacatek]):
+        if (not ma_cr and (SSH_CTECI_VSTUP.match(prikaz, zacatek) or SSH_CTECI_API.match(prikaz, zacatek))
+                and SSH_CTECI_PRED.search(prikaz[:zacatek])):
             continue
         b = SSH_BEZPECNE.match(prikaz, zacatek)
         if not b:
