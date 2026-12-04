@@ -64,6 +64,7 @@ SSH = "ss" + "h"
 PSQL = "ps" + "ql"
 ENV = "cat " + ".env"
 CTENI = "sudo -u elyon /opt/elyon/cteni.sh"
+API = "sudo -u elyon /opt/elyon/api-cteni.sh"
 
 
 PRIPADY = [
@@ -462,6 +463,22 @@ PRIPADY = [
     ('bash -c "' + SSH + f" vps '{CTENI} sql' < f\\\"\\\"; " + SSH + " vps 'rm -rf /x'\"", "deny"),
     *[(pred + SSH + f" vps '{CTENI} py' < x.py", "PROJDE") for pred in (
         "true && ", "cd repo; ", "cd repo\n", "  ")],
+    # Čtecí API Elyonu (Brixyy/agent-kit#212): jen GET na jednu cestu, jen host vps a přesný tvar.
+    *[(pred + SSH + f" vps '{API} {cesta}'" + za, "PROJDE") for pred, cesta, za in (
+        ("", "/status", ""), ("", "/ai/usage", ""), ("", '"/research/yield"', ""),
+        ("", '"/ai/rounds?hours=2&limit=5"', ""), ("cd repo && ", "/status", " | head -c 2000"),
+        ("", "/status", " 2>&1"), ("", "/status", " > stav.json"))],
+    *[(SSH + f" vps '{uvnitr}'", "deny") for uvnitr in (
+        API + " /status; rm x", API + " /status && rm x", API + " /status | sh", API + " /status &",
+        API + " /status > /x", API + " $X", API + " `id`", API + " /a?b", API + " /a&b", API + " /a/../b",
+        API + " /.env", API + " //x", API + " /a%2e", API + " /status extra", API + " /status -X",
+        API + ' "/a b"', API + ' "/a$X"', API + " ", API, "sudo -u root /opt/elyon/api-cteni.sh /status",
+        "sudo /opt/elyon/api-cteni.sh /status", "sudo -u elyon /opt/elyon/vnitrni-api.sh /status",
+        "sudo -u elyon /opt/elyon/api-cteni.shx /status", " " + API + " /status")],
+    *[(pred + SSH + f" {host} '{API} /status'", "deny") for pred, host in (
+        ("", "vps-zmeny"), ("", "root@vps"), ("", "-t vps"), ("X=1 ", "vps"), ("sudo ", "vps"),
+        ("cat x | ", "vps"), ("xargs ", "vps"), ("echo \; ", "vps"))],
+    (SSH + f" vps\r '{API} /status'", "deny"),
     # Staré díry z review (Brixyy/agent-kit#116).
     # 1. „<<“ v uvozovkách nezačíná heredoc a nesmí schovat další řádky.
     ("echo '<<A'\n" + SSH + " vps 'rm -rf /x'\nA", "deny"),
