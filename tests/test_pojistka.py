@@ -768,6 +768,14 @@ SOUBORY += [
 PRIPADY += [
     # Jednorázová kontrola (--at/--in) projde, opakovaná a jiná než agentem chce souhlas (Brixyy/agent-kit#155).
     ("room-cli loop create --project p --name x --in 5m --prompt y", "PROJDE"),
+    ("room-cli loop create --help 2>&1 | head -50", "PROJDE"),
+    ("room-cli loop list --project p 2>&1 | head -20; room-cli loop create --help", "PROJDE"),
+    ("room-cli loop create --help --cron '0 9 * * *' --$X", "deny"),
+    ("room-cli loop create --project p --name x --cron '0 9 * * *' --prompt y --help=1", "deny"),
+    ("room-cli loop create --project p --name x --cron '0 9 * * *' --prompt y -h=", "deny"),
+    ("room-cli loop delete auto_abc --project p --yes --help=x", "deny"),
+    ("room-cli thread archive thr_cizi -- --help", "deny"),
+    ("room-cli loop create --project p --cron '0 9 * * *' --prompt y --name --help", "deny"),
     ("room-cli loop create --project p --name x --at 2026-12-03T09:00 --new-thread --prompt y", "PROJDE"),
     ("room-cli loop create --cloud --project p --name x --in=2h --new-thread --prompt-file z.md --provider c --model m", "PROJDE"),
     ('room-cli loop create --project "$ROOM_PROJECT_ID" --name x --in 2h --prompt "$(cat z.md)" 2>&1', "PROJDE"),
