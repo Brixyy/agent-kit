@@ -922,8 +922,15 @@ def room_riziko(text):
         cisty_konec = konec == len(maskovany) or maskovany[konec] in ";&|" or (
             maskovany[konec] == "\n" and not maskovany[m.end():konec].rstrip(" \t\r").endswith("\\"))
         pozice, prepinace, projekt, prom_prepinac, i = [], set(), None, False, 0
+        napoveda = oddelovac = False
         while i < len(slova):
             s, prom = slova[i]
+            if s == "--":
+                oddelovac = True
+            # Nápověda je jen celé slovo --help / -h před `--` a mimo hodnotu přepínače: `--help=1` room-cli
+            # nebere jako nápovědu a příkaz provede, `-- --help` je argument (review PR #211).
+            if s in ("--help", "-h") and not prom and not oddelovac:
+                napoveda = True
             if s.startswith("-") and len(s) > 1:
                 nazev, _, hodnota = s.partition("=")
                 prepinace.add(nazev)
@@ -943,7 +950,7 @@ def room_riziko(text):
             p[0] = "loop"
         # Nápověda jen vypisuje (room-cli loop create --help): pojistka ji nezastaví, jinak agenta odradí od správné
         # cesty (jednorázový Loop) k budíku ve vlákně (audit budíků 4. 12. 2026).
-        if prepinace & {"--help", "-h"} and cisty_konec and not prom_prepinac:
+        if napoveda and cisty_konec and not prom_prepinac:
             continue
         # Jednorázová kontrola agentem (--at/--in) projde (uživatel 2. 12. 2026, Brixyy/agent-kit#155); opakovaný,
         # webhook, šablona a skript chtějí souhlas. Proměnná mimo hodnotu známého přepínače může skrývat --cron.

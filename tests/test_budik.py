@@ -135,6 +135,29 @@ over("příkaz není text: projde", spust(json.dumps({"tool_input": {"command": 
 over("vlákno z Loopu se pozná", budik.z_loopu({"thread": {"originPluginId": "automations"}}))
 over("běžné vlákno není z Loopu", not budik.z_loopu({"thread": {"originPluginId": None}}))
 over("vadná odpověď není z Loopu", not budik.z_loopu(None) and not budik.z_loopu({"thread": "x"}))
+# Pomalý room-cli: hook do 5 s zakáže (selže do zákazu, ne otevřeně).
+import tempfile, time
+with tempfile.TemporaryDirectory() as adr:
+    if os.name == "nt":
+        pomaly = os.path.join(adr, "room-cli.cmd")
+        obsah = "@echo off\r\nping -n 20 127.0.0.1 >nul\r\n"
+    else:
+        pomaly = os.path.join(adr, "room-cli")
+        obsah = "#!/bin/sh\nsleep 20\n"
+    with open(pomaly, "w", encoding="utf-8") as f:
+        f.write(obsah)
+    os.chmod(pomaly, 0o755)
+    prostredi = dict(os.environ, PATH=adr + os.pathsep + os.environ.get("PATH", ""), ROOM_THREAD_ID="thr_test")
+    zacatek = time.monotonic()
+    p = subprocess.run([sys.executable, "-I", HOOK], input=json.dumps({"tool_input": {"command": W + "2h " + ZPRAVA}}),
+                       capture_output=True, text=True, encoding="utf-8", env=prostredi, timeout=30)
+    trvani = time.monotonic() - zacatek
+    over(f"pomalý room-cli: zákaz do 5 s ({trvani:.1f} s)", '"deny"' in p.stdout and trvani < 5)
+    prostredi["ROOM_THREAD_ID"] = ""
+    p = subprocess.run([sys.executable, "-I", HOOK], input=json.dumps({"tool_input": {"command": W + "2h " + ZPRAVA}}),
+                       capture_output=True, text=True, encoding="utf-8", env=prostredi, timeout=30)
+    over("bez ROOM_THREAD_ID: zákaz", '"deny"' in p.stdout)
+
 over("návod na Loop bez --cloud (Free plán)", "--cloud" not in budik.DUVOD and "--new-thread" in budik.DUVOD)
 
 # Registrace: hook je v pluginu na Bash i PowerShell.
