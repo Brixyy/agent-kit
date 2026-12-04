@@ -74,6 +74,24 @@ PRIPADY = [
     ("grep -rn 'room-cli wake 2h' global", False),
     ("ls", False),
     ("", False),
+    # text uvnitř uvozovek za novým řádkem, ; a | (review PR #209, nález 1)
+    ('git commit -m "Oprava\n\nroom-cli wake 2h je zakázaný"', False),
+    ('git commit -m "krok 1; room-cli wake 2h"', False),
+    ('gh pr create --body "| room-cli wake 2h | zakázáno |"', False),
+    ("git commit -m 'a | room-cli wake 19:00 x'", False),
+    ("gh pr create --body @'\nroom-cli wake 19:00 x\n'@", False),
+    ('gh pr create --body @"\nTabulka\nroom-cli wake 2h x\n"@', False),
+    ('echo "hotovo"; ' + W + "5h " + ZPRAVA, True),
+    ("echo 'a'\n" + W + "5h " + ZPRAVA, True),
+    # složené příkazy a obálky (nález 2)
+    ("if true; then room-cli wake 2h x; fi", True),
+    ("for i in 1 2; do room-cli wake 2h x; done", True),
+    ("timeout 5 room-cli wake 2h x", True),
+    ("cmd /c room-cli wake 2h x", True),
+    ("room-cli \\\n wake 2h x", True),
+    ("if true; then room-cli wake 2m x; fi", False),
+    # číslo bez jednotky není odklad (nález 3): zastaví, hláška mluví o neznámém formátu
+    (W + "2 x", True),
 ]
 
 chyby = []

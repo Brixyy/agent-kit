@@ -9,7 +9,8 @@ Agenti ho přesto nastavovali na kontrolu za hodiny nebo na druhý den (5× za 2
 Krátké odklady (`2m`, `30m`, `1h`) projdou. Zastavení nejde potvrdit souborem jako u pojistky: správná cesta
 je jednorázový Loop v novém vlákně, ne výjimka. Odklad v proměnné (`$ODKLAD`) hook neověří a pustí.
 Volání se pozná na místě příkazu (i `& $env:ROOM_CLI_CMD wake`, `room-cli.cmd wake`, cesta k programu);
-text v uvozovkách, v těle heredocu nebo jako argument jiného příkazu (echo, gh pr create) se nehlídá.
+text v uvozovkách (i víceřádkovém), v těle heredocu, v PowerShell here-stringu nebo jako argument jiného příkazu
+(echo, git commit, gh pr create) se nehlídá.
 Hook chytá běžnou chybu agenta, ne záměrné obcházení (`sh -c "room-cli wake 2h"` projde).
 
 Výstup: Claude Code dostane JSON s permissionDecision. S argumentem --exit-code se zákaz hlásí kódem 2
@@ -30,14 +31,17 @@ PROGRAM = (r"[\"']?(?:[^\s\"'|;&<>()]*[\\/])?room-cli(?:\.cmd|\.exe)?[\"']?"
 VOLANI = re.compile(
     r"(?:^|(?<=[;&|(`{\n]))[ \t]*"
     r"(?:(?:&|\.)[ \t]+)?"
-    r"(?:\$?\w+(?::\w+)?=\S*[ \t]+|(?:nohup|time|command|exec|sudo|env|call|start)[ \t]+)*"
+    r"(?:\$?\w+(?::\w+)?=\S*[ \t]+|(?:nohup|time|command|exec|sudo|env|call|start|then|do|else|elif|if|while|until|!)[ \t]+"
+    r"|timeout[ \t]+\S+[ \t]+|cmd(?:\.exe)?[ \t]+/c[ \t]+)*"
     r"(?:" + PROGRAM + r")"
     r"(?:[ \t]+-[\w-]+(?:=\S+)?)*[ \t]+wake(?=[ \t]|$)"
     r"[ \t]*(?P<kdy>\"[^\"\n]*\"|'[^'\n]*'|[^\s;&|<>()]+)?",
     re.I | re.M,
 )
-HEREDOC = re.compile(r"<<-?[ \t]*(?P<q>[\"']?)(?P<znacka>\w+)(?P=q)[^\n]*\n(?:.*\n)*?[ \t]*(?P=znacka)[ \t]*(?:\n|$)")
-# Odklad: 5m, 2h, 90m, 1h30m, 1.5h, 30s, 1d, 2 hours (jednotky jako v room-cli: s, m, h, d, w).
+# Heredoc (bash) a here-string (PowerShell: @'…'@, @"…"@): text uvnitř není volání.
+HEREDOC = re.compile(r"@(?P<h>[\"'])\n(?:.*\n)*?(?P=h)@|<<-?[ \t]*(?P<q>[\"']?)(?P<znacka>\w+)(?P=q)[^\n]*\n(?:.*\n)*?[ \t]*(?P=znacka)[ \t]*(?:\n|$)")
+# Odklad: nápověda `room-cli wake --help` uvádí `5m`, `2h`, `24h`; hook toleruje i `1h30m`, `1.5h`, `30s`, `1d`,
+# `2 hours` (kdyby je room-cli přijal, nad hodinu se zastaví také).
 CAST = r"(\d+(?:\.\d+)?)[ \t]*(seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w)"
 ODKLAD = re.compile(r"(?:" + CAST + r")+", re.I)
 MINUTY = {"s": 1 / 60, "m": 1, "h": 60, "d": 24 * 60, "w": 7 * 24 * 60}
@@ -45,15 +49,30 @@ MINUTY = {"s": 1 / 60, "m": 1, "h": 60, "d": 24 * 60, "w": 7 * 24 * 60}
 DUVOD = (
     "Budík `room-cli wake` {co} se zastavil: budí jen toto vlákno a s jeho archivací zmizí. "
     "Kontrola za déle než hodinu (po sloučení, po nasazení, „zítra ráno“) je jednorázový Loop v novém vlákně: "
-    "`room-cli loop create --cloud --new-thread --at <čas>` nebo `--in <za jak dlouho>`, "
-    "zadání do `--prompt-file` (global/podrobnosti/rutiny.md, Jednorázová kontrola). "
+    "`room-cli loop create --project \"$ROOM_PROJECT_ID\" --name <název> --cloud --new-thread --at <čas>` "
+    "nebo `--in <za jak dlouho>`, zadání do `--prompt-file` (global/podrobnosti/rutiny.md, Jednorázová kontrola). "
     "`room-cli wake` jen na čekání v rozpracované práci do ~1 h (`2m`, `30m`, `1h`)."
 )
 
 
 def bez_heredocu(prikaz):
-    """Příkaz bez těl heredocu (text v nich není volání)."""
-    return HEREDOC.sub("\n", prikaz.replace("\r\n", "\n"))
+    """Příkaz bez těl heredocu a here-stringů, pokračování řádků (\\ + nový řádek) spojené."""
+    return HEREDOC.sub("\n", prikaz.replace("\r\n", "\n").replace("\\\n", " "))
+
+
+def v_uvozovkach(text):
+    """Pro každý znak: je uvnitř uvozovek? Otevírací uvozovka je ještě venku (program smí být v uvozovkách:
+    `& "C:\\bin\\room-cli.cmd" wake`), zavírací už uvnitř."""
+    stav, uvnitr = None, []
+    for z in text:
+        uvnitr.append(stav is not None)
+        if stav is None:
+            if z in "\"'":
+                stav = z
+        elif z == stav:
+            stav = None
+            uvnitr[-1] = True
+    return uvnitr
 
 
 def minuty(kdy):
@@ -65,13 +84,18 @@ def minuty(kdy):
 
 def riziko(prikaz):
     """Popis zakázaného budíku („na 2h“, „na pevný čas 19:00“), nebo None."""
-    for m in VOLANI.finditer(bez_heredocu(prikaz)):
+    text = bez_heredocu(prikaz)
+    uvnitr = v_uvozovkach(text)
+    for m in VOLANI.finditer(text):
+        zacatek = m.start() + len(m.group(0)) - len(m.group(0).lstrip(" \t"))
+        if uvnitr[min(zacatek, len(uvnitr) - 1)]:
+            continue  # začátek „příkazu“ je uvnitř uvozovek: text commitu, popisu PR, echo
         kdy = (m.group("kdy") or "").strip("\"'")
         if not kdy or kdy.startswith("-") or re.search(r"[$`]", kdy):
             continue  # bez času (nápověda, chyba) nebo odklad v proměnné: nejde ověřit
         min_ = minuty(kdy)
         if min_ is None:
-            return f"na pevný čas nebo datum ({kdy})"
+            return f"s časem „{kdy}“ (pevný čas, datum nebo neznámý formát)"
         if min_ > LIMIT_MIN:
             return f"na {kdy}"
     return None
