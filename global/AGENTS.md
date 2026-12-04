@@ -46,7 +46,7 @@ Platí ve všech projektech a pro všechny agenty. Pravidla projektu (`AGENTS.md
 5. Audity a průzkumy jen čtou: nic neopravuj, nenasazuj a neměň data bez souhlasu.
 6. Nedokončenou práci zapiš komentářem do ticketu (`prace-workflow`).
 7. **Osobní asistent** (`Brixyy/asistent`) drží paměť o uživateli a schránku podnětů. „Poznamenej si / podnět / nápad / stížnost“ nebo změna globálních pravidel mimo session asistenta → skill `poznamka`.
-8. **Rutiny jen jako Cloudroom Loops** (`room-cli loop`); novou opakovanou jen po „ano“ uživatele, jednorázovou kontrolu založ sám a oznam, proběhlou smaž (podrobnosti).
+8. **Rutiny jen jako Cloudroom Loops** (`room-cli loop`); novou opakovanou jen po „ano“ uživatele, jednorázovou kontrolu založ sám a oznam, proběhlou smaž (podrobnosti). `room-cli wake` jen na čekání v rozpracované práci (do ~1 h); cokoli pozdějšího je jednorázový Loop.
 
 ## Orchestrace
 - **Pracuj paralelně:** samostatná vlákna (`room-cli thread spawn`, kdykoli, bez ptaní; vlastní worktree, větev, PR) pro nezávislé kroky, každé s úplným zadáním. Práce v jiném repozitáři jde přes ticket a koordinační vlákno toho projektu (podrobnosti).

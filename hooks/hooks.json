@@ -58,6 +58,16 @@
             "onFailure": "block"
           }
         ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/spust.sh\" budik.py",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "SessionEnd": [
