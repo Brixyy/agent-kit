@@ -466,13 +466,13 @@ PRIPADY = [
     # Čtecí API Elyonu (Brixyy/agent-kit#212): jen GET na jednu cestu, jen host vps a přesný tvar.
     *[(pred + SSH + f" vps '{API} {cesta}'" + za, "PROJDE") for pred, cesta, za in (
         ("", "/status", ""), ("", "/ai/usage", ""), ("", '"/research/yield"', ""),
-        ("", '"/ai/rounds?hours=2&limit=5"', ""), ("cd repo && ", "/status", " | head -c 2000"),
+        ("", '"/ai/rounds?hours=2"', ""), ("cd repo && ", "/status", " | head -c 2000"),
         ("", "/status", " 2>&1"), ("", "/status", " > stav.json"))],
     *[(SSH + f" vps '{uvnitr}'", "deny") for uvnitr in (
         API + " /status; rm x", API + " /status && rm x", API + " /status | sh", API + " /status &",
         API + " /status > /x", API + " $X", API + " `id`", API + " /a?b", API + " /a&b", API + " /a/../b",
         API + " /.env", API + " //x", API + " /a%2e", API + " /status extra", API + " /status -X",
-        API + ' "/a b"', API + ' "/a$X"', API + " ", API, "sudo -u root /opt/elyon/api-cteni.sh /status",
+        API + ' "/a b"', API + ' "/a?b=1&reboot"', API + ' "/x&/opt/elyon/vnitrni-api?sh"', API + ' "/a$X"', API + " ", API, "sudo -u root /opt/elyon/api-cteni.sh /status",
         "sudo /opt/elyon/api-cteni.sh /status", "sudo -u elyon /opt/elyon/vnitrni-api.sh /status",
         "sudo -u elyon /opt/elyon/api-cteni.shx /status", " " + API + " /status")],
     *[(pred + SSH + f" {host} '{API} /status'", "deny") for pred, host in (

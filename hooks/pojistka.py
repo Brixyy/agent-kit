@@ -162,9 +162,10 @@ SSH_CTECI_VSTUP = re.compile(
     r"(?![\w./:-]*//)(?i:(?![\w./:-]*(\.env|\.ssh|\.agents)))[\w./:-]+\.(?P=rezim)[ \t]*\Z")
 # Čtecí API Elyonu (Brixyy/agent-kit#212): api-cteni.sh na čtecím přístupu vps pošle jen GET na jednu
 # cestu a nevrací skutečné peníze ani Telegram (Brixyy/elyon#1926). Projde jen přesně tento tvar;
-# cesta bez tečky, % a // (skrytá místa), ? a & jen v dvojitých uvozovkách.
+# cesta bez tečky, % a // (skrytá místa), ? jen v dvojitých uvozovkách. Bez &: PowerShell 5.1 vnitřní
+# uvozovky zahodí a vzdálený bash by za & spustil další příkaz (review #213).
 SSH_CTECI_API = re.compile(
-    r"ssh vps 'sudo -u elyon /opt/elyon/api-cteni\.sh (?!\S*//)(/[A-Za-z0-9/_=,:+-]*|\"/[A-Za-z0-9/_?=&,:+-]*\")'"
+    r"ssh vps 'sudo -u elyon /opt/elyon/api-cteni\.sh (?!\S*//)(/[A-Za-z0-9/_=,:+-]*|\"/[A-Za-z0-9/_?=,:+-]*\")'"
     + SSH_ZA)
 # SSH_CTECI_VSTUP a SSH_CTECI_API smí stát jen na začátku příkazu: na začátku textu, za novým řádkem, ; nebo &&
 # (ne za \, uvozovkou, rourou ani předponou jako xargs, sudo, X=1).
