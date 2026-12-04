@@ -131,6 +131,12 @@ over("jiný nástroj bez příkazu projde", spust(json.dumps({"tool_name": "Read
 over("vadný vstup projde", spust("není json") == (0, "", ""))
 over("příkaz není text: projde", spust(json.dumps({"tool_input": {"command": 5}})) == (0, "", ""))
 
+# Vlákno spuštěné Loopem smí budík i na déle (Loop založit nemůže).
+over("vlákno z Loopu se pozná", budik.z_loopu({"thread": {"originPluginId": "automations"}}))
+over("běžné vlákno není z Loopu", not budik.z_loopu({"thread": {"originPluginId": None}}))
+over("vadná odpověď není z Loopu", not budik.z_loopu(None) and not budik.z_loopu({"thread": "x"}))
+over("návod na Loop bez --cloud (Free plán)", "--cloud" not in budik.DUVOD and "--new-thread" in budik.DUVOD)
+
 # Registrace: hook je v pluginu na Bash i PowerShell.
 with open(os.path.join(os.path.dirname(HOOK), "hooks.json"), encoding="utf-8") as f:
     skupiny = json.load(f)["hooks"]["PreToolUse"]

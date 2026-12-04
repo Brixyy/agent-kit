@@ -6,7 +6,9 @@ Agenti ho přesto nastavovali na kontrolu za hodiny nebo na druhý den (5× za 2
 `room-cli wake`, když:
 - odklad je delší než 60 minut (`90m`, `2h`, `1h30m`, `1d`), nebo
 - je zadaný pevný čas či datum (`19:00`, `2026-12-05T09:00`, `tomorrow`, `zítra`).
-Krátké odklady (`2m`, `30m`, `1h`) projdou. Zastavení nejde potvrdit souborem jako u pojistky: správná cesta
+Krátké odklady (`2m`, `30m`, `1h`) projdou. Výjimka: vlákno, které spustil Loop (`originPluginId` = `automations`),
+budík na déle smí: Cloudroom mu Loop založit nedovolí („Automation-spawned threads cannot create automations“)
+a samo je samostatnou kontrolou, ne pracovním vláknem uživatele (audit budíků 4. 12. 2026). Zastavení nejde potvrdit souborem jako u pojistky: správná cesta
 je jednorázový Loop v novém vlákně, ne výjimka. Odklad v proměnné (`$ODKLAD`) hook neověří a pustí.
 Volání se pozná na místě příkazu (i `& $env:ROOM_CLI_CMD wake`, `room-cli.cmd wake`, cesta k programu);
 text v uvozovkách (i víceřádkovém), v těle heredocu, v PowerShell here-stringu nebo jako argument jiného příkazu
@@ -17,7 +19,10 @@ Výstup: Claude Code dostane JSON s permissionDecision. S argumentem --exit-code
 a důvodem na stderr. Test: python -I tests/test_budik.py
 """
 import json
+import os
 import re
+import shutil
+import subprocess
 import sys
 
 EXIT_KOD = "--exit-code" in sys.argv
@@ -49,7 +54,7 @@ MINUTY = {"s": 1 / 60, "m": 1, "h": 60, "d": 24 * 60, "w": 7 * 24 * 60}
 DUVOD = (
     "Budík `room-cli wake` {co} se zastavil: budí jen toto vlákno a s jeho archivací zmizí. "
     "Kontrola za déle než hodinu (po sloučení, po nasazení, „zítra ráno“) je jednorázový Loop v novém vlákně: "
-    "`room-cli loop create --project \"$ROOM_PROJECT_ID\" --name <název> --cloud --new-thread --at <čas>` "
+    "`room-cli loop create --project \"$ROOM_PROJECT_ID\" --name <název> --new-thread --at <čas>` "
     "nebo `--in <za jak dlouho>`, zadání do `--prompt-file` (global/podrobnosti/rutiny.md, Jednorázová kontrola). "
     "`room-cli wake` jen na čekání v rozpracované práci do ~1 h (`2m`, `30m`, `1h`)."
 )
@@ -101,6 +106,26 @@ def riziko(prikaz):
     return None
 
 
+def z_loopu(vlakno):
+    """Spustil vlákno Loop? `vlakno` je odpověď `room-cli thread show <id> --json`."""
+    t = vlakno.get("thread") if isinstance(vlakno, dict) else None
+    return isinstance(t, dict) and t.get("originPluginId") == "automations"
+
+
+def vlakno_z_loopu():
+    """Je toto vlákno spuštěné Loopem? Při chybě nebo bez room-cli False (budík se zastaví jako jinde)."""
+    vlakno = os.environ.get("ROOM_THREAD_ID")
+    program = shutil.which("room-cli") or os.environ.get("ROOM_CLI_CMD") or os.environ.get("ROOM_CLI")
+    if not vlakno or not program:
+        return False
+    try:
+        vysledek = subprocess.run([program, "thread", "show", vlakno, "--json"], capture_output=True,
+                                  stdin=subprocess.DEVNULL, timeout=3)
+        return vysledek.returncode == 0 and z_loopu(json.loads(vysledek.stdout.decode("utf-8", "replace")))
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return False
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
@@ -113,7 +138,7 @@ def main():
     if not isinstance(prikaz, str):
         sys.exit(0)
     popis = riziko(prikaz)
-    if popis is None:
+    if popis is None or vlakno_z_loopu():
         sys.exit(0)
     duvod = DUVOD.format(co=popis)
     if EXIT_KOD:

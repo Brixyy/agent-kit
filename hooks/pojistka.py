@@ -941,6 +941,10 @@ def room_riziko(text):
         p = [s for s, _ in pozice]
         if p[:1] == ["automation"]:
             p[0] = "loop"
+        # Nápověda jen vypisuje (room-cli loop create --help): pojistka ji nezastaví, jinak agenta odradí od správné
+        # cesty (jednorázový Loop) k budíku ve vlákně (audit budíků 4. 12. 2026).
+        if prepinace & {"--help", "-h"} and cisty_konec and not prom_prepinac:
+            continue
         # Jednorázová kontrola agentem (--at/--in) projde (uživatel 2. 12. 2026, Brixyy/agent-kit#155); opakovaný,
         # webhook, šablona a skript chtějí souhlas. Proměnná mimo hodnotu známého přepínače může skrývat --cron.
         # Drobná změna existujícího Loopu (loop update: zadání, čas, model) projde (#166); přepnutí na opakovaný,
