@@ -19,15 +19,15 @@ Uživatel čte jen tabulku na konci; co je mimo ni, bere jako nepovinné podrobn
 ```
 | | |
 |---|---|
-| ✅ **Výsledek** | <co se stalo z pohledu uživatele a kde to uvidí (PR, ticket, adresa)> |
-| 👉 **Na tobě** | <co čeká na uživatele: udělat, rozhodnout, schválit; nebo „nic“> |
-| 💡 **Příležitost** | <jak cíle dosáhnout rychleji, přesněji nebo levněji, s doporučením; když ji nevidíš, „nic“> |
-| ⏳ **Dělám dál** | <konkrétní běžící věc a na co se čeká a proč; jinak „nic“ a čím je blokováno> |
-| 📦 **Archivace** | <„ano: <proč>“, nebo „ne: <co ještě chybí>“, jedna krátká věta> |
+| ✅ **Výsledek** | 🟢 <co se stalo z pohledu uživatele a kde to uvidí (PR, ticket, adresa)> |
+| 👉 **Na tobě** | 🔴 <co čeká na uživatele: udělat, rozhodnout, schválit; nebo „nic“> |
+| 💡 **Příležitost** | 🟡 <jak cíle dosáhnout rychleji, přesněji nebo levněji, s doporučením; když ji nevidíš, „nic“> |
+| ⏳ **Dělám dál** | 🟡 <konkrétní běžící věc a na co se čeká a proč; jinak „nic“ a čím je blokováno> |
+| 📦 **Archivace** | 🟢 <„ano: <proč>“, nebo „ne: <co ještě chybí>“, jedna krátká věta> |
 ```
 
 - Tabulka má vždy všech pět řádků (uživatel 2. 12. 2026: „aby jsme měli vždycky tyhlety tři věci“, pak doplněny Výsledek a Archivace); Na tobě, Příležitost a Dělám dál bez obsahu „nic“. Každá buňka nejvýš jedna až dvě krátké věty (kontrola vrací buňku delší než 250 znaků).
-- Každá buňka začíná barevnou tečkou, aby byl stav vidět na první pohled (uživatel 4. 12. 2026; skutečné barvy textu chat nezobrazí): 🟢 ano, hotovo, v pořádku; 🟡 běží, čeká se, návrh; 🔴 ne, selhalo, něco chybí nebo čeká na uživatele; ⚪ nic. Třeba `| 👉 **Na tobě** | ⚪ nic |`, `| 📦 **Archivace** | 🔴 ne: čeká CI u PR #12 |`.
+- Každá buňka začíná barevnou tečkou, aby byl stav vidět na první pohled (uživatel 4. 12. 2026; skutečné barvy textu chat nezobrazí): 🟢 ano, hotovo, v pořádku; 🟡 běží, čeká se, návrh; 🔴 ne, selhalo, něco chybí nebo čeká na uživatele; ⚪ nic. Třeba `| 👉 **Na tobě** | ⚪ nic |`, `| 📦 **Archivace** | 🔴 ne: PR #12 není sloučené |`.
 - Všechno, co má uživatel vědět, udělat nebo rozhodnout, je v tabulce. Text nad ní jsou jen nepovinné podrobnosti: krátce, v kurzívě začínající *Podrobnosti:*, nebo žádný. Nic důležitého jen nad tabulkou.
 - Tabulka je poslední věc ve zprávě, před ní prázdný řádek; svislítko v textu buňky piš jako `\|`. Volba uživatele 2. 12. 2026 ze vzorů v chatu: každý řádek samostatně a zvýrazněný (dřívější řádky pod sebou Markdown slil do jednoho odstavce).
 - Výsledek říká, co se stalo z pohledu uživatele a kde to uvidí (tickety plným klíčem `owner/repo#12`); technika patří do podrobností.
