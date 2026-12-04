@@ -27,7 +27,7 @@ import sys
 
 EXIT_KOD = "--exit-code" in sys.argv
 LIMIT_MIN = 60
-LIMIT_ROOM_CLI_S = 3  # dotaz na vlákno; hook má limit 5 s
+LIMIT_ROOM_CLI_S = 2  # dotaz na vlákno; hook má limit 5 s (rezerva na start Pythonu a taskkill)
 
 # Program: room-cli (i .cmd, .exe, s cestou, v uvozovkách) nebo proměnná $ROOM_CLI, ${ROOM_CLI}, $env:ROOM_CLI_CMD.
 PROGRAM = (r"[\"']?(?:[^\s\"'|;&<>()]*[\\/])?room-cli(?:\.cmd|\.exe)?[\"']?"
@@ -114,7 +114,7 @@ def z_loopu(vlakno):
 
 
 def vlakno_z_loopu():
-    """Je toto vlákno spuštěné Loopem? Při chybě, bez room-cli nebo po 3 s False (budík se zastaví jako jinde).
+    """Je toto vlákno spuštěné Loopem? Při chybě, bez room-cli nebo po 2 s False (budík se zastaví jako jinde).
     Na Windows room-cli.cmd spouští node, který drží roury i po zabití cmd: zabije se celý strom, jinak by hook
     přesáhl svůj limit 5 s a Claude Code by budík pustil (review PR #211). Plugin `automations` zakládá i vlákna
     skenů (Workflow scan, Cyber scan); i v nich by delší budík prošel, dopad je jen budík (review PR #211)."""
