@@ -1,4 +1,4 @@
-"""Stop: delší závěrečná zpráva musí končit tabulkou s řádky ✅ Výsledek, 👉 Na tobě, 💡 Příležitost, ⏳ Dělám dál a 📦 Archivace; buňka nejvýš BUNKA znaků (output style `pro-tebe`).
+"""Stop: delší závěrečná zpráva musí končit tabulkou s řádky ✅ Výsledek, 👉 Na tobě, 💡 Příležitost, ⏳ Dělám dál a 📦 Archivace; buňka nejvýš BUNKA znaků a nad ní nejvýš NAD znaků prostého textu (output style `pro-tebe`).
 
 Uživatel 14. 11. 2026 (Brixyy/agent-kit#31): v session je moc obsahu a část „pro mě“ zapadne.
 Uživatel 5. 12. 2026: odpověď je jen tabulka; text nad ní (kromě obrázku, vizuálu a bloku kódu) delší než NAD znaků vrátí,
@@ -90,17 +90,18 @@ def dlouha_bunka(text):
 
 
 def text_nad(text):
-    """Délka prostého textu nad závěrečnou tabulkou; bloky kódu, obrázky (`![`), vizuály (`::`) a HTML se nepočítají."""
-    radky = text.splitlines()
-    while radky and (not radky[-1].strip() or radky[-1].strip().startswith("|")):
-        radky.pop()
-    delka, v_kodu = 0, False
-    for r in radky:
+    """Délka prostého textu mimo tabulky (nad i pod nimi); bloky kódu, obrázky (`![`), vizuály (`::`) a HTML se nepočítají."""
+    delka, plot = 0, None
+    for r in text.splitlines():
         r = r.strip()
-        if r.startswith(("```", "~~~")):
-            v_kodu = not v_kodu
+        if plot is None and r.startswith(("```", "~~~")):
+            plot = r[: len(r) - len(r.lstrip(r[0]))]  # otevírací plot (``` nebo ````, ~~~); zavírá jen stejný
             continue
-        if v_kodu or not r or r.startswith(("![", "::", "<")):
+        if plot is not None:
+            if r.startswith(plot) and r.strip(plot[0]) == "":
+                plot = None
+            continue
+        if not r or r.startswith(("|", "![", "::", "<")):
             continue
         delka += len(r)
     return delka
@@ -116,8 +117,8 @@ def rozhodni(vstup, styl=None):
         return {"decision": "block", "reason": DUVOD}
     if dlouha_bunka(zprava):
         return {"decision": "block", "reason": DUVOD_DELKA}
-    konci_tabulkou = zprava.rstrip().splitlines()[-1].strip().startswith("|")
-    if konci_tabulkou and text_nad(zprava) > NAD:
+    ma_tabulku = any(r.strip().startswith("|") for r in zprava.splitlines()[-KONEC - 3:])
+    if ma_tabulku and text_nad(zprava) > NAD:
         return {"decision": "block", "reason": DUVOD_NAD}
     return None
 

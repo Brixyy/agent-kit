@@ -85,6 +85,8 @@ pripady = [
                                                     + KOD + "\n\n" + TABULKA})),
     ("delší Výsledek do limitu projde", pusti({"last_assistant_message": TABULKA.replace("| hotovo |", "| " + "x" * 450 + " |")})),
     ("Výsledek nad limitem se vrátí", blokuje({"last_assistant_message": TABULKA.replace("| hotovo |", "| " + "x" * 520 + " |")})),
+    ("text pod tabulkou se počítá a vrátí", blokuje({"last_assistant_message": DLOUHY + "\n\n" + TABULKA + "\n\nPoznámka."})),
+    ("~~~ blok s vnořeným ``` se nepočítá", pusti({"last_assistant_message": "~~~\n```\n" + DLOUHY + "\n~~~\n\n" + TABULKA})),
     ("zpráva jen s blokem kódu bez tabulky projde", pusti({"last_assistant_message": KOD + "\nPoznámka pod blokem."})),
     ("krátká odpověď projde", pusti({"last_assistant_message": "Ano, je to v main."})),
     ("druhý pokus projde (žádná smyčka)", pusti({"last_assistant_message": DLOUHY, "stop_hook_active": True})),
