@@ -98,6 +98,15 @@ pripady = [
     ("karta se souborem ve složce vlákna projde", pusti({"last_assistant_message": DLOUHY[:150] + "\n\n" + KARTA}, uloziste=ULOZISTE)),
     ("ručně napsaná karta bez souboru se vrátí", blokuje({"last_assistant_message": KOD + "\n\n" + KARTA.replace("2cc6", "ffff")},
                                                          uloziste=ULOZISTE)),
+    ("odkazy na soubory nad kartou projdou", pusti({"last_assistant_message": "\n".join(
+        f"{i}. 📄 [soubor {i} s dlouhým názvem](<C:/Users/Admin/Dev/projekt/slozka/soubor-{i}.md>)" for i in range(1, 6))
+        + "\n📁 [složka](<C:/Users/Admin/Dev/projekt>)\n\n" + KARTA})),
+    ("závorka v cestě odkazu projde", pusti({"last_assistant_message": "\n".join(
+        f"📄 [faktura ({i}).pdf](<C:/Program Files (x86)/doklady/faktura ({i}).pdf>)" for i in range(1, 6)) + "\n\n" + KARTA})),
+    ("odstavec zabalený do odkazu bez ikony se vrátí", blokuje({"last_assistant_message": "- [" + "Podrobnost. " * 25 + "](x)\n\n"
+                                                              + KARTA})),
+    ("věta s odkazem uprostřed se počítá jako text", blokuje({"last_assistant_message": ("Viz [soubor](<C:/a.md>) a dál. " * 8)
+                                                            + "\n\n" + KARTA})),
     ("krátká věta nad kartou projde", pusti({"last_assistant_message": "Hotovo.\n\n" + KARTA})),
     ("prostý text nad kartou se vrátí i v kratší zprávě", blokuje({"last_assistant_message": "Podrobnost. " * 25 + "\n\n" + KARTA})),
     ("jiný vizuál než karta nenahradí tabulku", blokuje({"last_assistant_message": DLOUHY + "\n\n" + KARTA.replace("karty/", "navrhy/")})),
