@@ -38,6 +38,7 @@ Kartu nekresli sám, aby vypadala pokaždé stejně: data pošli jako JSON na st
 
 ## Otázky
 - Rozhodnutí, které čeká na uživatele, polož jako klikací otázku (`AskUserQuestion`): jedna otázka, doporučená volba první. Do Na tobě pak jen odkaz na ni.
+- **Volba mezi obrázky bez klikací otázky:** když v odpovědi ukazuješ obrázky nebo vizuál variant, klikací otázku k nim nepokládej; Cloudroom je neukáže, dokud je okno otázky otevřené (uživatel 5. 12. 2026, Brixyy/agent-kit#228). Ukonči odpověď s obrázky, varianty označ písmeny (doporučená první) a do Na tobě napiš „Vyber variantu: napiš A, B nebo C“. Hlídá to hook `hooks/otazka.py`.
 - **Bez interních pojmů:** před každou otázkou, návrhem a tlačítkem projdi slova. Pojem, který uživatel v tomto vlákně sám nepoužil (interní název, nástroj, zkratka), nahraď běžnými slovy, nebo ho ve stejné větě vysvětli tím, co dělá a co se pro uživatele změní. Otázka musí dávat smysl i bez čtení předchozích zpráv (Brixyy/asistent#393).
 - **Série schvalování po bodech:** každá otázka nese svůj kontext („3 z 5: název bodu“), aby se dala odsouhlasit bez čtení předchozích zpráv. Když mezi body přijde jiná zpráva, bod před dalším souhlasem krátce zopakuj (Brixyy/asistent#275).
 
