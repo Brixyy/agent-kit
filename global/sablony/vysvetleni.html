@@ -1,0 +1,254 @@
+<!doctype html>
+<!--
+  Šablona agent-kitu: vysvětlení jako HTML stránka s vizuální mapou (pravidlo: global/podrobnosti/proaktivita-a-komunikace.md, oddíl Vysvětlení k vzájemnému pochopení).
+  Jak použít:
+  1. Zkopíruj soubor (jeden soubor, bez závislostí) a přepiš zástupné texty v hranatých závorkách vlastním obsahem.
+  2. Mapu (SVG) uprav podle skutečného toku: krabice <rect> + popisky <text>, šipky <path marker-end>, pásy = rytmus nebo vrstvy.
+     Barvy uzlů: --s1 modrá (vstup, uživatel), --s3 tyrkysová (filtr), --s5 fialová (AI, úsudek), --critical červená (kontrola, brána), --s4 jantarová (výstup).
+     Plná šipka = hlavní tok, čárkovaná = zpětná vazba a zápis.
+  3. Karty, které k tématu nepatří, smaž; nepřidávej text navíc. Co nejméně slov, žádné vymyšlené údaje.
+  4. Otevři v prohlížeči uživatele, ověř desktop i šířku telefonu (mapa se na úzkém displeji posouvá vodorovně) a snímek vlož do chatu.
+-->
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[Téma] · vysvětlení · [datum]</title>
+<style>
+:root{
+  color-scheme:dark;
+  --page:#161616; --surface:rgba(255,255,255,.045); --surface-2:rgba(255,255,255,.055);
+  --ink:#ececec; --ink-2:#a7a7a7; --ink-3:#6f6f6f;
+  --ring:rgba(255,255,255,.07);
+  --s1:#338ced; --s3:#00a888; --s4:#d28e05; --s5:#a46ff0;
+  --good:#6fcf97; --warn:#e9b665; --critical:#ee8a7c; --info:#8fb4e0;
+  --shadow:0 9px 20px -8px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.07);
+  --r:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;color:var(--ink);
+  font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI",system-ui,sans-serif}
+body{background:radial-gradient(1200px 600px at 10% -10%,rgba(120,140,190,.08),transparent 60%),
+  radial-gradient(900px 500px at 100% 0%,rgba(110,160,150,.05),transparent 60%),var(--page);min-height:100vh}
+main{max-width:1100px;margin:0 auto;padding:40px 24px 80px}
+.kicker{color:var(--ink-2);font-size:13px;letter-spacing:.04em;text-transform:uppercase}
+h1{font-size:28px;font-weight:600;margin:6px 0 10px;letter-spacing:-.01em}
+.verdict{font-size:17px;color:#d6d6d6;max-width:880px;margin:0}
+.verdict b{color:var(--ink)}
+section{background:rgba(29,29,29,.72);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);
+  border:1px solid var(--ring);border-radius:var(--r);padding:22px 24px;margin:16px 0;box-shadow:var(--shadow)}
+h2{font-size:17px;font-weight:600;margin:0 0 4px}
+.sub{color:var(--ink-2);font-size:13px;margin:0 0 18px}
+.grid{display:grid;gap:10px}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:820px){.g4,.g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){main{padding:24px 14px 60px}section{padding:18px 16px}h1{font-size:24px}
+  .g4,.g3{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--surface-2);border-radius:12px;padding:14px}
+.t{font-weight:600}
+.d{color:var(--ink-2);font-size:13px;margin-top:4px}
+.big{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.note{color:var(--ink-3);font-size:12px;margin:10px 0 0}
+/* mapa */
+.map{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.map svg{width:100%;min-width:760px;height:auto;display:block}
+.hint{display:none;color:var(--ink-3);font-size:12px;margin-top:8px}
+@media(max-width:760px){.hint{display:block}}
+/* vrstvy */
+.layers{display:grid;gap:8px}
+.layer{display:grid;grid-template-columns:46px minmax(0,1fr) 150px;gap:14px;align-items:center;
+  background:var(--surface-2);border-radius:12px;padding:14px;border-left:4px solid var(--c)}
+.layer .no{font-size:22px;font-weight:600;color:var(--c);text-align:center}
+.layer .who{font-size:12px;color:var(--ink-2);text-align:right}
+.layer .who b{display:block;color:var(--ink);font-size:13px}
+.arrow{text-align:center;color:var(--ink-3);font-size:13px;margin:-2px 0}
+@media(max-width:620px){.layer{grid-template-columns:36px minmax(0,1fr)}.layer .who{grid-column:2;text-align:left}}
+/* průběh */
+.steps{display:grid;gap:6px}
+.slot{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;padding:12px 14px;background:var(--surface-2);border-radius:12px}
+.slot .h{font-variant-numeric:tabular-nums;color:var(--s1);font-weight:600}
+/* příklad */
+.ex{display:flex;gap:8px;flex-wrap:wrap}
+.ex .card{flex:1 1 170px}
+.chip{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;margin-top:8px}
+.c-red{background:rgba(238,138,124,.14);color:var(--critical)}
+.c-green{background:rgba(111,207,151,.14);color:var(--good)}
+.c-blue{background:rgba(143,180,224,.14);color:var(--info)}
+.c-amber{background:rgba(233,182,101,.14);color:var(--warn)}
+/* cesta */
+.path{display:flex;gap:8px;flex-wrap:wrap}
+.step{flex:1 1 150px;background:var(--surface-2);border-radius:12px;padding:12px}
+.step .n{font-size:12px;color:var(--ink-3)}
+.step.now{box-shadow:inset 0 0 0 1px rgba(111,207,151,.55);background:rgba(111,207,151,.08)}
+.step.you{box-shadow:inset 0 0 0 1px rgba(51,140,237,.6);background:rgba(51,140,237,.10)}
+/* co se mění */
+.change{display:grid;gap:6px;font-size:14px}
+.change .row{display:grid;grid-template-columns:150px minmax(0,1fr) minmax(0,1fr);gap:4px 14px;padding:10px 14px;background:var(--surface-2);border-radius:10px}
+.change .hd{background:none;padding-bottom:0;color:var(--ink-2);font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+.change .old{color:#c9a0a0}
+.change .new{color:var(--good)}
+@media(max-width:620px){.change .row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.change .k{grid-column:1/-1;font-weight:600}.change .hd .k{display:none}}
+ul.plain{margin:0;padding-left:18px;color:var(--ink-2);font-size:14px}
+ul.plain li{margin:4px 0}
+ul.plain b{color:var(--ink)}
+</style>
+</head>
+<body>
+<main>
+<div class="kicker">[Projekt] · [návrh / vysvětlení] · [datum] · [ke schválení]</div>
+<h1>[Jedna věta: o čem stránka je]</h1>
+<p class="verdict">[Závěr ve dvou větách obyčejnou češtinou: <b>co se děje</b>, <b>proč</b> a <b>co z toho plyne</b>.]</p>
+
+<section>
+<h2>Mapa: jak to celé běží</h2>
+<p class="sub">[Jedna věta, jak mapu číst: pásy, hlavní tok, brána, smyčka zpět.]</p>
+<div class="map"><svg viewBox="0 0 1040 560" role="img" aria-label="Mapa toku" font-family="-apple-system,Segoe UI,system-ui,sans-serif">
+<defs>
+ <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a7a7a7"/></marker>
+ <marker id="arb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#338ced"/></marker>
+</defs>
+<style>
+ .bx{fill:#232323;stroke:rgba(255,255,255,.10)}
+ .mt{fill:#ececec;font-size:14px;font-weight:600}
+ .md{fill:#a7a7a7;font-size:11.5px}
+ .lane{fill:#6f6f6f;font-size:11px;letter-spacing:.08em}
+ .ln{stroke:#a7a7a7;stroke-width:1.6;fill:none}
+ .lb{fill:#a7a7a7;font-size:11px}
+ .band{fill:rgba(255,255,255,.025)}
+</style>
+<rect class="band" x="0" y="20" width="1040" height="290" rx="14"/>
+<rect class="band" x="0" y="322" width="1040" height="226" rx="14"/>
+<text class="lane" x="14" y="40">[HLAVNÍ TOK · RYTMUS, NAPŘ. NONSTOP]</text>
+<text class="lane" x="14" y="342">[ZPĚTNÁ VAZBA A TVOJE KONTROLA]</text>
+
+<!-- vstupy -->
+<rect class="bx" x="20" y="64" width="160" height="44" rx="10"/><text class="mt" x="32" y="84">[Vstup A]</text><text class="md" x="32" y="100">[odkud, jak často]</text>
+<rect class="bx" x="20" y="120" width="160" height="44" rx="10"/><text class="mt" x="32" y="140">[Vstup B]</text><text class="md" x="32" y="156">[odkud, jak často]</text>
+<rect class="bx" x="20" y="176" width="160" height="44" rx="10"/><text class="mt" x="32" y="196">[Vstup C]</text><text class="md" x="32" y="212">[odkud, jak často]</text>
+<path class="ln" marker-end="url(#ar)" d="M180,86 C205,86 205,138 228,140"/>
+<path class="ln" marker-end="url(#ar)" d="M180,142 L228,142"/>
+<path class="ln" marker-end="url(#ar)" d="M180,198 C205,198 205,146 228,144"/>
+
+<!-- filtr / rozhodnutí -->
+<rect x="230" y="106" width="160" height="72" rx="10" fill="rgba(0,168,136,.14)" stroke="#00a888"/>
+<text class="mt" x="244" y="131">[Filtr]</text><text class="md" x="244" y="149">[co rozhoduje:</text><text class="md" x="244" y="165">je to důležité?]</text>
+<path class="ln" marker-end="url(#ar)" d="M310,178 L310,222"/><text class="lb" x="318" y="204">ne</text>
+<rect class="bx" x="230" y="224" width="160" height="40" rx="10"/><text class="md" x="244" y="249">[co se stane, když ne]</text>
+
+<!-- úsudek -->
+<path class="ln" marker-end="url(#ar)" d="M390,142 L448,142"/><text class="lb" x="398" y="134">ano</text>
+<rect x="450" y="96" width="180" height="92" rx="10" fill="rgba(164,111,240,.14)" stroke="#a46ff0"/>
+<text class="mt" x="464" y="121">[Kdo posoudí]</text><text class="md" x="464" y="140">[co přečte]</text><text class="md" x="464" y="156">[jaký názor vydá]</text><text class="md" x="464" y="172">[co navrhne]</text>
+
+<!-- brána -->
+<path class="ln" marker-end="url(#ar)" d="M630,142 L678,142"/><text class="lb" x="636" y="134">návrh</text>
+<rect x="680" y="88" width="170" height="108" rx="10" fill="rgba(238,138,124,.13)" stroke="#ee8a7c"/>
+<text class="mt" x="694" y="113">[Kontrola / brána]</text><text class="md" x="694" y="132">[pevná mez 1]</text><text class="md" x="694" y="148">[pevná mez 2]</text><text class="md" x="694" y="164">[kdy vše zastaví]</text><text class="md" x="694" y="180">[kdo ji smí změnit]</text>
+
+<!-- výstup -->
+<path class="ln" marker-end="url(#ar)" d="M850,142 L888,142"/><text class="lb" x="853" y="134">pokyn</text>
+<rect x="890" y="106" width="135" height="72" rx="10" fill="rgba(210,142,5,.14)" stroke="#d28e05"/>
+<text class="mt" x="904" y="131">[Výstup]</text><text class="md" x="904" y="149">[kam to jde]</text><text class="md" x="904" y="165">[co se provede]</text>
+<path class="ln" marker-end="url(#ar)" d="M957,178 L957,222"/>
+<rect class="bx" x="890" y="224" width="135" height="48" rx="10"/><text class="mt" x="904" y="245">[Výsledek]</text><text class="md" x="904" y="262">[stav po kroku]</text>
+<path class="ln" marker-end="url(#ar)" style="stroke:#ee8a7c" d="M890,248 L765,248 L765,198"/><text class="lb" x="775" y="240" style="fill:#ee8a7c">[hlídá stále]</text>
+
+<!-- zpětná vazba -->
+<rect class="bx" x="660" y="380" width="190" height="64" rx="10"/><text class="mt" x="674" y="404">[Záznam]</text><text class="md" x="674" y="422">[co se zapisuje]</text>
+<path class="ln" stroke-dasharray="4 4" marker-end="url(#ar)" d="M957,272 L957,412 L852,412"/><text class="lb" x="900" y="400">výsledky</text>
+<path class="ln" stroke-dasharray="4 4" marker-end="url(#ar)" d="M630,172 L645,172 L645,350 L740,350 L740,378"/><text class="lb" x="652" y="342">zápis důvodu</text>
+<rect class="bx" x="420" y="380" width="190" height="64" rx="10"/><text class="mt" x="434" y="404">[Vyhodnocení]</text><text class="md" x="434" y="422">[podle čeho se měří]</text>
+<path class="ln" marker-end="url(#ar)" d="M660,412 L612,412"/>
+<path class="ln" marker-end="url(#ar)" d="M420,412 L362,412"/><text class="lb" x="372" y="404">zpráva</text>
+<rect x="200" y="380" width="160" height="64" rx="10" fill="rgba(51,140,237,.18)" stroke="#338ced"/><text class="mt" x="214" y="404">Ty</text><text class="md" x="214" y="422">[co rozhoduješ]</text>
+<path class="ln" style="stroke:#338ced" stroke-dasharray="4 4" marker-end="url(#arb)" d="M280,444 L280,520 L870,520 L870,186 L852,186"/><text class="lb" x="500" y="512" style="fill:#8fb4e0">[co nastavuješ bráně]</text>
+<rect class="bx" x="20" y="380" width="160" height="64" rx="10"/><text class="mt" x="32" y="404">[Kde to uvidíš]</text><text class="md" x="32" y="422">[aplikace, zpráva]</text>
+<path class="ln" marker-end="url(#ar)" d="M200,412 L182,412"/>
+</svg></div>
+<p class="hint">Mapu posuneš do strany prstem.</p>
+</section>
+
+<section>
+<h2>Cíl a mantinely</h2>
+<p class="sub">[Podle toho se měří všechno ostatní.]</p>
+<div class="grid g4">
+ <div class="card"><div class="t">[Cíl]</div><div class="d">[jednou větou, slovy uživatele]</div></div>
+ <div class="card"><div class="t">[Priorita]</div><div class="d">[co je důležitější než co]</div></div>
+ <div class="card"><div class="big">[číslo]</div><div class="d">[mantinel, ke kterému číslo patří]</div></div>
+ <div class="card"><div class="big">[číslo]</div><div class="d">[cílová hodnota a do kdy]</div></div>
+</div>
+</section>
+
+<section>
+<h2>Kostra: kdo co dělá</h2>
+<p class="sub">[Shora dolů. Co platí mezi vrstvami.]</p>
+<div class="layers">
+ <div class="layer" style="--c:var(--s1)"><div class="no">1</div><div><div class="t">[Vrstva]</div><div class="d">[co dělá, jednou až dvěma větami]</div></div><div class="who"><b>[Kdo]</b>[jak]</div></div>
+ <div class="arrow">↓</div>
+ <div class="layer" style="--c:var(--s3)"><div class="no">2</div><div><div class="t">[Vrstva]</div><div class="d">[co dělá]</div></div><div class="who"><b>[Kdo]</b>[jak]</div></div>
+ <div class="arrow">↓</div>
+ <div class="layer" style="--c:var(--s5)"><div class="no">3</div><div><div class="t">[Vrstva]</div><div class="d">[co dělá]</div></div><div class="who"><b>[Kdo]</b>[jak]</div></div>
+ <div class="arrow">↓</div>
+ <div class="layer" style="--c:var(--critical)"><div class="no">4</div><div><div class="t">[Kontrola]</div><div class="d">[pevné meze, které nic nad ní nepřebije]</div></div><div class="who"><b>[Kdo]</b>[kdo nastavuje]</div></div>
+ <div class="arrow">↓</div>
+ <div class="layer" style="--c:var(--s1)"><div class="no">5</div><div><div class="t">Ty</div><div class="d">[co vidíš, co schvaluješ, kdy můžeš zastavit]</div></div><div class="who"><b>Ty</b>rozhoduješ</div></div>
+</div>
+</section>
+
+<section>
+<h2>Průběh krok po kroku</h2>
+<p class="sub">[Jak rychle co následuje.]</p>
+<div class="steps">
+<div class="slot"><div class="h">[kdy]</div><div><b>[Krok]</b><div class="d">[co se v něm stane]</div></div></div>
+<div class="slot"><div class="h">[kdy]</div><div><b>[Krok]</b><div class="d">[co se v něm stane]</div></div></div>
+<div class="slot"><div class="h">[kdy]</div><div><b>[Krok]</b><div class="d">[co se v něm stane]</div></div></div>
+<div class="slot"><div class="h">[kdy]</div><div><b>[Krok]</b><div class="d">[co se v něm stane]</div></div></div>
+</div>
+</section>
+
+<section>
+<h2>Příklad: [konkrétní situace]</h2>
+<p class="sub">[Ilustrace, ne skutečný běh. Nebo zdroj a datum, když je skutečný.]</p>
+<div class="ex">
+ <div class="card"><div class="t">[Krok]</div><div class="d">[co se stalo]</div><span class="chip c-green">[výsledek]</span></div>
+ <div class="card"><div class="t">[Krok]</div><div class="d">[co se stalo]</div><span class="chip c-blue">[návrh]</span></div>
+ <div class="card"><div class="t">[Kontrola]</div><div class="d">[co prověřila]</div><span class="chip c-green">[povoleno]</span></div>
+ <div class="card"><div class="t">[Záznam]</div><div class="d">[co se uloží a kdy se vyhodnotí]</div><span class="chip c-amber">[pozor na]</span></div>
+</div>
+<p class="note">[Jedna poctivá věta: co příklad neprokazuje.]</p>
+</section>
+
+<section>
+<h2>Cesta: od nápadu k ostrému provozu</h2>
+<p class="sub">[Zeleně kde jsme, modře kde rozhoduješ ty.]</p>
+<div class="path">
+ <div class="step"><div class="n">1</div><div class="t">[Fáze]</div><div class="d">[co se v ní ověří]</div></div>
+ <div class="step"><div class="n">2</div><div class="t">[Fáze]</div><div class="d">[co se v ní ověří]</div></div>
+ <div class="step now"><div class="n">3</div><div class="t">[Teď]</div><div class="d">[co běží a kdy se vyhodnotí]</div></div>
+ <div class="step you"><div class="n">4</div><div class="t">[Tvoje schválení]</div><div class="d">[co schvaluješ]</div></div>
+ <div class="step"><div class="n">5</div><div class="t">[Cíl]</div><div class="d">[za jakých podmínek]</div></div>
+</div>
+</section>
+
+<section>
+<h2>Co se proti dnešku mění</h2>
+<div class="change">
+ <div class="row hd"><div class="k">Oblast</div><div>Dnes</div><div>Nově</div></div>
+ <div class="row"><div class="k">[Oblast]</div><div class="old">[dnešní stav]</div><div class="new">[nový stav]</div></div>
+ <div class="row"><div class="k">[Oblast]</div><div class="old">[dnešní stav]</div><div class="new">[nový stav]</div></div>
+ <div class="row"><div class="k">[Oblast]</div><div class="old">[dnešní stav]</div><div class="new">[nový stav]</div></div>
+</div>
+</section>
+
+<section>
+<h2>Co rozhoduješ ty</h2>
+<ul class="plain">
+ <li><b>[Rozhodnutí]:</b> [mezi čím volíš a co doporučuji].</li>
+ <li><b>[Rozhodnutí]:</b> [mezi čím volíš a co doporučuji].</li>
+</ul>
+<p class="note">[Poctivě: co je zatím odhad nebo neověřené.]</p>
+</section>
+</main>
+</body>
+</html>
