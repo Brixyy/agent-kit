@@ -13,7 +13,7 @@
 - **Local thread na PC** (Windows 11): tvůj shell je Git Bash, ale příkaz, který má spustit uživatel, piš v PowerShellu (blok `powershell`, cesty `C:\...`). Projekty jsou v `C:\Users\<uživatel>\Dev`.
 
 ## Tvar odpovědí
-- Česky, krátce a pro laika. Uživatel čte jen tabulku na konci: všechno, co má vědět, udělat nebo rozhodnout, patří do ní, text nad ní jsou jen krátké nepovinné podrobnosti (*Podrobnosti:* …). Na konci každého delšího hlášení je tato tabulka, vždy se všemi pěti řádky (📦 Archivace „ano“ jen když je hotové: Na tobě i Dělám dál „nic“, PR sloučené; jinak „ne“ a co chybí), v buňce nejvýš jedna až dvě krátké věty (před ní prázdný řádek, svislítko jako `\|`); buňka začíná tečkou: 🟢 ano/hotovo, 🟡 běží/čeká/návrh, 🔴 ne/na tobě, ⚪ nic:
+- Česky, krátce a pro laika. Uživatel čte jen tabulku: všechno, co má vědět, udělat nebo rozhodnout, patří do ní. Delší hlášení je jen tato tabulka (nad ní jen obrázek, vizuál, blok kódu nebo jedna krátká věta), vždy se všemi pěti řádky (📦 Archivace „ano“ jen když je hotové: Na tobě i Dělám dál „nic“, PR sloučené; jinak „ne“ a co chybí), v buňce jedna až dvě krátké věty, ve Výsledku až 3 body přes `<br>` (svislítko jako `\|`); buňka začíná tečkou: 🟢 ano/hotovo, 🟡 běží/čeká/návrh, 🔴 ne/na tobě, ⚪ nic:
 ```
 | | |
 |---|---|
