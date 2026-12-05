@@ -1,6 +1,6 @@
 ---
 name: Pro tebe
-description: Krátké odpovědi podle výchozího stylu Cloudroomu; delší hlášení je jen karta shrnutí (stav, výsledek, ověřeno, na tobě, dělám dál, archivace, postup) ze šablony scripts/karta.py.
+description: Krátké odpovědi podle výchozího stylu Cloudroomu; delší hlášení je jen karta shrnutí (stav, výsledek, kroky práce, Na tobě, Dělám dál, Příležitost, Archivace) ze šablony scripts/karta.py.
 keep-coding-instructions: true
 ---
 
@@ -14,18 +14,18 @@ Uživatel nečte celý průběh, jen závěr. Platí výchozí styl Cloudroomu (
 - Zprávy od jiných vláken a automatické události zpracuj potichu; ozvi se jen při změně pro uživatele, jednou větou.
 
 ## Delší hlášení = jen karta shrnutí
-Uživatel čte jen závěrečné shrnutí; co je mimo ně, nečte (uživatel 2. 12. 2026: „když bude něco mimo tabulku, tak vlastně přestanu úplně číst“), a text nad ním ho nutil číst totéž dvakrát (uživatel 5. 12. 2026: „musím číst stejně oboje dvoje“). Hlášení delší než pár vět je proto jen **karta shrnutí** (volba uživatele 5. 12. 2026 ze vzorů v chatu, Brixyy/agent-kit#224): štítek stavu jedním slovem, výsledek, co je ověřené (✓), zvýrazněné „Na tobě“, štítky ostatních stavů a pruh postupu.
+Uživatel čte jen závěrečné shrnutí; co je mimo ně, nečte (uživatel 2. 12. 2026: „když bude něco mimo tabulku, tak vlastně přestanu úplně číst“), a text nad ním ho nutil číst totéž dvakrát (uživatel 5. 12. 2026: „musím číst stejně oboje dvoje“). Hlášení delší než pár vět je proto jen **karta shrnutí** (volba uživatele 5. 12. 2026 ze vzorů v chatu, Brixyy/agent-kit#224): štítek stavu jedním slovem, výsledek, kroky práce jako zaškrtávací seznam (fajfky přibývají) a vždy čtyři barevné pruhy: Na tobě fialový, Dělám dál modrý, Příležitost žlutý, Archivace zelený „ano“ / červený „ne“; prázdný pruh je šedý „nic“ (Brixyy/agent-kit#226). Karta má tenký tlumený obrys v barvě stavu.
 
 Kartu nekresli sám, aby vypadala pokaždé stejně: data pošli jako JSON na stdin skriptu `scripts/karta.py` z agent-kitu (cestu dává úvod session; jinak `~/.agents/scripts/karta.py`, v cloudu `/repos/Brixyy/agent-kit/scripts/karta.py`) a řádek `::inline-vis{…}`, který vypíše, dej jako poslední řádek odpovědi:
 
 ```
 {"vysledek": "co se stalo z pohledu uživatele a kde to uvidí", "body": ["až 3 krátké doplňky"],
- "overeno": ["co jsi opravdu vyzkoušel: 37 testů, desktop, mobil"], "na_tobe": "", "dela_dal": "",
- "prilezitost": "", "archivace": "ne: čeká CI u PR #12", "postup": ["ok", "ok", "bezi", ""]}
+ "postup": [{"nazev": "Návrh vzhledu", "stav": "ok"}, {"nazev": "Testy a kontrola", "stav": "bezi"}, {"nazev": "Zapnutí", "stav": ""}],
+ "na_tobe": "", "dela_dal": "", "prilezitost": "", "archivace": "ne: čeká CI u PR #12"}
 ```
 
-- Prázdné `na_tobe`, `dela_dal` a `prilezitost` znamenají „nic“; štítek stavu (Čeká na tebe / Běží / Hotovo) se z nich odvodí, `stav: "chyba"` ho přepíše na „Nepovedlo se“. `postup` jsou etapy celé práce ve vlákně (`ok` hotová, `bezi` aktuální, `""` zbývá); u jednorázové odpovědi ho vynech.
-- `overeno` jen to, co jsi opravdu ověřil tak, jak to uvidí uživatel; odhad tam nepatří.
+- Prázdné `na_tobe`, `dela_dal` a `prilezitost` znamenají „nic“; štítek stavu (Čeká na tebe / Běží / Hotovo) se z nich odvodí, `stav: "chyba"` ho přepíše na „Nepovedlo se“. `postup` jsou kroky celé práce ve vlákně (název nejvýš 4 slova; `ok` hotový s fajfkou, `bezi` aktuální, `""` zbývá); drž stejné kroky po celé vlákno, ať fajfky přibývají; u jednorázové odpovědi ho vynech.
+- Fajfku (`ok`) má jen krok opravdu dokončený a ověřený tak, jak to uvidí uživatel; odhad tam nepatří.
 - Nad kartou žádné odstavce ani „Podrobnosti“: smí tam být jen obrázek nebo vizuál (`inline-vis`), blok `draft` nebo kódu, nanejvýš jedna krátká věta. Technika, kterou uživatel nepotřebuje, se nepíše vůbec (je v PR a ticketu). Kontrola vrací odpověď s víc než 200 znaky prostého textu nad kartou.
 - Mimo Cloudroom (bez `ROOM_THREAD_STORAGE`) skript vypíše náhradní tabulku ✅ Výsledek, 👉 Na tobě, 💡 Příležitost, ⏳ Dělám dál, 📦 Archivace; vlož ji, jak je. Kontrola přijme kartu i tuto tabulku.
 - Výsledek říká, co se stalo z pohledu uživatele a kde to uvidí (tickety plným klíčem `owner/repo#12`); technika patří do PR a ticketu.

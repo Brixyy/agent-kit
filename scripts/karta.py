@@ -1,24 +1,28 @@
 """Karta shrnutí na konci odpovědi (styl „Pro tebe“): python -I scripts/karta.py < data.json
 
-Uživatel 5. 12. 2026 (Brixyy/agent-kit#224): místo tabulky karta – stav jedním slovem, výsledek, co je ověřené (✓),
-co čeká na uživatele, štítky ostatních stavů a pruh postupu. Agent kartu nekreslí sám, aby vypadala pokaždé stejně:
-pošle data jako JSON na stdin a skript zapíše HTML do složky vlákna ($ROOM_THREAD_STORAGE/karty/) a vypíše řádek
-`::inline-vis{…}`, který agent vloží jako poslední řádek odpovědi. Bez Cloudroomu (bez ROOM_THREAD_STORAGE)
-vypíše náhradní Markdown tabulku se stejným obsahem.
-Vnější prvek má pozadí, levý pruh a odsazení schválně, i když návod `inline-vis` doporučuje bez rámečku: kartu uživatel
-vybral ze vzorů. JSON posílej z Bashe (heredoc); roura z Windows PowerShell 5.1 pošle diakritiku jako „?“.
+Uživatel 5. 12. 2026 (Brixyy/agent-kit#224, #226): místo tabulky karta – štítek stavu jedním slovem, výsledek,
+kroky práce jako zaškrtávací seznam (fajfky přibývají) a vždy čtyři barevné pruhy Na tobě, Dělám dál, Příležitost,
+Archivace. Agent kartu nekreslí sám, aby vypadala pokaždé stejně: pošle data jako JSON na stdin a skript zapíše HTML
+do složky vlákna ($ROOM_THREAD_STORAGE/karty/) a vypíše řádek `::inline-vis{…}`, který agent vloží jako poslední
+řádek odpovědi. Bez Cloudroomu (bez ROOM_THREAD_STORAGE) vypíše náhradní Markdown tabulku se stejným obsahem.
+Vnější prvek má pozadí, tenký obrys a odsazení schválně, i když návod `inline-vis` doporučuje bez rámečku: kartu
+uživatel vybral ze vzorů. JSON posílej z Bashe (heredoc); roura z Windows PowerShell 5.1 pošle diakritiku jako „?“.
+
+Barvy (jen proměnné motivu Cloudroomu; název stavu a jemný podklad mají barvu, text je vždy stejný, šedá = „nic“):
+  Na tobě fialová (namíchaná z modré a červené), Dělám dál modrá, Příležitost žlutá, Archivace zelená „ano“ / červená „ne“.
+  Obrys a štítek nahoře: Čeká na tebe fialová, Běží modrá, Hotovo zelená, Nepovedlo se červená.
 
 Data (povinné `vysledek` a `archivace`, ostatní nepovinná):
-  stav         "na-tobe" | "bezi" | "hotovo" | "chyba"   (štítek nahoře; bez něj se odvodí: Na tobě → Čeká na tebe,
+  stav         "na-tobe" | "bezi" | "hotovo" | "chyba"   (bez něj se odvodí: Na tobě → Čeká na tebe,
                archivace „ano“ → Hotovo, jinak Běží)
   vysledek     hlavní věta: co se stalo z pohledu uživatele a kde to uvidí
   body         až 3 krátké doplňující body
-  overeno      co agent opravdu vyzkoušel („37 testů“, „desktop“, „mobil“)
+  postup       kroky práce ve vlákně: [{"nazev": "Testy a kontrola", "stav": "ok" | "bezi" | ""}, …]
+               (ok = hotový s fajfkou, bezi = aktuální, "" = zbývá; prázdné = bez seznamu)
   na_tobe      co čeká na uživatele (prázdné = nic)
   dela_dal     konkrétní běžící věc a na co se čeká (prázdné = nic)
   prilezitost  rychlejší nebo levnější cesta s doporučením (prázdné = nic)
   archivace    „ano: …“ nebo „ne: …“
-  postup       etapy práce: "ok" hotová, "bezi" aktuální, "" zbývá (pruh dole; prázdné = bez pruhu)
 Test: python -I tests/test_karta.py
 """
 import datetime
@@ -28,39 +32,32 @@ import os
 import secrets
 import sys
 
-STAVY = {
-    "na-tobe": ("Čeká na tebe", "background:var(--surface-attention);color:var(--attention)"),
-    "bezi": ("Běží", "background:color-mix(in srgb,var(--chart-2) 20%,transparent);color:var(--chart-2)"),
-    "hotovo": ("Hotovo", "background:color-mix(in srgb,var(--primary) 20%,transparent);color:var(--foreground)"),
-    "chyba": ("Nepovedlo se", "background:var(--surface-destructive);color:var(--destructive-text)"),
+FIALOVA = "color-mix(in oklch,var(--chart-2) 45%,var(--destructive))"
+STAVY = {  # štítek nahoře a barva obrysu
+    "na-tobe": ("Čeká na tebe", FIALOVA),
+    "bezi": ("Běží", "var(--chart-2)"),
+    "hotovo": ("Hotovo", "var(--primary)"),
+    "chyba": ("Nepovedlo se", "var(--destructive)"),
 }
 CSS = """<style>
-.k{background:var(--surface-raised);border-radius:var(--radius);padding:14px 16px;border-left:3px solid var(--primary)}
-.k-st{display:inline-block;font-size:11px;font-weight:600;padding:3px 10px;border-radius:12px;margin-bottom:8px}
+.k{background:var(--surface-raised);border-radius:var(--radius);padding:14px 16px;border:1px solid color-mix(in srgb,var(--c) 35%,transparent)}
+.k-st{display:inline-block;font-size:11px;font-weight:600;padding:3px 10px;border-radius:12px;margin-bottom:8px;background:color-mix(in srgb,var(--c) 20%,transparent);color:var(--foreground)}
 .k-v{font-size:14px;line-height:1.45}
 .k-b{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--muted-foreground)}
-.k-o{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:10px;font-size:12px;color:var(--muted-foreground)}
-.k-o span:before{content:"✓ ";color:var(--primary);font-weight:700}
-.k-t{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--surface-attention);color:var(--attention);font-size:13px;font-weight:600}
-.k-p{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
-.k-p span{font-size:11px;padding:3px 9px;border-radius:12px;background:var(--surface-recessed);color:var(--muted-foreground)}
-.k-p .bezi{background:color-mix(in srgb,var(--chart-2) 18%,transparent);color:var(--foreground)}
-.k-p .ano{background:color-mix(in srgb,var(--primary) 20%,transparent);color:var(--foreground)}
-.k-r{display:flex;gap:3px;margin-top:12px}.k-r i{flex:1;height:4px;border-radius:2px;background:var(--surface-recessed)}
-.k-r .ok{background:var(--primary)}.k-r .bezi{background:var(--chart-2)}
+.k-c{display:flex;flex-direction:column;gap:5px;margin-top:12px;font-size:12px}
+.k-c div{display:flex;align-items:center;gap:8px;color:var(--muted-foreground)}
+.k-c i{width:16px;height:16px;border-radius:4px;border:2px solid var(--border);box-sizing:border-box;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:10px;font-weight:700;flex:none}
+.k-c .ok{color:var(--foreground)}.k-c .ok i{background:var(--primary);border-color:var(--primary);color:var(--primary-foreground)}
+.k-c .bezi{color:var(--chart-2)}.k-c .bezi i{border-color:var(--chart-2)}
+.k-p{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.k-p div{border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.35;color:var(--foreground);background:color-mix(in srgb,var(--b) 14%,transparent)}
+.k-p b{color:var(--b)}
+.k-p .nic{background:var(--surface-recessed);color:var(--muted-foreground)}.k-p .nic b{color:var(--muted-foreground)}
 </style>"""
 
 
 def text(hodnota):
     return str(hodnota or "").strip()
-
-
-def odvod_stav(d):
-    if text(d.get("stav")) in STAVY:
-        return text(d["stav"])
-    if text(d.get("na_tobe")):
-        return "na-tobe"
-    return "hotovo" if archivace_ano(d) else "bezi"
 
 
 def archivace_ano(d):
@@ -71,29 +68,38 @@ def seznam(d, klic):
     return [text(x) for x in d.get(klic) or [] if text(x)]
 
 
+def odvod_stav(d):
+    if text(d.get("stav")) in STAVY:
+        return text(d["stav"])
+    if text(d.get("na_tobe")):
+        return "na-tobe"
+    return "hotovo" if archivace_ano(d) else "bezi"
+
+
+def pruhy(d):
+    """Čtyři stavy vždy: (název, text, barva); prázdný text = „nic“ (šedě)."""
+    return [("Na tobě", text(d.get("na_tobe")), FIALOVA),
+            ("Dělám dál", text(d.get("dela_dal")), "var(--chart-2)"),
+            ("Příležitost", text(d.get("prilezitost")), "var(--warning)"),
+            ("Archivace", text(d.get("archivace")), "var(--primary)" if archivace_ano(d) else "var(--destructive)")]
+
+
 def karta_html(d):
     e = html.escape
-    nazev, styl = STAVY[odvod_stav(d)]
-    casti = [CSS, '<div class="k">', f'<span class="k-st" style="{styl}">{e(nazev)}</span>',
+    nazev, barva = STAVY[odvod_stav(d)]
+    casti = [CSS, f'<div class="k" style="--c:{barva}">', f'<span class="k-st">{e(nazev)}</span>',
              f'<div class="k-v">{e(text(d.get("vysledek")))}</div>']
     body = seznam(d, "body")[:3]
     if body:
         casti.append('<ul class="k-b">' + "".join(f"<li>{e(b)}</li>" for b in body) + "</ul>")
-    overeno = seznam(d, "overeno")
-    if overeno:
-        casti.append('<div class="k-o">' + "".join(f"<span>{e(o)}</span>" for o in overeno) + "</div>")
-    if text(d.get("na_tobe")):
-        casti.append(f'<div class="k-t">Na tobě: {e(text(d["na_tobe"]))}</div>')
-    stitky = []
-    if text(d.get("dela_dal")):
-        stitky.append(f'<span class="bezi">Dělám dál: {e(text(d["dela_dal"]))}</span>')
-    if text(d.get("prilezitost")):
-        stitky.append(f'<span>Příležitost: {e(text(d["prilezitost"]))}</span>')
-    stitky.append(f'<span class="{"ano" if archivace_ano(d) else ""}">Archivace: {e(text(d.get("archivace")))}</span>')
-    casti.append('<div class="k-p">' + "".join(stitky) + "</div>")
-    postup = d.get("postup") or []
-    if postup:
-        casti.append('<div class="k-r">' + "".join(f'<i class="{p if p in ("ok", "bezi") else ""}"></i>' for p in map(text, postup)) + "</div>")
+    kroky = [(text(k.get("nazev")), text(k.get("stav"))) for k in d.get("postup") or [] if text(k.get("nazev"))]
+    if kroky:
+        casti.append('<div class="k-c">' + "".join(
+            f'<div class="{s if s in ("ok", "bezi") else ""}"><i>{"✓" if s == "ok" else ""}</i>{e(n)}</div>'
+            for n, s in kroky) + "</div>")
+    casti.append('<div class="k-p">' + "".join(
+        f'<div class="{"" if t else "nic"}" style="--b:{b}"><b>{e(n)}</b> · {e(t or "nic")}</div>'
+        for n, t, b in pruhy(d)) + "</div>")
     casti.append("</div>")
     return "\n".join(casti) + "\n"
 
@@ -104,14 +110,14 @@ def tabulka(d):
         return (t or "nic").replace("|", "\\|").replace("\r", "").replace("\n", "<br>")
     vysledek = text(d.get("vysledek"))
     body = seznam(d, "body")[:3]
-    overeno = seznam(d, "overeno")
     if body:
         vysledek += "<br>" + "<br>".join("• " + b for b in body)
-    if overeno:
-        vysledek += "<br>✓ " + ", ".join(overeno)
-    radky = [("✅ **Výsledek**", vysledek), ("👉 **Na tobě**", text(d.get("na_tobe"))),
-             ("💡 **Příležitost**", text(d.get("prilezitost"))), ("⏳ **Dělám dál**", text(d.get("dela_dal"))),
-             ("📦 **Archivace**", text(d.get("archivace")))]
+    kroky = [("✓ " if text(k.get("stav")) == "ok" else "☐ ") + text(k.get("nazev"))
+             for k in d.get("postup") or [] if text(k.get("nazev"))]
+    if kroky:
+        vysledek += "<br>" + " · ".join(kroky)
+    znaky = ("👉 **Na tobě**", "⏳ **Dělám dál**", "💡 **Příležitost**", "📦 **Archivace**")
+    radky = [("✅ **Výsledek**", vysledek)] + [(z, t) for z, (_, t, _) in zip(znaky, pruhy(d))]
     return "| | |\n|---|---|\n" + "\n".join(f"| {k} | {bunka(v)} |" for k, v in radky)
 
 
@@ -126,9 +132,11 @@ def kontrola(vstup):
     for klic in ("vysledek", "archivace"):
         if not text(d.get(klic)):
             return f"Chybí pole „{klic}“."
-    for klic in ("body", "overeno", "postup"):
+    for klic in ("body", "postup"):
         if klic in d and not isinstance(d[klic], list):
             return f"Pole „{klic}“ musí být seznam [ … ]."
+    if any(not isinstance(k, dict) for k in d.get("postup") or []):
+        return "Krok v poli „postup“ musí být objekt {\"nazev\": …, \"stav\": \"ok\" | \"bezi\" | \"\"}."
     return d
 
 

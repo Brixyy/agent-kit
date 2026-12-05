@@ -7,8 +7,9 @@ import tempfile
 
 sys.stdout.reconfigure(encoding="utf-8")
 SKRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "karta.py")
-DATA = {"vysledek": "Pole <b> je hotové", "body": ["a", "b", "c", "d"], "overeno": ["37 testů", "mobil"],
-        "na_tobe": "schval vzhled", "dela_dal": "CI u PR #1", "archivace": "ne: čeká CI", "postup": ["ok", "bezi", ""]}
+DATA = {"vysledek": "Pole <b> je hotové", "body": ["a", "b", "c", "d"], "na_tobe": "schval vzhled",
+        "dela_dal": "CI u PR #1", "archivace": "ne: čeká CI",
+        "postup": [{"nazev": "Návrh", "stav": "ok"}, {"nazev": "Testy", "stav": "bezi"}, {"nazev": "Zapnutí", "stav": "xx"}]}
 
 
 def spust(data, slozka):
@@ -35,11 +36,16 @@ obsah_h = open(os.path.join(slozka, *hotovo.split('file="')[-1].rstrip('"}').spl
 pripady = [
     ("vypíše řádek ::inline-vis se souborem v karty/", kod == 0 and soubor.startswith("karty/karta-")),
     ("stav se odvodí: něco na tobě → Čeká na tebe", "Čeká na tebe" in obsah),
-    ("text se escapuje", "&lt;b&gt;" in obsah and "<b>" not in obsah),
+    ("text se escapuje", "Pole &lt;b&gt; je" in obsah and "Pole <b>" not in obsah),
     ("nejvýš 3 body", "<li>c</li>" in obsah and "<li>d</li>" not in obsah),
-    ("ověřené body, Na tobě, Dělám dál, Archivace a pruh", all(x in obsah for x in ("37 testů", "Na tobě: schval vzhled",
-                                                                                   "Dělám dál: CI u PR #1", "Archivace: ne", 'class="bezi"'))),
-    ("archivace „ano“ → Hotovo", "Hotovo" in obsah_h and 'class="ano"' in obsah_h),
+    ("kroky: hotový s fajfkou, aktuální, zbývající", all(x in obsah for x in ('<div class="ok"><i>✓</i>Návrh', '<div class="bezi"><i></i>Testy',
+                                                                             '<div class=""><i></i>Zapnutí'))),
+    ("čtyři pruhy s obsahem", all(x in obsah for x in ("<b>Na tobě</b> · schval vzhled", "<b>Dělám dál</b> · CI u PR #1",
+                                                        "<b>Příležitost</b> · nic", "<b>Archivace</b> · ne: čeká CI"))),
+    ("prázdné pole → šedý pruh „nic“", '<div class="nic"' in obsah and obsah.count('class="nic"') == 1),
+    ("archivace „ne“ červeně, „ano“ zeleně", "--b:var(--destructive)\"><b>Archivace" in obsah
+     and "--b:var(--primary)\"><b>Archivace" in obsah_h),
+    ("archivace „ano“ → Hotovo", "Hotovo" in obsah_h),
     ("bez Cloudroomu náhradní tabulka se všemi řádky", kod_t == 0 and all(z in tab for z in ("✅", "👉", "💡", "⏳", "📦"))
      and "|---|---|" in tab),
     ("chybí vysledek → chyba", spust({"body": ["a"], "archivace": "ne: x"}, slozka)[0] == 1),
@@ -48,9 +54,8 @@ pripady = [
     ("JSON pole místo objektu → chyba", spust([1], slozka)[0] == 1),
     ("body jako řetězec → chyba", spust({"vysledek": "x", "archivace": "ne: x", "body": "xyz"}, slozka)[0] == 1),
     ("konec řádku nerozbije náhradní tabulku", "a<br>b" in tab_nl),
-    ("neznámá hodnota v postupu → šedý dílek", 'class="xx"' not in open(os.path.join(slozka, *spust(
-        {"vysledek": "x", "archivace": "ne: x", "postup": ["xx"]}, slozka)[1].split('file="')[-1].rstrip('"}').split("/")),
-        encoding="utf-8").read()),
+    ("krok v postupu jako řetězec → chyba", spust({"vysledek": "x", "archivace": "ne: x", "postup": ["ok"]}, slozka)[0] == 1),
+    ("náhradní tabulka ukáže kroky", "✓ Návrh" in tab and "☐ Testy" in tab),
 ]
 
 chyby = 0

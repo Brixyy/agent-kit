@@ -24,7 +24,7 @@ KARTA = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "scripts",
 STYL = "agent-kit:Pro tebe"  # hodnota outputStyle; jinde (cloudové rutiny, jiný styl) hook nic nevynucuje
 
 POKYN_KARTA = (
-    "Pošli data jako JSON na stdin skriptu `python -I \"" + KARTA.replace("\\", "/") + "\"` (pole vysledek, body, overeno, "
+    "Pošli data jako JSON na stdin skriptu `python -I \"" + KARTA.replace("\\", "/") + "\"` (pole vysledek, body, "
     "na_tobe, dela_dal, prilezitost, archivace, postup; popis v hlavičce skriptu) a jeho výstup `::inline-vis{…}` "
     "napiš jako poslední řádek odpovědi. "
 )
