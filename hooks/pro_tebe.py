@@ -12,7 +12,12 @@ Test: python -I tests/test_pro_tebe.py
 """
 import json
 import os
+import re
 import sys
+
+# Řádek jen s odkazem na soubor nebo složku (`📄 [název](<C:/…>)`, i v odrážce) se do textu nad kartou nepočítá:
+# odkazy musí být v poslední zprávě, jinak je Cloudroom sbalí a nejdou kliknout (uživatel 5. 12. 2026).
+ODKAZ = re.compile(r"^(?:[-*]|\d+\.)?\s*(?:📄|📁|🔗)?\s*\[[^\]]+\]\([^)]*\)\s*$")
 
 LIMIT = 500  # kratší odpověď (krátká otázka, potvrzení) tabulku na konci nepotřebuje
 KONEC = 7  # tolik posledních neprázdných řádků se hledá (záhlaví, oddělovač, ✅, 👉, 💡, ⏳, 📦)
@@ -114,7 +119,7 @@ def text_nad(text):
             if r.startswith(plot) and r.strip(plot[0]) == "":
                 plot = None
             continue
-        if not r or r.startswith(("|", "![", "::", "<")):
+        if not r or r.startswith(("|", "![", "::", "<")) or ODKAZ.match(r):
             continue
         delka += len(r)
     return delka
