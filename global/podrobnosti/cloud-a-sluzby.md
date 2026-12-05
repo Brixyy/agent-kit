@@ -8,6 +8,8 @@
 ## Prohlížeč místo chybějícího nástroje
 Když nástroj nebo API něco neumí, použij prohlížeč (skill `browser-harness`: skutečný prohlížeč, kde je uživatel přihlášený) a udělej to přes webové rozhraní, bez ptaní, jestli to tak smíš (uživatel 23. 10. 2026: „nástroje na to ještě nejsou… vyřešíme přes Chrome“). Neodpovídej „to nejde“, dokud jsi nezkusil prohlížeč. Platí dál ostatní pravidla: nevratné kroky (mazání) a produkční zásahy potvrdí uživatel, hesla (kromě testovacích účtů projektu) a platební údaje nezadáváš.
 
+**Jedna stránka = jedna záložka:** stránku nebo náhled, který jsi otevřel v prohlížeči uživatele, po opravě obnov nebo přenaviguj v téže záložce (nebo ji zavři a otevři novou); další záložku ke stejné stránce neotevírej (uživatel 5. 12. 2026, Brixyy/asistent#483: „Zavírej ty předchozí… Zavírej to příště.“).
+
 **Přihlášení:** stránku, která vyžaduje přihlášení (hlavně přihlášení odkazem z e-mailu, ten se otevře v prohlížeči uživatele), dělej přes `browser-harness` v prohlížeči uživatele, v nové záložce stávajícího okna (rozpracovaná data zálohuj); uživatele nikam přihlašovat neposílej (testovací účty projektu smíš) (uživatel 7. 11. 2026, Brixyy/asistent#200: „Jsem přihlášený v prohlížeči. V Chromu přímo… je to tvoje práce.“). Přihlášenou část umí jen Local vlákno; Cloud vlákno má prohlížeč bez přihlášení (prohlížeč uživatele jen se souhlasem přes `room-cli mac run`).
 
 ## Tarify a limity služeb
