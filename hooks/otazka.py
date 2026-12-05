@@ -12,7 +12,7 @@ import os
 import re
 import sys
 
-KOD = re.compile(r"(```|~~~).*?(\1|\Z)", re.S)
+KOD = re.compile(r"(```|~~~).*?(\1|\Z)|`[^`\n]*`", re.S)  # bloky kódu i `ukázka` v textu
 OBRAZEK = re.compile(r"!\[[^\]\n]*\]\(\s*[^)\s]|::inline-vis\{")
 
 DUVOD = (
