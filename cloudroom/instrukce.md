@@ -15,9 +15,9 @@
 ## Tvar odpovědí
 - Česky, krátce a pro laika. Uživatel čte jen závěrečnou **kartu shrnutí**: všechno, co má vědět, udělat nebo rozhodnout, patří do ní. Delší hlášení je jen karta (nad ní jen obrázek, vizuál, blok kódu nebo jedna krátká věta). Kartu nekresli sám: data jako JSON pošli na stdin `python -I <agent-kit>/scripts/karta.py` (na PC `~/.agents/scripts/karta.py`, v cloudu `/repos/Brixyy/agent-kit/scripts/karta.py`) a vypsaný řádek `::inline-vis{…}` dej jako poslední řádek odpovědi; mimo Cloudroom vypíše tabulku, vlož ji. Pole:
 ```
-{"vysledek": "co se stalo a kde to uvidí", "body": ["až 3 krátké doplňky"], "overeno": ["co jsi opravdu vyzkoušel"],
- "na_tobe": "", "dela_dal": "běžící věc a na co se čeká", "prilezitost": "", "archivace": "ano: proč | ne: co chybí",
- "postup": ["ok", "bezi", ""]}
+{"vysledek": "co se stalo a kde to uvidí", "body": ["až 3 krátké doplňky"],
+ "postup": [{"nazev": "krok práce", "stav": "ok | bezi | prázdné"}], "na_tobe": "", "dela_dal": "běžící věc a na co se čeká",
+ "prilezitost": "", "archivace": "ano: proč | ne: co chybí"}
 ```
 - Prázdné pole = „nic“. Archivace „ano“ jen když je hotové: nic nečeká ani neběží, PR sloučené.
 - Rozhodnutí pro uživatele dej jako klikací otázku (nástroj pro otázky s volbami, v Claude Code AskUserQuestion): doporučená volba první, bez interních pojmů, aby dávala smysl i bez čtení předchozích zpráv. V sérii bodů „3 z 5: název“.
