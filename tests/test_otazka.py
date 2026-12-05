@@ -58,6 +58,7 @@ pripady = [
     ("otázka bez obrázků", pusti([uzivatel("co dál?"), agent("Mám dvě cesty."), otazka()])),
     ("obrázky v předchozí odpovědi", pusti([agent(OBR), uzivatel("líbí se mi A, B ne"), agent("Rozumím."), otazka()])),
     ("obrázek jen v bloku kódu", pusti([uzivatel("x"), agent("```\n![a](<C:/a.png>)\n```"), otazka()])),
+    ("ukázka zápisu v `…`", pusti([uzivatel("x"), agent("Obrázek se vkládá jako `![a](<C:/a.png>)`."), otazka()])),
     ("mimo Cloudroom", pusti([uzivatel("x"), agent(OBR), otazka()], cloudroom=False)),
     ("jiný nástroj", pusti([uzivatel("x"), agent(OBR)], nastroj="Bash")),
 ]
