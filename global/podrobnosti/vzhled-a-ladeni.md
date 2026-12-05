@@ -30,6 +30,13 @@ Uživatel 23. 11. 2026 (Brixyy/asistent#358): postup ze Střihu se osvědčil a 
 - Obecný postup je tady, konkrétní kritéria a skripty v projektu (vzor: Brixyy/strih, skill `strih-klip` a `hodnoceni.json`).
 - **Hotovo až po snímku proti výtce** (Brixyy/asistent#368: při ladění UI za jeden den třikrát „hotovo“, i když uživatel na obrazovce viděl opak, a šestkrát prvek navíc): hlas hotovo, až když na vlastním snímku obrazovky (stejná obrazovka a šířka jako u uživatele) ověříš, že to, co vytkl, je pryč; snímek přilož. Výchozí je přidat méně: prvek, text, čáru ani odkaz, o které uživatel nežádal, nepřidávej.
 
+## Místní ladění: jeden localhost, vždy aktuální stav
+Uživatel 5. 12. 2026 (Brixyy/asistent#477: „Stačí jeden. Mám jednu záložku a ta stačí.“; „proč vidím pořád ten původní stav?“).
+- **Jeden dev server na pevném portu** projektu; před spuštěním zkontroluj, jestli už běží, a další nepouštěj (`uklid.md`, Procesy a kontejnery).
+- **Před ukázáním ověř, že běží a na aktuálním kódu** (tvůj worktree a větev, po změně konfigurace restart); po pádu nebo restartu PC ho pusť sám znovu.
+- **Uživateli říkej vždy jen tu jednu adresu**, žádnou novou.
+- **Po každé změně ověř snímkem** (`browser-harness`, obnovení bez mezipaměti), že se změna v prohlížeči opravdu ukazuje; starý stav z mezipaměti nebo jiného serveru není hotovo.
+
 ## Místní ladění nad produkčními daty
 Uživatel 23. 11. 2026 (Brixyy/asistent#356, Elyon): když ladí místně vzhled nebo UI, chce vidět **přesný otisk produkce**: stejná data jako produkční web, ne seed ani testovací data (ta vypadají jinak).
 - Místní aplikace čte produkční data přes vrstvu, která pustí **jen čtení** a každý zápis odmítne: čtecí proxy, která propustí jen `GET` a `HEAD`, nebo databázový účet jen pro čtení. Zápisy se blokují technicky, ne jen dohodou.
