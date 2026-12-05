@@ -5,9 +5,12 @@ co čeká na uživatele, štítky ostatních stavů a pruh postupu. Agent kartu 
 pošle data jako JSON na stdin a skript zapíše HTML do složky vlákna ($ROOM_THREAD_STORAGE/karty/) a vypíše řádek
 `::inline-vis{…}`, který agent vloží jako poslední řádek odpovědi. Bez Cloudroomu (bez ROOM_THREAD_STORAGE)
 vypíše náhradní Markdown tabulku se stejným obsahem.
+Vnější prvek má pozadí, levý pruh a odsazení schválně, i když návod `inline-vis` doporučuje bez rámečku: kartu uživatel
+vybral ze vzorů. JSON posílej z Bashe (heredoc); roura z Windows PowerShell 5.1 pošle diakritiku jako „?“.
 
-Data (všechna pole kromě `vysledek` nepovinná):
-  stav         "na-tobe" | "bezi" | "hotovo" | "chyba"   (štítek nahoře; bez něj se odvodí z ostatních polí)
+Data (povinné `vysledek` a `archivace`, ostatní nepovinná):
+  stav         "na-tobe" | "bezi" | "hotovo" | "chyba"   (štítek nahoře; bez něj se odvodí: Na tobě → Čeká na tebe,
+               archivace „ano“ → Hotovo, jinak Běží)
   vysledek     hlavní věta: co se stalo z pohledu uživatele a kde to uvidí
   body         až 3 krátké doplňující body
   overeno      co agent opravdu vyzkoušel („37 testů“, „desktop“, „mobil“)
@@ -57,7 +60,15 @@ def odvod_stav(d):
         return text(d["stav"])
     if text(d.get("na_tobe")):
         return "na-tobe"
-    return "bezi" if text(d.get("dela_dal")) else "hotovo"
+    return "hotovo" if archivace_ano(d) else "bezi"
+
+
+def archivace_ano(d):
+    return text(d.get("archivace")).lower().startswith("ano")
+
+
+def seznam(d, klic):
+    return [text(x) for x in d.get(klic) or [] if text(x)]
 
 
 def karta_html(d):
@@ -65,10 +76,10 @@ def karta_html(d):
     nazev, styl = STAVY[odvod_stav(d)]
     casti = [CSS, '<div class="k">', f'<span class="k-st" style="{styl}">{e(nazev)}</span>',
              f'<div class="k-v">{e(text(d.get("vysledek")))}</div>']
-    body = [text(b) for b in d.get("body") or [] if text(b)][:3]
+    body = seznam(d, "body")[:3]
     if body:
         casti.append('<ul class="k-b">' + "".join(f"<li>{e(b)}</li>" for b in body) + "</ul>")
-    overeno = [text(o) for o in d.get("overeno") or [] if text(o)]
+    overeno = seznam(d, "overeno")
     if overeno:
         casti.append('<div class="k-o">' + "".join(f"<span>{e(o)}</span>" for o in overeno) + "</div>")
     if text(d.get("na_tobe")):
@@ -78,12 +89,11 @@ def karta_html(d):
         stitky.append(f'<span class="bezi">Dělám dál: {e(text(d["dela_dal"]))}</span>')
     if text(d.get("prilezitost")):
         stitky.append(f'<span>Příležitost: {e(text(d["prilezitost"]))}</span>')
-    archivace = text(d.get("archivace")) or "ne: neuvedeno"
-    stitky.append(f'<span class="{"ano" if archivace.lower().startswith("ano") else ""}">Archivace: {e(archivace)}</span>')
+    stitky.append(f'<span class="{"ano" if archivace_ano(d) else ""}">Archivace: {e(text(d.get("archivace")))}</span>')
     casti.append('<div class="k-p">' + "".join(stitky) + "</div>")
     postup = d.get("postup") or []
     if postup:
-        casti.append('<div class="k-r">' + "".join(f'<i class="{e(text(p))}"></i>' for p in postup) + "</div>")
+        casti.append('<div class="k-r">' + "".join(f'<i class="{p if p in ("ok", "bezi") else ""}"></i>' for p in map(text, postup)) + "</div>")
     casti.append("</div>")
     return "\n".join(casti) + "\n"
 
@@ -91,27 +101,44 @@ def karta_html(d):
 def tabulka(d):
     """Náhrada bez Cloudroomu: Markdown tabulka se stejným obsahem."""
     def bunka(t):
-        return (t or "nic").replace("|", "\\|")
+        return (t or "nic").replace("|", "\\|").replace("\r", "").replace("\n", "<br>")
     vysledek = text(d.get("vysledek"))
-    body = [text(b) for b in d.get("body") or [] if text(b)][:3]
-    overeno = [text(o) for o in d.get("overeno") or [] if text(o)]
+    body = seznam(d, "body")[:3]
+    overeno = seznam(d, "overeno")
     if body:
         vysledek += "<br>" + "<br>".join("• " + b for b in body)
     if overeno:
         vysledek += "<br>✓ " + ", ".join(overeno)
     radky = [("✅ **Výsledek**", vysledek), ("👉 **Na tobě**", text(d.get("na_tobe"))),
              ("💡 **Příležitost**", text(d.get("prilezitost"))), ("⏳ **Dělám dál**", text(d.get("dela_dal"))),
-             ("📦 **Archivace**", text(d.get("archivace")) or "ne: neuvedeno")]
+             ("📦 **Archivace**", text(d.get("archivace")))]
     return "| | |\n|---|---|\n" + "\n".join(f"| {k} | {bunka(v)} |" for k, v in radky)
+
+
+def kontrola(vstup):
+    """Vrátí data, nebo českou hlášku chyby (agent pole doplní, žádné tiché náhradní hodnoty)."""
+    try:
+        d = json.loads(vstup)
+    except ValueError as chyba:
+        return f"Vstup není platný JSON: {chyba}"
+    if not isinstance(d, dict):
+        return "Vstup musí být JSON objekt { … }."
+    for klic in ("vysledek", "archivace"):
+        if not text(d.get(klic)):
+            return f"Chybí pole „{klic}“."
+    for klic in ("body", "overeno", "postup"):
+        if klic in d and not isinstance(d[klic], list):
+            return f"Pole „{klic}“ musí být seznam [ … ]."
+    return d
 
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
     sys.stdin.reconfigure(encoding="utf-8")
-    d = json.loads(sys.stdin.read())
-    if not text(d.get("vysledek")):
-        print("Chybí pole „vysledek“.", file=sys.stderr)
+    d = kontrola(sys.stdin.read())
+    if isinstance(d, str):
+        print(d, file=sys.stderr)
         return 1
     slozka = os.environ.get("ROOM_THREAD_STORAGE")
     if not slozka:

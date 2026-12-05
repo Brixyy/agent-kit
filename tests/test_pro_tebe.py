@@ -11,6 +11,9 @@ DLOUHY = "Podrobnost. " * 60
 KOD = "```draft\n" + DLOUHY + "\n```"  # dlouhý obsah, který se do textu nad tabulkou nepočítá
 TABULKA = "| | |\n|---|---|\n| ✅ **Výsledek** | hotovo |\n| 👉 **Na tobě** | schval PR |\n| 💡 **Příležitost** | nic |\n| ⏳ **Dělám dál** | nic |\n| 📦 **Archivace** | ne: čeká PR |"
 KARTA = '::inline-vis{source="thread-storage" file="karty/karta-20261205-150818-2cc6.html"}'
+ULOZISTE = tempfile.mkdtemp()  # složka vlákna se souborem karty
+os.makedirs(os.path.join(ULOZISTE, "karty"))
+open(os.path.join(ULOZISTE, "karty", "karta-20261205-150818-2cc6.html"), "w").close()
 ZAPNUTO = tempfile.mkdtemp()  # projekt se zapnutým stylem; má přednost před ~/.claude/settings.json
 VYPNUTO = tempfile.mkdtemp()  # projekt s jiným stylem
 for slozka, styl in [(ZAPNUTO, "agent-kit:Pro tebe"), (VYPNUTO, "default")]:
@@ -30,30 +33,32 @@ with open(os.path.join(CONFIG, "settings.json"), "w", encoding="utf-8") as f:
     json.dump({"outputStyle": "agent-kit:Pro tebe"}, f)
 
 
-def prostredi(config=None):
-    env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
+def prostredi(config=None, uloziste=None):
+    env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_CONFIG_DIR", "ROOM_THREAD_STORAGE")}
     env.update(HOME=DOMOV, USERPROFILE=DOMOV)
     if config:
         env["CLAUDE_CONFIG_DIR"] = config
+    if uloziste:
+        env["ROOM_THREAD_STORAGE"] = uloziste
     return env
 
 
-def spust(vstup, config=None):
+def spust(vstup, config=None, uloziste=None):
     if isinstance(vstup, dict):
         vstup = {"cwd": ZAPNUTO, **vstup}
     data = vstup if isinstance(vstup, str) else json.dumps(vstup, ensure_ascii=False)
     p = subprocess.run([sys.executable, "-I", HOOK], input=data, capture_output=True, text=True, encoding="utf-8",
-                       env=prostredi(config))
+                       env=prostredi(config, uloziste))
     return p.returncode, p.stdout.strip()
 
 
-def blokuje(vstup, config=None):
-    kod, out = spust(vstup, config)
+def blokuje(vstup, config=None, uloziste=None):
+    kod, out = spust(vstup, config, uloziste)
     return kod == 0 and out != "" and json.loads(out)["decision"] == "block"
 
 
-def pusti(vstup, config=None):
-    kod, out = spust(vstup, config)
+def pusti(vstup, config=None, uloziste=None):
+    kod, out = spust(vstup, config, uloziste)
     return kod == 0 and out == ""
 
 
@@ -90,6 +95,9 @@ pripady = [
     ("~~~ blok s vnořeným ``` se nepočítá", pusti({"last_assistant_message": "~~~\n```\n" + DLOUHY + "\n~~~\n\n" + TABULKA})),
     ("karta na konci projde", pusti({"last_assistant_message": KOD + "\n\n" + KARTA})),
     ("jen karta projde", pusti({"last_assistant_message": KARTA})),
+    ("karta se souborem ve složce vlákna projde", pusti({"last_assistant_message": DLOUHY[:150] + "\n\n" + KARTA}, uloziste=ULOZISTE)),
+    ("ručně napsaná karta bez souboru se vrátí", blokuje({"last_assistant_message": KOD + "\n\n" + KARTA.replace("2cc6", "ffff")},
+                                                         uloziste=ULOZISTE)),
     ("krátká věta nad kartou projde", pusti({"last_assistant_message": "Hotovo.\n\n" + KARTA})),
     ("prostý text nad kartou se vrátí i v kratší zprávě", blokuje({"last_assistant_message": "Podrobnost. " * 25 + "\n\n" + KARTA})),
     ("jiný vizuál než karta nenahradí tabulku", blokuje({"last_assistant_message": DLOUHY + "\n\n" + KARTA.replace("karty/", "navrhy/")})),

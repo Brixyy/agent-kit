@@ -82,7 +82,11 @@ def ma_ramecek(text):
 def ma_kartu(text):
     """Končí zpráva řádkem karty shrnutí (`::inline-vis{…file="karty/…"}` ze scripts/karta.py)?"""
     radky = [r.strip() for r in text.splitlines() if r.strip()]
-    return bool(radky) and radky[-1].startswith("::inline-vis{") and 'file="karty/' in radky[-1]
+    if not radky or not radky[-1].startswith("::inline-vis{") or 'file="karty/' not in radky[-1]:
+        return False
+    slozka = os.environ.get("ROOM_THREAD_STORAGE")  # ručně napsaný řádek bez souboru (karta jen předstíraná) neplatí
+    soubor = radky[-1].split('file="', 1)[1].split('"', 1)[0]
+    return not slozka or os.path.isfile(os.path.join(slozka, *soubor.split("/")))
 
 
 def dlouha_bunka(text):
@@ -124,6 +128,8 @@ def rozhodni(vstup, styl=None):
         return None
     if ma_kartu(zprava):
         return {"decision": "block", "reason": DUVOD_NAD} if text_nad(zprava) > NAD else None
+    if 'file="karty/' in zprava.rstrip().rsplit("\n", 1)[-1]:  # řádek karty bez souboru: napsaný ručně, ne skriptem
+        return {"decision": "block", "reason": DUVOD}
     if len(zprava) < LIMIT:
         return None
     if not ma_ramecek(zprava):

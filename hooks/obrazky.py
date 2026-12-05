@@ -28,7 +28,7 @@ DUVOD = (
     "Cloudroom zobrazí jen obrázek vložený jako `![popis](<C:/absolutní/cesta/soubor.png>)` a otevře jen odkaz "
     "`[název](<C:/absolutní/cesta>)`, vždy s lomítky `/` a na soubor, který existuje; v cloudu `![popis](</code/…>)`. "
     "Obrázky zkopíruj do složky vlákna (proměnná ROOM_THREAD_STORAGE), Temp a worktree se mažou. Napiš teď jen krátký "
-    "doplněk: každý obrázek, který má uživatel vidět, vlož jednou, soubory jako odkaz; závěrečnou tabulku stylu, máš-li ji, dej na konec. Pokud jde "
+    "doplněk: každý obrázek, který má uživatel vidět, vlož jednou, soubory jako odkaz; závěrečnou kartu nebo tabulku stylu, máš-li ji, dej na konec. Pokud jde "
     "jen o soubor v kódu, který uživatel vidět nemá, napiš jen „Obrázky nejsou potřeba.“"
 )
 
