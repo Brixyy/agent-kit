@@ -1,10 +1,11 @@
-"""Stop: delší závěrečná zpráva musí končit tabulkou s řádky ✅ Výsledek, 👉 Na tobě, 💡 Příležitost, ⏳ Dělám dál a 📦 Archivace; buňka nejvýš BUNKA znaků a nad ní nejvýš NAD znaků prostého textu (output style `pro-tebe`).
+"""Stop: delší závěrečná zpráva musí končit kartou shrnutí (`::inline-vis` se souborem `karty/…` ze scripts/karta.py), nebo tabulkou s řádky ✅ Výsledek, 👉 Na tobě, 💡 Příležitost, ⏳ Dělám dál a 📦 Archivace; buňka nejvýš BUNKA znaků a nad ní nejvýš NAD znaků prostého textu (output style `pro-tebe`).
 
 Uživatel 14. 11. 2026 (Brixyy/agent-kit#31): v session je moc obsahu a část „pro mě“ zapadne.
 Uživatel 5. 12. 2026: odpověď je jen tabulka; text nad ní (kromě obrázku, vizuálu a bloku kódu) delší než NAD znaků vrátí,
 protože ho uživatel četl dvakrát („musím číst stejně oboje dvoje“). Výsledek smí být delší (BUNKA_VYSLEDEK, body přes `<br>`).
 Jen když je zapnutý styl STYL: zprávu delší než LIMIT znaků bez těchto řádků na konci vrátí jednou agentovi,
 aby tabulku na konci doplnil (bez opakování podrobností). Zpráva začínající kódem nebo JSON projde.
+Uživatel 5. 12. 2026 (Brixyy/agent-kit#224): karta místo tabulky; tabulka zůstává náhradou mimo Cloudroom.
 Podruhé (stop_hook_active) už pustí, aby se agent nezacyklil. Při jakékoli chybě pustí.
 Nastavení stylu se čte z CLAUDE_CONFIG_DIR (Cloudroom dává každému účtu vlastní složku), jinak z ~/.claude.
 Test: python -I tests/test_pro_tebe.py
@@ -19,14 +20,17 @@ BUNKA = 250  # nejdelší text buňky; uživatel čte jen tabulku, chce v ní kr
 BUNKA_VYSLEDEK = 500  # ✅ Výsledek nese celou odpověď: až 3 krátké body oddělené `<br>` (5. 12. 2026)
 NAD = 200  # nejvýš tolik znaků prostého textu nad tabulkou (jedna krátká věta); obrázky, vizuály a bloky kódu se nepočítají
 ZNAKY = ("✅", "👉", "💡", "⏳", "📦")  # 📦 Archivace vždy „ano/ne + proč“ (uživatel 3. 12. 2026: řádek často chyběl)
+KARTA = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "scripts", "karta.py"))
 STYL = "agent-kit:Pro tebe"  # hodnota outputStyle; jinde (cloudové rutiny, jiný styl) hook nic nevynucuje
 
+POKYN_KARTA = (
+    "Pošli data jako JSON na stdin skriptu `python -I \"" + KARTA.replace("\\", "/") + "\"` (pole vysledek, body, overeno, "
+    "na_tobe, dela_dal, prilezitost, archivace, postup; popis v hlavičce skriptu) a jeho výstup `::inline-vis{…}` "
+    "napiš jako poslední řádek odpovědi. "
+)
 DUVOD = (
-    "Závěrečná zpráva nekončí tabulkou stylu. Napiš teď jen krátký doplněk: prázdný řádek, záhlaví `| | |` "
-    "a `|---|---|`, pak řádky `| ✅ **Výsledek** | … |` (co se stalo a kde to uvidí), `| 👉 **Na tobě** | … |` (co čeká na uživatele, nebo „nic“), "
-    "`| 💡 **Příležitost** | … |` (nebo „nic“), `| ⏳ **Dělám dál** | … |` (konkrétní běžící věc a na co se čeká, nebo „nic“) a "
-    "`| 📦 **Archivace** | … |` („ano: <proč>“, nebo „ne: <co ještě chybí>“). Každá buňka nejvýš dvě krátké "
-    "věty, ✅ Výsledek až 3 krátké body oddělené `<br>`. Shrň do buněk vše, co má uživatel vědět; text nad tabulkou neopakuj. Nic dalšího nedělej."
+    "Závěrečná zpráva nekončí kartou shrnutí. " + POKYN_KARTA + "Nad kartou nic neopakuj. Mimo Cloudroom (skript vypíše tabulku) "
+    "vlož tabulku, kterou vypsal. Nic dalšího nedělej."
 )
 DUVOD_DELKA = (
     "Buňka závěrečné tabulky je delší než " + str(BUNKA) + " znaků. Napiš teď jen tabulku znovu (záhlaví `| | |`, "
@@ -34,10 +38,9 @@ DUVOD_DELKA = (
     "větami, ✅ Výsledek nejvýš " + str(BUNKA_VYSLEDEK) + " znaků (až 3 krátké body oddělené `<br>`). Nic dalšího nedělej."
 )
 DUVOD_NAD = (
-    "Nad závěrečnou tabulkou je prostý text; uživatel čte jen tabulku a jinak čte všechno dvakrát. Napiš teď odpověď "
-    "znovu jen jako tabulku (záhlaví `| | |`, `|---|---|` a řádky ✅ Výsledek, 👉 Na tobě, 💡 Příležitost, ⏳ Dělám dál, "
-    "📦 Archivace): obsah textu přesuň do ✅ Výsledek jako až 3 krátké body oddělené `<br>`. Obrázek nebo vizuál nad "
-    "tabulkou nech. Nic dalšího nedělej."
+    "Nad závěrečnou kartou je prostý text; uživatel čte jen kartu a jinak čte všechno dvakrát. Napiš teď odpověď "
+    "znovu jen jako kartu: obsah textu přesuň do pole vysledek a až 3 bodů (body). " + POKYN_KARTA +
+    "Obrázek nebo vizuál nad kartou nech. Nic dalšího nedělej."
 )
 
 
@@ -76,6 +79,16 @@ def ma_ramecek(text):
     return False
 
 
+def ma_kartu(text):
+    """Končí zpráva řádkem karty shrnutí (`::inline-vis{…file="karty/…"}` ze scripts/karta.py)?"""
+    radky = [r.strip() for r in text.splitlines() if r.strip()]
+    if not radky or not radky[-1].startswith("::inline-vis{") or 'file="karty/' not in radky[-1]:
+        return False
+    slozka = os.environ.get("ROOM_THREAD_STORAGE")  # ručně napsaný řádek bez souboru (karta jen předstíraná) neplatí
+    soubor = radky[-1].split('file="', 1)[1].split('"', 1)[0]
+    return not slozka or os.path.isfile(os.path.join(slozka, *soubor.split("/")))
+
+
 def dlouha_bunka(text):
     """Má některý řádek závěrečné tabulky (✅ 👉 💡 ⏳ 📦) text delší než BUNKA (✅ Výsledek BUNKA_VYSLEDEK)?"""
     radky = [r.strip() for r in text.splitlines() if r.strip()][-KONEC:]
@@ -111,7 +124,13 @@ def rozhodni(vstup, styl=None):
     if vstup.get("stop_hook_active") or styl != STYL:
         return None
     zprava = vstup.get("last_assistant_message")
-    if not isinstance(zprava, str) or len(zprava) < LIMIT:
+    if not isinstance(zprava, str):
+        return None
+    if ma_kartu(zprava):
+        return {"decision": "block", "reason": DUVOD_NAD} if text_nad(zprava) > NAD else None
+    if 'file="karty/' in zprava.rstrip().rsplit("\n", 1)[-1]:  # řádek karty bez souboru: napsaný ručně, ne skriptem
+        return {"decision": "block", "reason": DUVOD}
+    if len(zprava) < LIMIT:
         return None
     if not ma_ramecek(zprava):
         return {"decision": "block", "reason": DUVOD}

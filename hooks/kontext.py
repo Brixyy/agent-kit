@@ -33,7 +33,9 @@ def kontext(source=None):
     with open(os.path.join(GLOBAL, "AGENTS.md"), encoding="utf-8") as f:
         text = f.read()
     uvod = PO_ZKRACENI if source == "compact" else ""
-    return uvod + text + f"\nPodrobnosti globálních pravidel (rejstřík témat → soubor): `{os.path.join(GLOBAL, 'podrobnosti', 'README.md')}`\n"
+    karta = os.path.join(os.path.dirname(GLOBAL), "scripts", "karta.py").replace("\\", "/")
+    return (uvod + text + f"\nKarta shrnutí na konec odpovědi (styl „Pro tebe“): `python -I \"{karta}\"`, data jako JSON na stdin\n"
+            + f"Podrobnosti globálních pravidel (rejstřík témat → soubor): `{os.path.join(GLOBAL, 'podrobnosti', 'README.md')}`\n")
 
 
 if __name__ == "__main__":

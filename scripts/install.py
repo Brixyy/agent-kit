@@ -9,6 +9,7 @@ kopie se sama neobnovuje.
                      v ~/.agents/.agent-kit-skilly.json, cizí skilly zůstanou)
 - pojistka           hooks/pojistka.py → ~/.agents/hooks/pojistka.py + PreToolUse v ~/.codex/hooks.json
 - úklid procesů      scripts/uklid.py  → ~/.agents/scripts/uklid.py (ruční úklid sirotků; hook úklidu má jen Claude Code)
+- karta shrnutí     scripts/karta.py  → ~/.agents/scripts/karta.py (konec odpovědi ve stylu „Pro tebe“)
 - úklid větví a kopií scripts/uklid_lokalni.py → ~/.agents/scripts/uklid_lokalni.py (lokální větve a staré pracovní kopie)
 --bez-pojistky vynechá pojistku a hook Codexu (cloud sandbox Cloudroomu, cloudroom/sandbox.sh:
 potvrzení důvěry k hooku by tam nikdo neodklikl).
@@ -106,6 +107,8 @@ def main():
         json.dump({"skills": v_repu}, f, ensure_ascii=False, indent=2)
         f.write("\n")
 
+    print("Karta shrnutí:")
+    kopiruj(os.path.join(KIT, "scripts", "karta.py"), os.path.join(AGENTS, "scripts", "karta.py"))
     if "--bez-pojistky" in sys.argv[1:]:
         print("Pojistka: vynechána (--bez-pojistky).")
         print("Hotovo. Claude Code: plugin agent-kit@agent-kit.")
