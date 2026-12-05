@@ -10,6 +10,7 @@ HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hooks", "
 DLOUHY = "Podrobnost. " * 60
 KOD = "```draft\n" + DLOUHY + "\n```"  # dlouhý obsah, který se do textu nad tabulkou nepočítá
 TABULKA = "| | |\n|---|---|\n| ✅ **Výsledek** | hotovo |\n| 👉 **Na tobě** | schval PR |\n| 💡 **Příležitost** | nic |\n| ⏳ **Dělám dál** | nic |\n| 📦 **Archivace** | ne: čeká PR |"
+KARTA = '::inline-vis{source="thread-storage" file="karty/karta-20261205-150818-2cc6.html"}'
 ZAPNUTO = tempfile.mkdtemp()  # projekt se zapnutým stylem; má přednost před ~/.claude/settings.json
 VYPNUTO = tempfile.mkdtemp()  # projekt s jiným stylem
 for slozka, styl in [(ZAPNUTO, "agent-kit:Pro tebe"), (VYPNUTO, "default")]:
@@ -87,6 +88,11 @@ pripady = [
     ("Výsledek nad limitem se vrátí", blokuje({"last_assistant_message": TABULKA.replace("| hotovo |", "| " + "x" * 520 + " |")})),
     ("text pod tabulkou se počítá a vrátí", blokuje({"last_assistant_message": DLOUHY + "\n\n" + TABULKA + "\n\nPoznámka."})),
     ("~~~ blok s vnořeným ``` se nepočítá", pusti({"last_assistant_message": "~~~\n```\n" + DLOUHY + "\n~~~\n\n" + TABULKA})),
+    ("karta na konci projde", pusti({"last_assistant_message": KOD + "\n\n" + KARTA})),
+    ("jen karta projde", pusti({"last_assistant_message": KARTA})),
+    ("krátká věta nad kartou projde", pusti({"last_assistant_message": "Hotovo.\n\n" + KARTA})),
+    ("prostý text nad kartou se vrátí i v kratší zprávě", blokuje({"last_assistant_message": "Podrobnost. " * 25 + "\n\n" + KARTA})),
+    ("jiný vizuál než karta nenahradí tabulku", blokuje({"last_assistant_message": DLOUHY + "\n\n" + KARTA.replace("karty/", "navrhy/")})),
     ("zpráva jen s blokem kódu bez tabulky projde", pusti({"last_assistant_message": KOD + "\nPoznámka pod blokem."})),
     ("krátká odpověď projde", pusti({"last_assistant_message": "Ano, je to v main."})),
     ("druhý pokus projde (žádná smyčka)", pusti({"last_assistant_message": DLOUHY, "stop_hook_active": True})),

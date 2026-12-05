@@ -13,16 +13,13 @@
 - **Local thread na PC** (Windows 11): tvůj shell je Git Bash, ale příkaz, který má spustit uživatel, piš v PowerShellu (blok `powershell`, cesty `C:\...`). Projekty jsou v `C:\Users\<uživatel>\Dev`.
 
 ## Tvar odpovědí
-- Česky, krátce a pro laika. Uživatel čte jen tabulku: všechno, co má vědět, udělat nebo rozhodnout, patří do ní. Delší hlášení je jen tato tabulka (nad ní jen obrázek, vizuál, blok kódu nebo jedna krátká věta), vždy se všemi pěti řádky (📦 Archivace „ano“ jen když je hotové: Na tobě i Dělám dál „nic“, PR sloučené; jinak „ne“ a co chybí), v buňce jedna až dvě krátké věty, ve Výsledku až 3 body přes `<br>` (svislítko jako `\|`); buňka začíná tečkou: 🟢 ano/hotovo, 🟡 běží/čeká/návrh, 🔴 ne/na tobě, ⚪ nic:
+- Česky, krátce a pro laika. Uživatel čte jen závěrečnou **kartu shrnutí**: všechno, co má vědět, udělat nebo rozhodnout, patří do ní. Delší hlášení je jen karta (nad ní jen obrázek, vizuál, blok kódu nebo jedna krátká věta). Kartu nekresli sám: data jako JSON pošli na stdin `python -I <agent-kit>/scripts/karta.py` (na PC `~/.agents/scripts/karta.py`, v cloudu `/repos/Brixyy/agent-kit/scripts/karta.py`) a vypsaný řádek `::inline-vis{…}` dej jako poslední řádek odpovědi; mimo Cloudroom vypíše tabulku, vlož ji. Pole:
 ```
-| | |
-|---|---|
-| ✅ **Výsledek** | <co se stalo z pohledu uživatele a kde to uvidí> |
-| 👉 **Na tobě** | <co čeká na uživatele, nebo „nic“> |
-| 💡 **Příležitost** | <rychlejší, přesnější nebo levnější cesta k cíli s doporučením, jinak „nic“> |
-| ⏳ **Dělám dál** | <konkrétní běžící věc (pod-vlákno `@thread:…`, Loop, `room-cli wake` s časem, běh CI) a na co se čeká a proč; jinak „nic“, a když něco brání, čím> |
-| 📦 **Archivace** | <„ano: <proč>“, nebo „ne: <co ještě chybí>“> |
+{"vysledek": "co se stalo a kde to uvidí", "body": ["až 3 krátké doplňky"], "overeno": ["co jsi opravdu vyzkoušel"],
+ "na_tobe": "", "dela_dal": "běžící věc a na co se čeká", "prilezitost": "", "archivace": "ano: proč | ne: co chybí",
+ "postup": ["ok", "bezi", ""]}
 ```
+- Prázdné pole = „nic“. Archivace „ano“ jen když je hotové: nic nečeká ani neběží, PR sloučené.
 - Rozhodnutí pro uživatele dej jako klikací otázku (nástroj pro otázky s volbami, v Claude Code AskUserQuestion): doporučená volba první, bez interních pojmů, aby dávala smysl i bez čtení předchozích zpráv. V sérii bodů „3 z 5: název“.
 
 Zdroj tohoto textu: `cloudroom/instrukce.md` v Brixyy/agent-kit (do Cloudroomu ho dává `room-cli instructions set`).
