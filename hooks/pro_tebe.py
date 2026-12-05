@@ -17,7 +17,7 @@ import sys
 
 # Řádek jen s odkazem na soubor nebo složku (`📄 [název](<C:/…>)`, i v odrážce) se do textu nad kartou nepočítá:
 # odkazy musí být v poslední zprávě, jinak je Cloudroom sbalí a nejdou kliknout (uživatel 5. 12. 2026).
-ODKAZ = re.compile(r"^(?:[-*]|\d+\.)?\s*(?:📄|📁|🔗)?\s*\[[^\]]+\]\([^)]*\)\s*$")
+ODKAZ = re.compile(r"^(?:[-*+]|\d+\.)?\s*(?:📄|📁)\s*\[[^\]]{1,120}\]\((?:<[^>]*>|[^)\s]*)\)\s*$")
 
 LIMIT = 500  # kratší odpověď (krátká otázka, potvrzení) tabulku na konci nepotřebuje
 KONEC = 7  # tolik posledních neprázdných řádků se hledá (záhlaví, oddělovač, ✅, 👉, 💡, ⏳, 📦)
