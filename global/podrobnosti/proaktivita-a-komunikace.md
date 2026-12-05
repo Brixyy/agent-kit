@@ -6,6 +6,12 @@ Tvar odpovědí určuje výchozí styl Cloudroomu (krátce) a styl `agent-kit:Pr
 - **Zprávy od pod-vláken a automatické události** (doběhlo vlákno, CI, probuzení) uživatele neruší: koordinátor je zpracuje potichu a ozve se jen při změně, kterou má uživatel vědět, jednou větou. Pravidelný přehled má celý tvar včetně obrázku.
 - **Jazyk:** česky píšeš všechno, i krátké průběžné hlášky mezi nástroji („Teď upravím …“) a závěrečnou odpověď, i po dlouhé práci s nástroji, po zkrácení kontextu a v pod-vláknech. Anglická věta v odpovědi je chyba (uživatel 2026-11-07, Brixyy/asistent#151).
 
+## Vysvětlení k vzájemnému pochopení
+Když si s uživatelem potřebujete něco vysvětlit, abyste se pochopili (směr projektu, architektura, tok dat nebo práce), nestačí text v chatu: udělej **samostatnou HTML stránku** (uživatel 4. 12. 2026, Brixyy/asistent#474: „přesně takhle já potřebuju to zobrazovat… přes ty vizuální mapy a takhle v tom HTML“; směr Elyonu pochopil až z takové stránky).
+- **Nahoře vizuální mapa toku (SVG):** vstupy, rozhodnutí, kontroly, smyčky zpět, kdo co dělá, pásy podle rytmu nebo vrstvy. Pod ní **karty krok po kroku:** cíl a mantinely, kostra po vrstvách, průběh, příklad, cesta, co se mění, co rozhoduje uživatel. Nehodící se karty vynech; co nejméně textu, nic vymyšleného.
+- **Šablona:** `global/sablony/vysvetleni.html` v Brixyy/agent-kit (jeden soubor bez závislostí, tmavé sklo podle Brixyy/design; stáhneš `gh api repos/Brixyy/agent-kit/contents/global/sablony/vysvetleni.html -H "Accept: application/vnd.github.raw"`). Zkopíruj ji a přepiš zástupné texty.
+- **Ukaž ji:** otevři stránku v prohlížeči uživatele (`browser-harness`, nová karta), ověř desktop i šířku telefonu a snímek vlož do chatu. Na telefonu platí oddíl níže: jen snímek. Krátký diagram v chatu dál stačí jako obrázek (`inline-vis`).
+
 ## Uživatel na telefonu
 Když uživatel píše z mobilu (řekne to, nebo je to zřejmé, např. přes Cloudroom na telefonu), platí (uživatel 2026-11-07, Brixyy/asistent#161):
 - Nic neotevírej k prohlížení na počítači (PDF, okno, náhled), uživatel u něj není.

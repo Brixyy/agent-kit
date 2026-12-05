@@ -4,7 +4,7 @@ Doplněk k `global/AGENTS.md`. Jádro se vkládá do každé session, tyto soubo
 
 | Když řešíš | Čti |
 |---|---|
-| tvar hlášení, jazyk, uživatel na telefonu, proaktivita, co je produktové rozhodnutí, otázky uživateli, Done po sloučení | `proaktivita-a-komunikace.md` |
+| tvar hlášení, jazyk, vysvětlení jako HTML stránka s mapou (šablona `global/sablony/`), uživatel na telefonu, proaktivita, co je produktové rozhodnutí, otázky uživateli, Done po sloučení | `proaktivita-a-komunikace.md` |
 | pojistka, potvrzení nevratných akcí, servery, databáze, produkce, příkazy `room-cli`, soubory `.env`, tajemství od uživatele | `pojistka-a-tajemstvi.md` |
 | riziko úkolu a štítky rizika, kontroly podle rizika, postup sloučení PR | `riziko-a-slouceni.md` |
 | jak psát testy, revize testů, rozsah testů v CI, samostatný hodnotitel, levné CI, GitHub API, nestabilní testy | `ci-a-testy.md` |
