@@ -8,6 +8,7 @@ import tempfile
 sys.stdout.reconfigure(encoding="utf-8")
 HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hooks", "pro_tebe.py")
 DLOUHY = "Podrobnost. " * 60
+KOD = "```draft\n" + DLOUHY + "\n```"  # dlouhý obsah, který se do textu nad tabulkou nepočítá
 TABULKA = "| | |\n|---|---|\n| ✅ **Výsledek** | hotovo |\n| 👉 **Na tobě** | schval PR |\n| 💡 **Příležitost** | nic |\n| ⏳ **Dělám dál** | nic |\n| 📦 **Archivace** | ne: čeká PR |"
 ZAPNUTO = tempfile.mkdtemp()  # projekt se zapnutým stylem; má přednost před ~/.claude/settings.json
 VYPNUTO = tempfile.mkdtemp()  # projekt s jiným stylem
@@ -57,8 +58,8 @@ def pusti(vstup, config=None):
 
 pripady = [
     ("dlouhá zpráva bez tabulky se vrátí", blokuje({"last_assistant_message": DLOUHY})),
-    ("tabulka na konci projde", pusti({"last_assistant_message": DLOUHY + "\n\n" + TABULKA})),
-    ("Příležitost s obsahem projde", pusti({"last_assistant_message": DLOUHY + "\n\n| | |\n|---|---|\n"
+    ("tabulka na konci projde", pusti({"last_assistant_message": KOD + "\n\n" + TABULKA})),
+    ("Příležitost s obsahem projde", pusti({"last_assistant_message": KOD + "\n\n| | |\n|---|---|\n"
                                             "| ✅ **Výsledek** | hotovo |\n| 👉 **Na tobě** | nic |\n| 💡 **Příležitost** | x |\n| ⏳ **Dělám dál** | nic |\n| 📦 **Archivace** | ano: hotovo |"})),
     ("bez řádku Příležitost se vrátí", blokuje({"last_assistant_message": DLOUHY + "\n\n| | |\n|---|---|\n"
                                               "| ✅ **Výsledek** | hotovo |\n| 👉 **Na tobě** | nic |\n| ⏳ **Dělám dál** | nic |"})),
@@ -67,17 +68,24 @@ pripady = [
     ("bez řádku Archivace se vrátí", blokuje({"last_assistant_message": DLOUHY + "\n\n" + TABULKA.rsplit("\n", 1)[0]})),
     ("dlouhá buňka Archivace se vrátí", blokuje({"last_assistant_message": DLOUHY + "\n\n" + TABULKA.replace("ne: čeká PR", "x" * 260)})),
     ("dlouhá buňka se vrátí", blokuje({"last_assistant_message": DLOUHY + "\n\n" + TABULKA.replace("schval PR", "x" * 260)})),
-    ("buňka do limitu projde", pusti({"last_assistant_message": DLOUHY + "\n\n" + TABULKA.replace("schval PR", "x" * 240)})),
+    ("buňka do limitu projde", pusti({"last_assistant_message": KOD + "\n\n" + TABULKA.replace("schval PR", "x" * 240)})),
     ("jen 👉 bez Dělám dál se vrátí", blokuje({"last_assistant_message": DLOUHY + "\n\n| | |\n|---|---|\n| ✅ **Výsledek** | hotovo |\n| 👉 **Na tobě** | nic |"})),
     ("řádky bez oddělovače |---| se vrátí (nevykreslí se jako tabulka)",
      blokuje({"last_assistant_message": DLOUHY + "\n\n| 👉 **Na tobě** | nic |\n| ⏳ **Dělám dál** | nic |"})),
-    ("emoji uvnitř tučného písma projde", pusti({"last_assistant_message": DLOUHY + "\n\n| | |\n|---|---|\n"
+    ("emoji uvnitř tučného písma projde", pusti({"last_assistant_message": KOD + "\n\n| | |\n|---|---|\n"
                                                 "| **✅ Výsledek** | hotovo |\n| **👉 Na tobě** | nic |\n| **💡 Příležitost** | nic |\n| **⏳ Dělám dál** | nic |\n| **📦 Archivace** | ne: x |"})),
     ("tabulka jen nahoře nestačí", blokuje({"last_assistant_message": TABULKA + "\n" + DLOUHY + "\n" + "Další řádek.\n" * 5})),
     ("staré řádky mimo tabulku už nestačí", blokuje({"last_assistant_message": DLOUHY + "\n👉 nic\n💡 `Příležitost` x\n⏳ `Dělám dál` nic"})),
     ("zpráva nad limitem bez tabulky se vrátí", blokuje({"last_assistant_message": "Podrobnost. " * 50})),
     ("starý nadpis sekce už nestačí", blokuje({"last_assistant_message": "### ✅ Hotovo, PR je sloučené\n" + DLOUHY})),
     ("starý rámeček Pro tebe už nestačí", blokuje({"last_assistant_message": "> 📌 **Pro tebe:** x\n" + DLOUHY})),
+    ("prostý text nad tabulkou se vrátí", blokuje({"last_assistant_message": DLOUHY + "\n\n" + TABULKA})),
+    ("krátká věta nad tabulkou projde", pusti({"last_assistant_message": "Hotovo.\n\n" + KOD + "\n\n" + TABULKA})),
+    ("obrázek a vizuál nad tabulkou projdou", pusti({"last_assistant_message": "::inline-vis{file=\"a.html\"}\n![x](<C:/a.png>)\n"
+                                                    + KOD + "\n\n" + TABULKA})),
+    ("delší Výsledek do limitu projde", pusti({"last_assistant_message": TABULKA.replace("| hotovo |", "| " + "x" * 450 + " |")})),
+    ("Výsledek nad limitem se vrátí", blokuje({"last_assistant_message": TABULKA.replace("| hotovo |", "| " + "x" * 520 + " |")})),
+    ("zpráva jen s blokem kódu bez tabulky projde", pusti({"last_assistant_message": KOD + "\nPoznámka pod blokem."})),
     ("krátká odpověď projde", pusti({"last_assistant_message": "Ano, je to v main."})),
     ("druhý pokus projde (žádná smyčka)", pusti({"last_assistant_message": DLOUHY, "stop_hook_active": True})),
     ("jiný styl → hook nic nevynucuje", pusti({"cwd": VYPNUTO, "last_assistant_message": DLOUHY})),
