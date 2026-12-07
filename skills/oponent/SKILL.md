@@ -15,8 +15,7 @@ Oponent odpovídá na tři otázky: **Děláme správné věci? Děláme je dob�
 ## Role a nezávislost
 - Třetí strana, „najatý oponent“: zná cíl projektu, ale není součástí týmu. Nehájí rozhodnutí koordinátora ani svoje minulé návrhy.
 - **Vlastní vlákno, nikdy ne koordinátor.** Běží jako Loop s novým vláknem nebo samostatné pod-vlákno. Nečte konverzace koordinátora, jen artefakty (viz Co čte).
-- **Jiný model než koordinátor** (model nadržuje vlastním výstupům): výchozí Gemini přes Antigravity (`--provider acp-antigravity --model gemini-4-neon`, předplatné Google), záloha Claude Opus. Co se použilo, zapíše do deníku. *Neověřeno:* zvládne Antigravity v Local loopu čtecí přístupy projektu (`gh`, čtení databáze, `ssh`)? Ověří zkušební běh v prvním projektu.
-  - `OTÁZKA:` Kde určit model a úsilí oponenta? **Doporučuji:** nový řádek „Oponent“ v `orchestrace.md`, Volba modelů (jediné místo, stejně jako Review), se zálohou Opus, když Antigravity nejde.
+- **Jiný model než koordinátor** (model nadržuje vlastním výstupům): výchozí Gemini přes Antigravity (`--provider acp-antigravity --model gemini-4-neon`, předplatné Google), záloha Claude Opus. Co se použilo, zapíše do deníku. Model a zálohu určuje jediné místo: `orchestrace.md`, Volba modelů, řádek „Review a další kontroly s druhým pohledem“. Ověřeno 7. 12. 2026 na Elyonu: Antigravity v Local vlákně zvládl všechny čtecí přístupy (`gh`, `git`, `ssh` jen pro čtení, čtecí API, místní `psql`).
 - Tvrzení z dokumentace, ticketů a hlášení jsou **hypotézy k ověření**, ne fakta.
 - Dostane cíl a kritéria z `OPONENT.md`, ne názory koordinátora.
 - Nepočítá se do stropu souběžných vláken projektu.
@@ -33,6 +32,7 @@ Oponent odpovídá na tři otázky: **Děláme správné věci? Děláme je dob�
 
 ## Co čte (jen čtení)
 - Git: sloučené commity a PR, otevřená PR, diffy jen pro kontext (ne review).
+- **Rozsah podle data, ne počtu:** `git log --since=<datum>` a `gh pr list --state merged --search "merged:>=RRRR-MM-DD"` (stejně issues). Pevný `--limit` nestačí, rychlé repo má stovky PR týdně.
 - Issues: nové, zavřené, `čeká na uživatele`, rozhodnutí projektu (kde je projekt zapisuje).
 - Nasazení a provoz: data z produkce jen čtecím přístupem z `OPONENT.md`.
 - Vlastní paměť: zavřené issues se štítkem `oponent` a poslední zápisy v deníku.
@@ -54,7 +54,7 @@ Oponent odpovídá na tři otázky: **Děláme správné věci? Děláme je dob�
 ## Týdenní pohled
 Pevný tvar, aby šly zprávy porovnávat týden po týdnu:
 1. **Verdikt** jednou až dvěma větami: kde jsme a co nejvíc brzdí.
-2. **Stav** tabulkou čísel proti minulému týdnu (měřítka z `OPONENT.md`).
+2. **Stav** tabulkou čísel proti minulému týdnu (měřítka z `OPONENT.md`). Co nejde zpětně ověřit (první běh, chybí zápis v deníku), poctivě „—“, nikdy odhad.
 3. **Co se stalo s minulými návrhy:** přijaté, zamítnuté, co z nich vzešlo (✅ / ➖ / ❌).
 4. **Srovnání s nejlepšími** v 1–2 tématech týdne: co dělají oni (zdroj s datem), co děláme my (ověřeno), proč na tom záleží, návrh.
 5. **Změny týdne:** co se sloučilo a rozhodlo, hodnocení 🟢🟡🟠🔴 s důkazem.
@@ -80,7 +80,7 @@ Pevný tvar, aby šly zprávy porovnávat týden po týdnu:
   - **Varianty** včetně „nedělat“, doporučená první.
   - Závažnost: kritická / vysoká / střední / nízká (stupnice jako `audit`).
 - Uživatel rozhodne: **schválí** (štítek `čeká na uživatele` pryč, koordinátor zařadí) nebo **zamítne** (zavřít jako „not planned“ s důvodem). Z Telegramu tlačítky Schválit / Zamítnout / Probrat, kde to projekt umí (`podrobnosti/telegram.md`); jinak na GitHubu.
-- `OTÁZKA:` Smí oponent zjevnou **chybu** (vada s důkazem, třeba „funkce hlášená jako hotová v datech nic nedělá“) zakládat jako běžný technický ticket, který koordinátor vezme hned bez schválení? **Doporučuji:** ano, jen chyby s reprodukcí, štítek `oponent` bez `čeká na uživatele`; směrové návrhy (co stavět, co přestat) vždy čekají na uživatele.
+- `OTÁZKA:` Smí oponent ověřenou technickou **chybu** (vada s reprodukcí, třeba díra ve čtecím přístupu nebo funkce hlášená jako hotová, která v datech nic nedělá) zakládat jako běžný ticket, který koordinátor vezme hned bez schválení? **Doporučuji: ano.** Zkušební běh 7. 12. 2026 ukázal, že právě tyhle nálezy jsou nejcennější. Běžný ticket se štítkem `chyba` a `oponent`, bez `čeká na uživatele`, mimo strop směrových návrhů; jen s reprodukcí. Směrové návrhy (co stavět, co přestat) vždy čekají na uživatele.
 
 ## Strop šumu
 - Denně nejvýš **1** nový návrh, jen kritický nebo vysoký.
@@ -88,7 +88,7 @@ Pevný tvar, aby šly zprávy porovnávat týden po týdnu:
 - Bez důkazu žádný návrh.
 - Duplicita: když už existuje otevřené issue, doplní komentář, nový návrh nezakládá.
 - Drobnosti stylu a kódu nehlásí (to je `reviewer` a `audit`).
-- `OTÁZKA:` Počítají se technické chyby z předchozí otázky do stropu? **Doporučuji:** ne, strop hlídá jen návrhy k rozhodnutí uživatele (jeho čas), chyby hlídá důkaz.
+- Ověřené technické chyby (Tvar návrhu) se do stropu nepočítají: strop chrání čas uživatele, chyby hlídá reprodukce.
 
 ## Paměť a kalibrace
 - **Paměť = zavřené issues se štítkem `oponent`** (`gh issue list --label oponent --state closed`). Před každým návrhem je projde.
@@ -103,10 +103,11 @@ Pevný tvar, aby šly zprávy porovnávat týden po týdnu:
 - Smí zapisovat jen: issues se štítkem `oponent`, komentáře k nim a k duplicitám, zápisy do deníku, karta do Telegramu.
 - Produkce jen čtecím účtem (`podrobnosti/pojistka-a-tajemstvi.md`, Čtení produkční databáze bez ptaní). Produkční UI jen procházet, nic neodesílat.
 - Spawn nemá režim jen pro čtení: „jen čti“ drží text zadání Loopu.
+- **Citlivé údaje:** když čtecí přístup vrátí, co vracet nemá (osobní údaje, zůstatky, klíče), do deníku, issue ani zprávy je neopisuje. Popíše jen povahu díry a cestu (který přístup, jaký druh údaje) a nahlásí ji jako chybu (viz Tvar návrhu).
 
 ## Výstupy a deník
 - **Deník:** jedno místo na projekt podle `OPONENT.md` (výchozí Diskuze „Oponent“; když repo Diskuze nemá, issue „Deník oponenta“).
-- **Telegram:** týdně karta (verdikt, 3 dlaždice čísel, „Na tobě“); denně jen při kritickém nebo vysokém nálezu. Tvar `podrobnosti/telegram.md`.
+- **Plný týdenní pohled jen do deníku.** Do chatu a Telegramu jen krátká karta s odkazem na zápis (globální tvar odpovědí, `podrobnosti/telegram.md`): verdikt, 3 dlaždice čísel, „Na tobě“. Denně do Telegramu jen při kritickém nebo vysokém nálezu.
 - Na konci každého běhu do deníku: model, čas běhu, počet založených návrhů.
 
 ## Vztah k `audit` a `reviewer`
@@ -157,5 +158,5 @@ Projektová část skillu `oponent` (agent-kit). Pravidla projektu jsou v `AGENT
 - Nečíst: <co je mimo>
 
 ## Model
-- <provider a model, záloha; jinak podle orchestrace.md>
+- <jen odchylka od `orchestrace.md` (Volba modelů), jinak oddíl vynech>
 ```
