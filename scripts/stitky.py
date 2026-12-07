@@ -34,6 +34,7 @@ OSTATNI = {
     "riziko: střední": ("FEF2C0", "Změna se středním rizikem"),
     "riziko: vysoké": ("F9D0C4", "Změna s vysokým rizikem"),
     "audit-projektu": ("5D6B7A", "Souhrnné issue auditu projektu (skill audit, 1. a 15. v měsíci)"),
+    "oponent": ("6E5494", "Návrh nebo chyba od oponenta projektu (skill oponent)"),
     "závislosti": ("0366D6", "Aktualizace závislostí (PR od Dependabota)"),
 }
 # Typ úkolu: nepovinný, vznikl přejmenováním výchozích anglických štítků.

@@ -1,0 +1,76 @@
+<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Šablona výstupu oponenta pro uživatele (skill oponent, oddíl Výstup pro uživatele). Vzhled schválil uživatel 7. 12. 2026.
+     Kopii vyplň: texty «…» nahraď, třídy barev c-zelena / c-zluta / c-cervena / c-seda (nejde ověřit) a štítek p-zelena / p-zluta / p-cervena.
+     Bloky mezi značkami ZAČÁTEK a KONEC opakuj nebo smaž; nic jiného neměň. -->
+<title>Oponent</title>
+<style>
+:root{--ink:#ececec;--ink2:#a7a7a7;--ink3:#6f6f6f;--red:#ee8a7c;--amber:#e9b665;--green:#6fcf97;--blue:#8fb4e0;--grey:#6f6f6f}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 0% -10%,rgba(164,111,240,.10),transparent 60%),radial-gradient(700px 400px at 100% 0%,rgba(110,160,150,.06),transparent 60%),#161616;color:var(--ink);font:15px/1.45 "Segoe UI Variable","Segoe UI",system-ui,sans-serif}
+.w{max-width:720px;margin:0 auto;padding:28px 20px 40px}
+.top{display:flex;justify-content:space-between;align-items:center;color:var(--ink2);font-size:13px}
+.pill{white-space:nowrap;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px}
+.p-zluta{background:rgba(233,182,101,.15);color:var(--amber)}.p-cervena{background:rgba(238,138,124,.15);color:var(--red)}.p-zelena{background:rgba(111,207,151,.15);color:var(--green)}.p-modra{background:rgba(143,180,224,.15);color:var(--blue)}
+.c-zelena{background:var(--green)}.c-zluta{background:var(--amber)}.c-cervena{background:var(--red)}.c-seda{background:var(--grey)}
+h1{font-size:22px;font-weight:600;margin:10px 0 18px;line-height:1.3}
+.box{background:rgba(255,255,255,.045);border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 9px 20px -8px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.06)}
+.lab{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);margin-bottom:10px}
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.tile{background:rgba(255,255,255,.04);border-radius:12px;padding:10px 8px;text-align:center}
+.dot{width:12px;height:12px;border-radius:50%;margin:0 auto 6px}
+.tile .n{font-size:12.5px;font-weight:600}.tile .s{font-size:11.5px;color:var(--ink2);margin-top:2px}
+.goal{display:flex;gap:12px;align-items:flex-start}
+.goal .ic{font-size:20px;line-height:1}
+.goal b{display:block}.goal span{color:var(--ink2);font-size:13px}
+.f{display:grid;grid-template-columns:34px 1fr;gap:12px;padding:14px 0;border-top:1px solid rgba(255,255,255,.06)}
+.f:first-of-type{border-top:0;padding-top:4px}
+.no{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-weight:700}
+.f .t{font-weight:600;font-size:15.5px}
+.row{display:grid;grid-template-columns:64px 1fr;gap:6px;font-size:13.5px;margin-top:6px}
+.row .k{color:var(--ink3)}
+.btns{display:flex;gap:8px;margin-top:10px}
+.btn{font-size:12.5px;padding:6px 14px;border-radius:999px;background:rgba(255,255,255,.07)}
+.btn.ok{background:rgba(111,207,151,.16);color:var(--green)}
+.stop{display:flex;gap:10px;align-items:center;font-size:14px}
+.foot{color:var(--ink3);font-size:12px;text-align:center;margin-top:14px}
+@media(max-width:520px){.tiles{grid-template-columns:repeat(3,1fr)}h1{font-size:20px}}
+</style></head><body><div class="w">
+<div class="top"><span>Oponent · «Projekt» · «týden 1. 12. – 7. 12. / den 8. 12.»</span><span class="pill p-zluta">«V pořádku / Pozor / Problém»</span></div>
+<h1>«Verdikt jednou větou: kde jsme a co nejvíc brzdí.»</h1>
+
+<div class="box"><div class="lab">Jak na tom jsme</div>
+<div class="tiles">
+<!-- vždy 5 oblastí z OPONENT.md -->
+<div class="tile"><div class="dot c-zluta"></div><div class="n">«Směr»</div><div class="s">«2–4 slova»</div></div>
+<div class="tile"><div class="dot c-zelena"></div><div class="n">«Výsledky»</div><div class="s">«2–4 slova»</div></div>
+<div class="tile"><div class="dot c-cervena"></div><div class="n">«Peníze a data»</div><div class="s">«2–4 slova»</div></div>
+<div class="tile"><div class="dot c-zelena"></div><div class="n">«Bezpečnost»</div><div class="s">«2–4 slova»</div></div>
+<div class="tile"><div class="dot c-seda"></div><div class="n">«Provoz»</div><div class="s">«— nejde ověřit»</div></div>
+</div></div>
+
+<!-- ZAČÁTEK cíl: rozpor (při souladu použij druhou variantu níže a tuto smaž) -->
+<div class="box goal"><div class="ic">🎯</div><div><b>Rozpor s cílem projektu</b><span>«CIL.md říká „…“, rozhodnutí z «datum» ale „…“. Buď upravit cíl, nebo vrátit směr. Rozhoduješ ty.»</span><div class="btns"><span class="btn ok">Upravit cíl</span><span class="btn">Vrátit směr</span><span class="btn">Probrat</span></div></div></div>
+<!-- KONEC cíl: rozpor -->
+<!-- ZAČÁTEK cíl: soulad -->
+<div class="box goal"><div class="ic">🎯</div><div><b>V souladu s cílem</b><span>«Rozhodnutí týdne odpovídají CIL.md.»</span></div></div>
+<!-- KONEC cíl: soulad -->
+
+<div class="box"><div class="lab">«3» věci k řešení</div>
+<!-- ZAČÁTEK věc k rozhodnutí (nejvýš 3 věci celkem; číslo: p-cervena kritická a vysoká, p-zluta střední) -->
+<div class="f"><div class="no p-cervena">1</div><div><div class="t">«Krátký název»</div>
+<div class="row"><span class="k">Proč</span><span>«Jeden řádek: důkaz laicky.»</span></div>
+<div class="row"><span class="k">Řešení</span><span>«Jeden řádek: co doporučuji.»</span></div>
+<div class="btns"><span class="btn ok">Schválit</span><span class="btn">Zamítnout</span><span class="btn">Probrat</span></div></div></div>
+<!-- KONEC věc k rozhodnutí -->
+<!-- ZAČÁTEK ověřená chyba (jde rovnou koordinátorovi, bez tlačítek) -->
+<div class="f"><div class="no p-cervena">2</div><div><div class="t">«Krátký název»</div>
+<div class="row"><span class="k">Proč</span><span>«Jeden řádek.»</span></div>
+<div class="row"><span class="k">Řešení</span><span>«Jeden řádek.»</span></div>
+<div class="btns"><span class="pill p-modra">chyba · předáno («#123»)</span></div></div></div>
+<!-- KONEC ověřená chyba -->
+</div>
+
+<!-- ZAČÁTEK přestat (jen když je co) -->
+<div class="box stop"><span class="pill p-zluta">Přestat</span><span>«Jeden řádek: co přestat dělat a proč.»</span></div>
+<!-- KONEC přestat -->
+<div class="foot">Celá zpráva s důkazy je v deníku projektu · «model» · «datum»</div>
+</div><script>document.title=document.body.scrollHeight</script></body></html>
