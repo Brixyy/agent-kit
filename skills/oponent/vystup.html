@@ -1,5 +1,5 @@
 <!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<!-- Šablona výstupu oponenta pro uživatele (skill oponent, oddíl Výstup pro uživatele). Vzhled schválil uživatel 7. 12. 2026.
+<!-- Šablona výstupu oponenta pro uživatele (skill oponent, oddíl Dva výstupy). Vzhled schválil uživatel 7. 12. 2026.
      Kopii vyplň: texty «…» nahraď, třídy barev c-zelena / c-zluta / c-cervena / c-seda (nejde ověřit) a štítek p-zelena / p-zluta / p-cervena.
      Bloky mezi značkami ZAČÁTEK a KONEC opakuj nebo smaž; nic jiného neměň. -->
 <title>Oponent</title>
@@ -54,7 +54,8 @@ h1{font-size:22px;font-weight:600;margin:10px 0 18px;line-height:1.3}
 <div class="box goal"><div class="ic">🎯</div><div><b>V souladu s cílem</b><span>«Rozhodnutí týdne odpovídají CIL.md.»</span></div></div>
 <!-- KONEC cíl: soulad -->
 
-<div class="box"><div class="lab">«3» věci k řešení</div>
+<!-- ZAČÁTEK věci k řešení (jen když je co) -->
+<div class="box"><div class="lab">«3 věci k řešení / 1 věc k řešení»</div>
 <!-- ZAČÁTEK věc k rozhodnutí (nejvýš 3 věci celkem; číslo: p-cervena kritická a vysoká, p-zluta střední) -->
 <div class="f"><div class="no p-cervena">1</div><div><div class="t">«Krátký název»</div>
 <div class="row"><span class="k">Proč</span><span>«Jeden řádek: důkaz laicky.»</span></div>
@@ -68,6 +69,7 @@ h1{font-size:22px;font-weight:600;margin:10px 0 18px;line-height:1.3}
 <div class="btns"><span class="pill p-modra">chyba · předáno («#123»)</span></div></div></div>
 <!-- KONEC ověřená chyba -->
 </div>
+<!-- KONEC věci k řešení -->
 
 <!-- ZAČÁTEK přestat (jen když je co) -->
 <div class="box stop"><span class="pill p-zluta">Přestat</span><span>«Jeden řádek: co přestat dělat a proč.»</span></div>

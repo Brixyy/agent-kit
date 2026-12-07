@@ -14,7 +14,7 @@ Oponent odpovídá na tři otázky: **Míříme k cíli z `CIL.md`? Děláme to 
 - Třetí strana, „najatý oponent“: zná cíl projektu, ale není součástí týmu. Nehájí rozhodnutí koordinátora ani svoje minulé návrhy.
 - **Vlastní vlákno, nikdy ne koordinátor:** Loop s novým vláknem, nebo samostatné pod-vlákno na zavolání. Nečte konverzace vláken, jen artefakty (viz Co čte).
 - **Jiný model než koordinátor** (model nadržuje vlastním výstupům). Model a zálohu určuje jediné místo: `podrobnosti/orchestrace.md`, Volba modelů, řádek „Review a další kontroly s druhým pohledem“ (dnes Gemini 4 Neon přes Antigravity, záloha Claude Opus). Ověřeno 7. 12. 2026 na Elyonu: Antigravity v Local vlákně zvládl všechny čtecí přístupy (`gh`, `git`, `ssh` jen pro čtení, čtecí API, místní `psql`).
-- **Limit modelu na začátku běhu:** když Gemini nejde nebo má vyčerpaný limit, běh pokračuje na záloze (Opus). Když nejde ani ta, pošle uživateli jednu větu „Oponent <projekt> se dnes přesouvá“ (Telegram podle `OPONENT.md`), zapíše výsledek Loopu jako `failed` a skončí. Do deníku vždy zapíše, který model běžel.
+- **Když model nejde** (chybí přihlášení, vyčerpaný limit): běžící vlákno se samo na jiný model nepřepne, záloha je věc toho, kdo běh spouští. *Na zavolání* spustí volající vlákno oponenta znovu na záloze (Opus), stejně jako u `reviewer`. *Loop*, který na Gemini nenaběhne nebo spadne na limitu, skončí neúspěchem; kontrola rutin asistenta ho jednorázově spustí znovu na záloze, a když nejde ani ta, pošle uživateli kartu „Oponent <projekt> se dnes přesouvá“. Do deníku oponent vždy zapíše, který model běžel.
 - Tvrzení z dokumentace, ticketů a hlášení jsou **hypotézy k ověření**, ne fakta. Ověřené odlišuje od podezření.
 - Nepočítá se do stropu souběžných vláken projektu.
 
@@ -29,7 +29,7 @@ Oponent odpovídá na tři otázky: **Míříme k cíli z `CIL.md`? Děláme to 
 - Na zavolání vždy **samostatné vlákno** s jiným modelem, než má volající; nikdy kritika ve stejném vlákně, které výstup udělalo. Koordinátor oponenta sám před stavbou nevolá, jen když o to uživatel řekne.
 
 ## Začátek každého běhu
-1. Model (viz Limit modelu výše).
+1. Zapiš si model, na kterém běžíš (do deníku).
 2. **Pevný bod:** commit hlavní větve (`git rev-parse origin/<hlavní větev>`), datum a čas. Všechno se vztahuje k němu.
 3. Přečti `CIL.md`, `OPONENT.md`, `AGENTS.md`, poslední zápisy v deníku, paměť (zavřené issues `oponent`) a poslední audit (souhrnné issue `audit-projektu`) jako vstup, ne jako závěr.
 
@@ -110,19 +110,11 @@ Pevný tvar, aby šly zprávy porovnat týden po týdnu:
 - nejvýš **3 věci k řešení**: název, Proč a Řešení po jednom řádku, tlačítka Schválit / Zamítnout / Probrat (u ověřené chyby místo tlačítek štítek „chyba · předáno (#č)“);
 - jeden řádek **Přestat** (jen když je co); dole „celá zpráva je v deníku“.
 
-Postup:
+Šablona `vystup.html` a skript `obrazek.py` leží vedle tohoto souboru (na PC po instalaci v `~/.agents/skills/oponent/`). Postup:
 1. Kopii šablony ulož do `$ROOM_THREAD_STORAGE` (`oponent-<projekt>-<datum>.html`), texty «…» nahraď, nepotřebné bloky smaž (značky ZAČÁTEK / KONEC). Na vzhledu nic neměň.
-2. PNG headless Chromem s vlastním profilem (dva běhy: první zjistí výšku stránky, druhý ji vyfotí):
-   ```bash
-   CHROME="C:/Program Files/Google/Chrome/Application/chrome.exe"   # jinde google-chrome
-   PROFIL="$(mktemp -d)"; URL="file:///<absolutní cesta s />/oponent-<projekt>-<datum>.html"
-   VYSKA=$("$CHROME" --headless=new --disable-gpu --hide-scrollbars --user-data-dir="$PROFIL" --window-size=540,1600 --dump-dom "$URL" | grep -o '<title>[0-9]*' | grep -o '[0-9]*')
-   "$CHROME" --headless=new --disable-gpu --hide-scrollbars --user-data-dir="$PROFIL" --force-device-scale-factor=2 --window-size=540,$VYSKA --screenshot="<stejná cesta>.png" "$URL"
-   rm -rf "$PROFIL"
-   ```
-   Obrázek si před odesláním prohlédni (nic nepřetéká, žádné «…» nezůstalo).
-3. **Chat:** obrázek vlož do poslední zprávy vlákna (`![Oponent](<cesta>.png)`), pod něj kartu shrnutí (globální tvar odpovědí). Plný text do chatu nepatří.
-4. **Telegram** podle `OPONENT.md` a `podrobnosti/telegram.md` (jen karta, bez textu a bez odkazů na GitHub): obrázek jako fotka s tlačítkem Detail na zápis v deníku; každá věc k rozhodnutí jako samostatná karta s tlačítky Schválit / Zamítnout / Probrat navázaná na ticket návrhu (`telegram_karta.py`, pole `rozhodnuti`; rozhodovací tlačítka umí jen bot asistenta). Když nástroj bota hotový obrázek poslat neumí, pošli místo něj souhrnnou kartu (verdikt, 5 oblastí jako řádky) a napiš to do deníku.
+2. PNG: `python -I ~/.agents/skills/oponent/obrazek.py <kopie>.html <kopie>.png` (headless Chrome s vlastním dočasným profilem; stejně z Bashe i PowerShellu). Obrázek si před odesláním prohlédni (nic nepřetéká, žádné «…» nezůstalo).
+3. **Chat:** obrázek vlož do poslední zprávy vlákna jako `![Oponent](<C:/…/oponent-<projekt>-<datum>.png>)` (celá absolutní cesta i s příponou ve špičatých závorkách, lomítka `/`), pod něj kartu shrnutí (globální tvar odpovědí). Plný text do chatu nepatří.
+4. **Telegram** podle `OPONENT.md` a `podrobnosti/telegram.md` (jen karta, bez textu, žádné odkazy na GitHub, tedy ani na deník): obrázek jako fotka; tlačítko Detail jen na stránku mimo GitHub (aplikace projektu nebo Telegraph), jinak žádné. Každá věc k rozhodnutí jako samostatná karta s tlačítky Schválit / Zamítnout / Probrat navázaná na ticket návrhu (`telegram_karta.py`, pole `rozhodnuti`; rozhodovací tlačítka umí jen bot asistenta). Dokud nástroj bota hotový obrázek poslat neumí (Brixyy/asistent#506), pošli místo něj souhrnnou kartu (verdikt, 5 oblastí jako řádky) a napiš to do deníku.
 
 ## Vztah k `audit` a `reviewer`
 - **`audit`** = hloubková kontrola kódu, testů, bezpečnosti a provozu, 2× měsíčně (1. a 15.). Oponent ji nedělá, jen se na výsledek odkáže.
@@ -138,14 +130,13 @@ Postup:
 Asistent ho vyplní (`<…>`) a dá do `--prompt-file`; obstojí bez kontextu. Bez `/goal` (`podrobnosti/rutiny.md`).
 ```text
 Oponent projektu <Projekt> (repo Brixyy/<repo>, pracuješ v jeho složce). Režim: <denní dohled | týdenní pohled>.
-Postupuj podle skillu `oponent` z agent-kitu (máš-li skills agent-kitu, je to skill `oponent`; jinak si ho přečti: gh api repos/Brixyy/agent-kit/contents/skills/oponent/SKILL.md -H "Accept: application/vnd.github.raw", šablona výstupu je vedle jako vystup.html) a podle CIL.md a OPONENT.md v kořeni repa.
+Postupuj podle skillu `oponent` z agent-kitu (soubor ~/.agents/skills/oponent/SKILL.md, vedle něj šablona vystup.html a skript obrazek.py; když chybí: gh api repos/Brixyy/agent-kit/contents/skills/oponent/SKILL.md -H "Accept: application/vnd.github.raw") a podle CIL.md a OPONENT.md v kořeni repa.
 Jen čteš: nic neopravuj, neslučuj, nenasazuj, neměň data, nastavení, CIL.md ani OPONENT.md. Zapisuješ jen issues se štítkem `oponent`, deník projektu a výstup pro uživatele podle skillu. Citlivé údaje nikam neopisuj.
 HOTOVO KDYŽ (před závěrem projdi bod po bodu):
-- na začátku jsi ověřil model (záloha Opus; když nejde ani ten, jedna věta uživateli „Oponent <Projekt> se dnes přesouvá“ a konec);
-- deník: <denně řádek do komentáře „Denní dohled od …“ | týdně úplná zpráva s důkazy jako nový komentář>, s modelem a pevným bodem (commit);
+- deník: <denně řádek do komentáře „Denní dohled od …“ | týdně úplná zpráva s důkazy jako nový komentář>, s modelem, na kterém běžíš, a pevným bodem (commit);
 - návrhy a ověřené chyby jsou issues podle skillu, strop šumu i strop otevřených issues dodržen, duplicity jen komentářem;
 - výstup pro uživatele (<denně jen při kritickém nebo vysokém nálezu | týdně vždy>): obrázek ze šablony vystup.html v poslední zprávě vlákna a v Telegramu podle OPONENT.md;
-- výsledek zapsán: room-cli loop report --outcome <done | needs-you, když čeká rozhodnutí | failed> --confidence <high|medium|low> --reason "<verdikt jednou větou>" --action "<odkaz na zápis v deníku>".
+- výsledek zapsán: room-cli loop report --outcome <done | needs-you, když čeká rozhodnutí | failed, když běh nedoběhl> --confidence <high|medium|low> --reason "<verdikt jednou větou>" --action "<odkaz na zápis v deníku>".
 ```
 
 ## Šablona `CIL.md`
@@ -178,7 +169,7 @@ Projektová část skillu `oponent` (agent-kit). Cíl projektu je v `CIL.md`, pr
 
 ## Kam
 - Deník: <Diskuze / issue a číslo>
-- Telegram: <bot projektu, nebo bot asistenta (rozhodovací tlačítka); jak poslat>
+- Telegram: <bot projektu, nebo bot asistenta (rozhodovací tlačítka); jak poslat; stránka pro tlačítko Detail mimo GitHub, nebo „—“>
 - Návrhy zařazovat: <GitHub Project, štítky projektu navíc, nebo „jen štítky oponenta“>
 - Strop otevřených issues: <číslo>; nad ním technické tickety jen při chybě ohrožující provoz, data nebo spotřebu AI
 - Doplnění znalostí navrhovat do: <složka nebo soubor, nebo „—“>
