@@ -11,7 +11,7 @@ Obecný postup pro všechny projekty. **Projektová část je v `AUDIT.md` v ko�
 Audit odpovídá na tři otázky: **Míří aplikace tam, kam má? Funguje opravdu, nebo jen vypadá, že funguje? Kde je nejvíc rizika a co s tím?** Obsahová kontrola sama nestačí: audit vždy zahrne i kód, testy, bezpečnost a provoz.
 
 ## Kdy a v jakém rozsahu
-- **Kadence pro všechny projekty stejná:** 1. a 15. den v měsíci, mimořádně na požádání. Spouští ho jeden společný Loop „Portfolio – audit projektů“ (`room-cli loop`), který projde všechna repa po sobě; zakládá a spravuje ho hlavní vlákno asistenta (`Brixyy/asistent`). Projekt si vlastní Loop auditu nezakládá. Loop je dlouhý běh: drží si stav (které repo je hotové, „hotovo X z Y“) a po pádu pokračuje dalším repem (`podrobnosti/rutiny.md`, „Noční a dlouhé běhy“); oblasti, na které jeho prostředí nestačí (prohlížeč, přihlášení do produkce), dá do zprávy jako „neověřeno“.
+- **Kadence pro všechny projekty stejná:** 1. a 15. den v měsíci, mimořádně na požádání. Spouští ho jeden společný Loop „Audit – všechny projekty“ (`room-cli loop`), který projde všechna repa po sobě; zakládá a spravuje ho hlavní vlákno asistenta (`Brixyy/asistent`). Projekt si vlastní Loop auditu nezakládá. Loop je dlouhý běh: drží si stav (které repo je hotové, „hotovo X z Y“) a po pádu pokračuje dalším repem (`podrobnosti/rutiny.md`, „Noční a dlouhé běhy“); oblasti, na které jeho prostředí nestačí (prohlížeč, přihlášení do produkce), dá do zprávy jako „neověřeno“.
 - **Rozsah úměrný projektu:** malé repo bez produkce dostane lehký audit (oblasti 1, 3, 4, 5, 9, 10), ostatní plný. Rozsah může určit `AUDIT.md`.
 
 ## Pravidla
@@ -75,7 +75,7 @@ Závažnost: **kritická** (ohrožuje data, peníze, bezpečnost nebo cíl teď)
 Projektová část skillu `audit` (agent-kit). Pravidla projektu jsou v `AGENTS.md`.
 
 ## Kdy a kam
-- Kdy: 1. a 15. v měsíci, společný Loop „Portfolio – audit projektů“; mimořádně na požádání
+- Kdy: 1. a 15. v měsíci, společný Loop „Audit – všechny projekty“; mimořádně na požádání
 - Rozsah: <plný / lehký (oblasti 1, 3, 4, 5, 9, 10)>
 - Zpráva: <složka nebo místo, mimo git>; souhrnné issue „Audit projektu RRRR-MM-DD“ se štítkem `audit-projektu` v <repo>
 - Předchozí audit: <jak ho najít>

@@ -1,6 +1,6 @@
 ---
 name: oponent
-description: Nezávislý oponent projektu – třetí strana vedle uživatele a koordinátora, která říká, co děláme špatně, jestli projekt míří k cíli v `CIL.md` a jak pokračovat lépe. Týdně hluboký pohled, u aktivních projektů i denní dohled, na zavolání kritika výstupu nebo plánu. Jen čte a navrhuje, rozhoduje uživatel. Použij, když uživatel řekne „oponent“, „oponuj“, „zkritizuj“, „zkontroluj výstup“, „co děláme špatně“, „buď oponent“, nebo ho spustí Loop „<Projekt>: oponent denně / týdně“.
+description: Nezávislý oponent projektu – třetí strana vedle uživatele a koordinátora, která říká, co děláme špatně, jestli projekt míří k cíli v `CIL.md` a jak pokračovat lépe. Týdně hluboký pohled, u aktivních projektů i denní dohled, na zavolání kritika výstupu nebo plánu. Jen čte a navrhuje, rozhoduje uživatel. Použij, když uživatel řekne „oponent“, „oponuj“, „zkritizuj“, „zkontroluj výstup“, „co děláme špatně“, „buď oponent“, nebo ho spustí Loop „Oponent – denní dohled“ či „Oponent – týdenní pohled“.
 user-invocable: false
 ---
 
@@ -21,12 +21,12 @@ Oponent odpovídá na tři otázky: **Míříme k cíli z `CIL.md`? Děláme to 
 ## Kdy běží
 | Režim | Spouští | Výstup pro uživatele |
 |---|---|---|
-| Denní dohled (jen když ho `OPONENT.md` zapíná) | Loop „<Projekt>: oponent denně“, každý den 7:00 | jen při kritickém nebo vysokém nálezu |
-| Týdenní pohled (všechny projekty) | Loop „<Projekt>: oponent týdně“, pondělí 1:00 (zpráva je ráno hotová) | vždy |
+| Denní dohled (jen když ho `OPONENT.md` zapíná) | Loop „Oponent – denní dohled“, každý den kolem 7:00 | jen při kritickém nebo vysokém nálezu |
+| Týdenní pohled (všechny projekty) | Loop „Oponent – týdenní pohled“, v noci na pondělí od 1:00 (zpráva je ráno hotová) | vždy |
 | Na zavolání | „zkritizuj“, „oponuj“, „zkontroluj výstup“ | do vlákna, které volalo |
 
 - **Denní běh je volitelný:** jen projekty, kde se aktivně pracuje (rozhoduje uživatel, zápis v `OPONENT.md`, Rytmus). Týdenní mají všechny.
-- Každý projekt má vlastní Loops (přehled po projektech v Cloudroomu): Local loop s novým vláknem, model podle Volby modelů. Časy jsou mezi projekty posunuté po 5 minutách kvůli souběhu; přesný čas drží rejstřík `portfolio/RUTINY.md` v Brixyy/asistent. **Loops zakládá asistent** (po „ano“ uživatele, `podrobnosti/rutiny.md`), ne tento skill. Vzor zadání je níže.
+- Každý projekt má vlastní Loops (Cloudroom je filtruje podle projektu, proto název bez projektu): Local loop s novým vláknem, model podle Volby modelů, priorita P3 (kontrolní). Název, prioritu a čas určuje `podrobnosti/rutiny-priorita-cas-nazev.md`: časy na čtvrthodiny a mezi projekty posunuté tak, aby dva oponenti nikdy neběželi naráz; přesný čas drží rejstřík `portfolio/RUTINY.md` v Brixyy/asistent. **Loops zakládá asistent** (po „ano“ uživatele, `podrobnosti/rutiny.md`), ne tento skill. Vzor zadání je níže.
 - Na zavolání vždy **samostatné vlákno** s jiným modelem, než má volající; nikdy kritika ve stejném vlákně, které výstup udělalo. Koordinátor oponenta sám před stavbou nevolá, jen když o to uživatel řekne.
 
 ## Začátek každého běhu
@@ -175,7 +175,7 @@ Projektová část skillu `oponent` (agent-kit). Cíl projektu je v `CIL.md`, pr
 
 ## Rytmus
 - Denní dohled: <ano / ne> (jen projekty, kde se aktivně pracuje; rozhoduje uživatel)
-- Týdenní pohled: pondělí 1:00 (přesný čas v `portfolio/RUTINY.md` asistenta)
+- Týdenní pohled: v noci na pondělí (přesný čas v `portfolio/RUTINY.md` asistenta)
 
 ## Kam
 - Deník: <Diskuze / issue a číslo>

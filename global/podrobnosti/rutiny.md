@@ -15,7 +15,7 @@ Plánovaná úloha je vždy Loop v Cloudroomu (výchozí Local loop, výše), ab
 
 **Vlákno spuštěné Loopem** Loop založit nemůže (Cloudroom: „Automation-spawned threads cannot create automations“). Když z něj vzejde další odložená kontrola, nastaví si `room-cli wake` do sebe (Cloudroom dovolí nejvýš 5 čekajících; hook `budik.py` ho v takovém vlákně pustí i na déle než hodinu), napíše ji do ticketu (co a kdy ověří) a vlákno nearchivuje, dokud budík neproběhne. Samo je samostatnou kontrolou, ne pracovním vláknem uživatele (audit budíků 4. 12. 2026).
 
-Každou založenou, změněnou nebo smazanou rutinu zapiš do rejstříku `portfolio/RUTINY.md` v `Brixyy/asistent` (účel, čas, kde, proč); podle něj se kontroluje, jestli rutiny běží a jsou pořád potřeba. Rutina pracuje nad čerstvým stavem z GitHubu a selhání hlásí, nikdy tiše neopakuje stejnou chybu. Novou rutinu nejdřív jednou zkušebně spusť.
+Každou založenou, změněnou nebo smazanou rutinu zapiš do rejstříku `portfolio/RUTINY.md` v `Brixyy/asistent` (účel, čas, kde, proč); podle něj se kontroluje, jestli rutiny běží a jsou pořád potřeba. Rutina pracuje nad čerstvým stavem z GitHubu a selhání hlásí, nikdy tiše neopakuje stejnou chybu. Novou rutinu nejdřív jednou zkušebně spusť. Prioritu, čas a název rutiny určuje `rutiny-priorita-cas-nazev.md`.
 
 ## Noční a dlouhé běhy
 - Dlouhou úlohu (uživatel 23. 10. 2026: „ideální pro noční běhy“) nepouštěj jako jednu session vázanou na zapnutý počítač. Rozděl ji na dávky a pusť jako Loop (výchozí Local; Cloud jen když musí běžet při vypnutém PC a limit cloudových vláken to snese, každý běh jedno), který si drží stav („hotovo X z Y“) v issue nebo souboru v repozitáři a každý běh zpracuje jednu dávku.

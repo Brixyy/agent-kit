@@ -2,7 +2,7 @@
 Projektová část skillu `audit` (`skills/audit/SKILL.md`). Repo je veřejné: do zprávy ani issues nepatří hesla, klíče, ID projektů ani údaje o zákaznících. Audit jen čte: nic neopravuje ani nevydává.
 
 ## Kdy a kam
-- **Kdy:** 1. a 15. den v měsíci v 9:00, společná rutina „Portfolio – audit projektů“ (Local loop, protože audit Elyonu potřebuje SSH na VPS; projde všechna repa portfolia po sobě, zakládá ji asistent, rejstřík `portfolio/RUTINY.md` v Brixyy/asistent). Mimořádně na požádání uživatele.
+- **Kdy:** 1. a 15. den v měsíci v 5:00, společná rutina „Audit – všechny projekty“ (Local loop, protože audit Elyonu potřebuje SSH na VPS; projde všechna repa portfolia po sobě, zakládá ji asistent, rejstřík `portfolio/RUTINY.md` v Brixyy/asistent). Mimořádně na požádání uživatele.
 - **Rozsah:** lehký (nástroj bez produkce): oblasti 1, 3, 4, 5, 9 a 10 skillu.
 - **Zpráva:** `_local/audit-<RRRR-MM-DD>/` v hlavní pracovní kopii (`/_local/` je v `.gitignore`), souhrn `ZPRAVA.md`.
 - **Souhrnné issue** „Audit projektu <RRRR-MM-DD>“ se štítkem **`audit-projektu`** v `Brixyy/agent-kit`; text issue je veřejný. Issues nálezů jen pro kritické a vysoké.
