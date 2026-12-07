@@ -10,7 +10,7 @@ Platí pro všechny zprávy, které agent, rutina nebo aplikace posílá uživat
 
 ## Tlačítka
 - **Detail** otevře aplikaci nebo stránku přímo v Telegramu (tlačítko `web_app`), u aplikace na obrazovce, která ke zprávě patří.
-- **Rozhodnutí** jsou tlačítka s volbami (doporučená první) a „Probrat“; žádné odkazy na GitHub, uživatel tam nic neřeší. U bota asistenta klepnutí převezme rutina „Asistent – tlačítka z Telegramu“: karta se změní na „Zvoleno“, volba jde komentářem do ticketu (`rozhodnuti.ticket`) a agent projektu ji provede v novém vlákně. Klepnutí na volbu není souhlas k akci ze seznamu „Vždy se zeptej před“; o ten se agent zeptá jako dosud.
+- **Rozhodnutí** jsou tlačítka s volbami (doporučená první) a „Probrat“; žádné odkazy na GitHub, uživatel tam nic neřeší. U bota asistenta klepnutí převezme rutina „Telegram – tlačítka z karet“: karta se změní na „Zvoleno“, volba jde komentářem do ticketu (`rozhodnuti.ticket`) a agent projektu ji provede v novém vlákně. Klepnutí na volbu není souhlas k akci ze seznamu „Vždy se zeptej před“; o ten se agent zeptá jako dosud.
 - Po dokončení práce z rozhodnutí pošle agent kartu výsledku (tón ok, Detail = kde výsledek uvidí).
 
 ## Boti
