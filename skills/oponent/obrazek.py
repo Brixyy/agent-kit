@@ -25,11 +25,12 @@ def chrome():
 def vykresli(html, png):
     if not os.path.isfile(html):
         sys.exit("chyba: soubor %s neexistuje" % html)
+    prohlizec = chrome()
     if os.path.exists(png):
         os.remove(png)  # starý obrázek nesmí projít jako nový, když Chrome selže
     profil = tempfile.mkdtemp(prefix="oponent-")
     url = pathlib.Path(html).resolve().as_uri()
-    zaklad = [chrome(), "--headless=new", "--disable-gpu", "--hide-scrollbars", "--user-data-dir=" + profil]
+    zaklad = [prohlizec, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--user-data-dir=" + profil]
     try:
         dom = subprocess.run(zaklad + ["--window-size=540,1600", "--dump-dom", url],
                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60).stdout

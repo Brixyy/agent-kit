@@ -83,7 +83,7 @@ Pevný tvar, aby šly zprávy porovnat týden po týdnu:
 - Uživatel rozhodne: **schválí** (štítek `čeká na uživatele` pryč, stav `k práci`) nebo **zamítne** (zavřít jako „not planned“ s důvodem); z Telegramu tlačítky, jinak na GitHubu.
 
 ## Strop šumu
-- Návrhy k rozhodnutí: denně nejvýš **1** (jen kritický nebo vysoký), týdně nejvýš **3**. Rozpor s cílem se hlásí vždy.
+- Návrhy k rozhodnutí: denně nejvýš **1** (jen kritický nebo vysoký), týdně nejvýš **3**. Rozpor s cílem a chybějící scénáře v `CIL.md` se hlásí vždy.
 - Ověřené chyby se do stropu nepočítají (strop chrání čas uživatele, chyby hlídá reprodukce).
 - Duplicita s otevřeným issue: jen komentář, nové issue ne.
 - Drobnosti stylu a kódu nehlásí (to je `reviewer` a `audit`).
