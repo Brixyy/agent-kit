@@ -5,6 +5,7 @@ do <title>), druhý ji vyfotí v šířce 540 px a dvojnásobném rozlišení. F
 (Python na Chrome počká, PowerShell u GUI programu ne). Chrome najde sám, jinak proměnná CHROME.
 """
 import os
+import pathlib
 import re
 import shutil
 import subprocess
@@ -22,20 +23,24 @@ def chrome():
 
 
 def vykresli(html, png):
+    if not os.path.isfile(html):
+        sys.exit("chyba: soubor %s neexistuje" % html)
+    if os.path.exists(png):
+        os.remove(png)  # starý obrázek nesmí projít jako nový, když Chrome selže
     profil = tempfile.mkdtemp(prefix="oponent-")
-    url = "file:///" + os.path.abspath(html).replace("\\", "/").lstrip("/")
+    url = pathlib.Path(html).resolve().as_uri()
     zaklad = [chrome(), "--headless=new", "--disable-gpu", "--hide-scrollbars", "--user-data-dir=" + profil]
     try:
         dom = subprocess.run(zaklad + ["--window-size=540,1600", "--dump-dom", url],
-                             capture_output=True, text=True, encoding="utf-8", timeout=60).stdout
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60).stdout
         vyska = re.search(r"<title>(\d+)", dom)
         if not vyska:
             sys.exit("chyba: výšku stránky se nepodařilo zjistit (chybí skript na konci šablony?)")
-        subprocess.run(zaklad + ["--force-device-scale-factor=2", "--window-size=540,%s" % vyska.group(1),
-                                 "--screenshot=" + os.path.abspath(png), url], capture_output=True, timeout=60)
+        foto = subprocess.run(zaklad + ["--force-device-scale-factor=2", "--window-size=540,%s" % vyska.group(1),
+                                        "--screenshot=" + os.path.abspath(png), url], capture_output=True, timeout=60)
     finally:
         shutil.rmtree(profil, ignore_errors=True)
-    if not os.path.exists(png):
+    if foto.returncode != 0 or not os.path.exists(png):
         sys.exit("chyba: obrázek se nepodařilo vykreslit")
     print(os.path.abspath(png))
 

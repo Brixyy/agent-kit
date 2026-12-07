@@ -112,7 +112,7 @@ Pevný tvar, aby šly zprávy porovnat týden po týdnu:
 
 Šablona `vystup.html` a skript `obrazek.py` leží vedle tohoto souboru (na PC po instalaci v `~/.agents/skills/oponent/`). Postup:
 1. Kopii šablony ulož do `$ROOM_THREAD_STORAGE` (`oponent-<projekt>-<datum>.html`), texty «…» nahraď, nepotřebné bloky smaž (značky ZAČÁTEK / KONEC). Na vzhledu nic neměň.
-2. PNG: `python -I ~/.agents/skills/oponent/obrazek.py <kopie>.html <kopie>.png` (headless Chrome s vlastním dočasným profilem; stejně z Bashe i PowerShellu). Obrázek si před odesláním prohlédni (nic nepřetéká, žádné «…» nezůstalo).
+2. PNG: `python -I "$HOME/.agents/skills/oponent/obrazek.py" <kopie>.html <kopie>.png` (headless Chrome s vlastním dočasným profilem; stejně z Bashe i PowerShellu). Obrázek si před odesláním prohlédni (nic nepřetéká, žádné «…» nezůstalo).
 3. **Chat:** obrázek vlož do poslední zprávy vlákna jako `![Oponent](<C:/…/oponent-<projekt>-<datum>.png>)` (celá absolutní cesta i s příponou ve špičatých závorkách, lomítka `/`), pod něj kartu shrnutí (globální tvar odpovědí). Plný text do chatu nepatří.
 4. **Telegram** podle `OPONENT.md` a `podrobnosti/telegram.md` (jen karta, bez textu, žádné odkazy na GitHub, tedy ani na deník): obrázek jako fotka; tlačítko Detail jen na stránku mimo GitHub (aplikace projektu nebo Telegraph), jinak žádné. Každá věc k rozhodnutí jako samostatná karta s tlačítky Schválit / Zamítnout / Probrat navázaná na ticket návrhu (`telegram_karta.py`, pole `rozhodnuti`; rozhodovací tlačítka umí jen bot asistenta). Dokud nástroj bota hotový obrázek poslat neumí (Brixyy/asistent#506), pošli místo něj souhrnnou kartu (verdikt, 5 oblastí jako řádky) a napiš to do deníku.
 
@@ -130,7 +130,7 @@ Pevný tvar, aby šly zprávy porovnat týden po týdnu:
 Asistent ho vyplní (`<…>`) a dá do `--prompt-file`; obstojí bez kontextu. Bez `/goal` (`podrobnosti/rutiny.md`).
 ```text
 Oponent projektu <Projekt> (repo Brixyy/<repo>, pracuješ v jeho složce). Režim: <denní dohled | týdenní pohled>.
-Postupuj podle skillu `oponent` z agent-kitu (soubor ~/.agents/skills/oponent/SKILL.md, vedle něj šablona vystup.html a skript obrazek.py; když chybí: gh api repos/Brixyy/agent-kit/contents/skills/oponent/SKILL.md -H "Accept: application/vnd.github.raw") a podle CIL.md a OPONENT.md v kořeni repa.
+Postupuj podle skillu `oponent` z agent-kitu (soubor $HOME/.agents/skills/oponent/SKILL.md, vedle něj šablona vystup.html a skript obrazek.py; když chybí, stáhni všechny tři do složky vlákna: gh api repos/Brixyy/agent-kit/contents/skills/oponent/<soubor> -H "Accept: application/vnd.github.raw") a podle CIL.md a OPONENT.md v kořeni repa.
 Jen čteš: nic neopravuj, neslučuj, nenasazuj, neměň data, nastavení, CIL.md ani OPONENT.md. Zapisuješ jen issues se štítkem `oponent`, deník projektu a výstup pro uživatele podle skillu. Citlivé údaje nikam neopisuj.
 HOTOVO KDYŽ (před závěrem projdi bod po bodu):
 - deník: <denně řádek do komentáře „Denní dohled od …“ | týdně úplná zpráva s důkazy jako nový komentář>, s modelem, na kterém běžíš, a pevným bodem (commit);
