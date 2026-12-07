@@ -1,5 +1,5 @@
-"""Test install.py (kopie pravidel, skills a pojistky pro Codex): python -I tests/test_install.py
-Běží v prázdném dočasném domově, na skutečné ~/.agents ani ~/.codex nesahá."""
+"""Test install.py (kopie pravidel, skills a pojistky do ~/.agents): python -I tests/test_install.py
+Běží v prázdném dočasném domově, na skutečné ~/.agents nesahá a ~/.codex nikdy nezakládá ani neplní."""
 import json
 import os
 import subprocess
@@ -30,16 +30,15 @@ def stejne(a, b):
 
 
 with tempfile.TemporaryDirectory() as domov:
-    os.makedirs(os.path.join(domov, ".codex"))
+    os.makedirs(os.path.join(domov, ".codex"))  # po odchodu z Codexu se do něj nesmí nic kopírovat
     r = spust(domov)
     over("instalace skončí bez chyby", r.returncode == 0)
     agents, codex = os.path.join(domov, ".agents"), os.path.join(domov, ".codex")
     podrobnosti = sorted(os.path.join("podrobnosti", n) for n in os.listdir(os.path.join(KIT, "global", "podrobnosti")))
     over("podrobnosti mají rejstřík README.md", os.path.join("podrobnosti", "README.md") in podrobnosti)
     for nazev in ["AGENTS.md"] + podrobnosti:
-        over(f"pravidla {nazev} zkopírována do ~/.agents i ~/.codex",
-             stejne(os.path.join(KIT, "global", nazev), os.path.join(agents, nazev))
-             and stejne(os.path.join(KIT, "global", nazev), os.path.join(codex, nazev)))
+        over(f"pravidla {nazev} zkopírována do ~/.agents", stejne(os.path.join(KIT, "global", nazev), os.path.join(agents, nazev)))
+    over("~/.codex zůstal prázdný (Codex se nepoužívá)", os.listdir(codex) == [])
     over("skills zkopírovány", os.path.isfile(os.path.join(agents, "skills", "prace-workflow", "SKILL.md")))
     over("pojistka zkopírovaná jako aktuální kopie",
          stejne(os.path.join(KIT, "hooks", "pojistka.py"), os.path.join(agents, "hooks", "pojistka.py")))
@@ -47,14 +46,9 @@ with tempfile.TemporaryDirectory() as domov:
          stejne(os.path.join(KIT, "scripts", "uklid.py"), os.path.join(agents, "scripts", "uklid.py")))
     over("úklid větví a kopií zkopírován",
          stejne(os.path.join(KIT, "scripts", "uklid_lokalni.py"), os.path.join(agents, "scripts", "uklid_lokalni.py")))
-    with open(os.path.join(codex, "hooks.json"), encoding="utf-8") as f:
-        hooky = json.load(f)
-    over("hook pojistky v ~/.codex/hooks.json", "pojistka.py" in json.dumps(hooky["hooks"]["PreToolUse"]))
     r2 = spust(domov)
-    with open(os.path.join(codex, "hooks.json"), encoding="utf-8") as f:
-        po = json.load(f)
-    over("opakované spuštění hook nezdvojí a nezakládá zálohy",
-         r2.returncode == 0 and po == hooky and not os.path.exists(os.path.join(agents, "AGENTS.md.bak")))
+    over("opakované spuštění nezakládá zálohy ani ~/.codex/hooks.json",
+         r2.returncode == 0 and not os.path.exists(os.path.join(agents, "AGENTS.md.bak")) and os.listdir(codex) == [])
     # Zastaralá kopie se přepíše a stará verze zálohuje.
     with open(os.path.join(agents, "AGENTS.md"), "w", encoding="utf-8") as f:
         f.write("stará kopie\n")
@@ -65,10 +59,9 @@ with tempfile.TemporaryDirectory() as domov:
 
 with tempfile.TemporaryDirectory() as domov:
     r = spust(domov, "--bez-pojistky")
-    over("--bez-pojistky: pravidla ano, pojistka a hook Codexu ne",
+    over("--bez-pojistky: pravidla ano, pojistka ne",
          r.returncode == 0 and os.path.isfile(os.path.join(domov, ".agents", "AGENTS.md"))
-         and not os.path.exists(os.path.join(domov, ".agents", "hooks", "pojistka.py"))
-         and not os.path.exists(os.path.join(domov, ".codex", "hooks.json")))
+         and not os.path.exists(os.path.join(domov, ".agents", "hooks", "pojistka.py")))
 
 # Zrušené skilly: maže se jen to, co agent-kit sám nainstaloval (značka) nebo co je jeho zrušená kopie (první běh bez značky).
 with tempfile.TemporaryDirectory() as domov:
