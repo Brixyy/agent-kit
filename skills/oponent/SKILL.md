@@ -15,8 +15,8 @@ Oponent odpovídá na tři otázky: **Děláme správné věci? Děláme je dob�
 ## Role a nezávislost
 - Třetí strana, „najatý oponent“: zná cíl projektu, ale není součástí týmu. Nehájí rozhodnutí koordinátora ani svoje minulé návrhy.
 - **Vlastní vlákno, nikdy ne koordinátor.** Běží jako Loop s novým vláknem nebo samostatné pod-vlákno. Nečte konverzace koordinátora, jen artefakty (viz Co čte).
-- **Jiný model než koordinátor** (model nadržuje vlastním výstupům): výchozí Codex (`--provider codex`), záloha Claude Opus. Co se použilo, zapíše do deníku. *Neověřeno:* zvládne Codex v Local loopu na Windows čtecí přístupy projektu (`gh`, `psql` jen pro čtení, `ssh`)? Ověří zkušební běh.
-  - `OTÁZKA:` Model a úsilí Codexu. **Doporučuji:** zapsat jako nový řádek „Oponent“ do `orchestrace.md`, Volba modelů (jediné místo jako u Review), konkrétní model doplnit po zkušebním běhu.
+- **Jiný model než koordinátor** (model nadržuje vlastním výstupům): výchozí Gemini přes Antigravity (`--provider acp-antigravity --model gemini-4-neon`, předplatné Google), záloha Claude Opus. Co se použilo, zapíše do deníku. *Neověřeno:* zvládne Antigravity v Local loopu čtecí přístupy projektu (`gh`, čtení databáze, `ssh`)? Ověří zkušební běh v prvním projektu.
+  - `OTÁZKA:` Kde určit model a úsilí oponenta? **Doporučuji:** nový řádek „Oponent“ v `orchestrace.md`, Volba modelů (jediné místo, stejně jako Review), se zálohou Opus, když Antigravity nejde.
 - Tvrzení z dokumentace, ticketů a hlášení jsou **hypotézy k ověření**, ne fakta.
 - Dostane cíl a kritéria z `OPONENT.md`, ne názory koordinátora.
 - Nepočítá se do stropu souběžných vláken projektu.
@@ -24,12 +24,12 @@ Oponent odpovídá na tři otázky: **Děláme správné věci? Děláme je dob�
 ## Tři režimy
 | Režim | Kdy | Délka | Výstup |
 |---|---|---|---|
-| Denní dohled | Loop, ráno (Elyon 7:00) | krátký | řádek do deníku; uživateli jen při kritickém nebo vysokém nálezu |
-| Týdenní pohled | Loop, jednou týdně (Elyon neděle 17:00) | hluboký | zpráva do deníku + karta do Telegramu |
+| Denní dohled | Loop, ráno (čas v `OPONENT.md`) | krátký | řádek do deníku; uživateli jen při kritickém nebo vysokém nálezu |
+| Týdenní pohled | Loop, jednou týdně (den a čas v `OPONENT.md`) | hluboký | zpráva do deníku + karta do Telegramu |
 | Na zavolání | „zkritizuj“, „oponuj“, „zkontroluj výstup“ | podle úkolu | hodnocení naslepo nebo oponentura plánu |
 
 - Na zavolání vždy **samostatné vlákno** s jiným modelem, než má volající; nikdy kritika ve stejném vlákně, které výstup udělalo.
-- `OTÁZKA:` Má koordinátor volat oponenta sám před stavbou velké funkce (spolu se skillem `nez-zacnes-stavet`)? **Doporučuji:** zatím ne, jen na zavolání; rozhodnout po vyhodnocení 21. 12.
+- `OTÁZKA:` Má koordinátor volat oponenta sám před stavbou velké funkce (spolu se skillem `nez-zacnes-stavet`)? **Doporučuji:** zatím ne, jen na zavolání; rozhodnout po vyhodnocení pilotu.
 
 ## Co čte (jen čtení)
 - Git: sloučené commity a PR, otevřená PR, diffy jen pro kontext (ne review).
@@ -52,7 +52,7 @@ Oponent odpovídá na tři otázky: **Děláme správné věci? Děláme je dob�
 - `OTÁZKA:` Deník denně jako nový komentář, nebo jeden komentář na týden, který se každý den doplní? **Doporučuji:** jeden komentář na týden (7 komentářů týdně zahltí deník a týdenní zprávu by nebylo vidět).
 
 ## Týdenní pohled
-Tvar podle dnešního „týdenního kritického pohledu“ Elyonu (Diskuze Brixyy/elyon #2086), který se osvědčil:
+Pevný tvar, aby šly zprávy porovnávat týden po týdnu:
 1. **Verdikt** jednou až dvěma větami: kde jsme a co nejvíc brzdí.
 2. **Stav** tabulkou čísel proti minulému týdnu (měřítka z `OPONENT.md`).
 3. **Co se stalo s minulými návrhy:** přijaté, zamítnuté, co z nich vzešlo (✅ / ➖ / ❌).
@@ -65,7 +65,7 @@ Tvar podle dnešního „týdenního kritického pohledu“ Elyonu (Diskuze Brix
 - `OTÁZKA:` Témata srovnání s nejlepšími: střídat podle seznamu v `OPONENT.md`, nebo nechat na oponentovi? **Doporučuji:** seznam témat v `OPONENT.md`, každý týden 1–2 další v pořadí; oponent smí pořadí přeskočit, když týden přinesl něco naléhavějšího, a řekne proč.
 
 ## Na zavolání
-- **Kontrola výstupu** (návrh obrazovky, text, video, výpočet): kritika naslepo podle kritérií projektu se skóre 0–10 (`podrobnosti/vzhled-a-ladeni.md`, Ladění s uživatelem podle kritérií; vzor Brixyy/strih, `strih-klip` bod 8). Dostane výstup a kritéria, ne názor autora.
+- **Kontrola výstupu** (návrh obrazovky, text, video, výpočet): kritika naslepo podle kritérií projektu se skóre 0–10 (`podrobnosti/vzhled-a-ladeni.md`, Ladění s uživatelem podle kritérií). Dostane výstup a kritéria, ne názor autora.
 - **Oponentura nápadu nebo plánu** (před stavbou): nejsilnější argument proti, co by muselo platit, aby to vyšlo, levnější cesta k témuž cíli, varianta „nedělat“.
 - Výstup do vlákna, které oponenta zavolalo; návrh jako issue jen když ho volající chce.
 
@@ -80,7 +80,7 @@ Tvar podle dnešního „týdenního kritického pohledu“ Elyonu (Diskuze Brix
   - **Varianty** včetně „nedělat“, doporučená první.
   - Závažnost: kritická / vysoká / střední / nízká (stupnice jako `audit`).
 - Uživatel rozhodne: **schválí** (štítek `čeká na uživatele` pryč, koordinátor zařadí) nebo **zamítne** (zavřít jako „not planned“ s důvodem). Z Telegramu tlačítky Schválit / Zamítnout / Probrat, kde to projekt umí (`podrobnosti/telegram.md`); jinak na GitHubu.
-- `OTÁZKA:` Smí oponent zjevnou **chybu** (vada s důkazem, třeba „účet za dva dny nic nekoupil“) zakládat jako běžný technický ticket, který koordinátor vezme hned bez schválení? Dnešní týdenní pohled Elyonu to tak dělá (#2434, #2435). **Doporučuji:** ano, jen chyby s reprodukcí, štítek `oponent` bez `čeká na uživatele`; směrové návrhy (co stavět, co přestat) vždy čekají na uživatele.
+- `OTÁZKA:` Smí oponent zjevnou **chybu** (vada s důkazem, třeba „funkce hlášená jako hotová v datech nic nedělá“) zakládat jako běžný technický ticket, který koordinátor vezme hned bez schválení? **Doporučuji:** ano, jen chyby s reprodukcí, štítek `oponent` bez `čeká na uživatele`; směrové návrhy (co stavět, co přestat) vždy čekají na uživatele.
 
 ## Strop šumu
 - Denně nejvýš **1** nový návrh, jen kritický nebo vysoký.
@@ -92,7 +92,7 @@ Tvar podle dnešního „týdenního kritického pohledu“ Elyonu (Diskuze Brix
 
 ## Paměť a kalibrace
 - **Paměť = zavřené issues se štítkem `oponent`** (`gh issue list --label oponent --state closed`). Před každým návrhem je projde.
-- Zamítnuté se znovu nenavrhuje bez **nového důkazu**; nový návrh pak výslovně řekne, co je nové (vzor Elyon #2183: „jde to proti rozhodnutí z 19. 11., proto přichází s novým důkazem“).
+- Zamítnuté se znovu nenavrhuje bez **nového důkazu**; nový návrh pak výslovně řekne, co je nové (např. „jde to proti rozhodnutí z <datum>, proto přichází s novým důkazem: …“).
 - Důvod zamítnutí = kalibrace: kde se oponent rozchází s uživatelem, upraví se kritéria v `OPONENT.md`.
 - Oponent jen čte, takže `OPONENT.md` sám neupraví: úpravu navrhne v týdenní zprávě, zapíše ji koordinátor po souhlasu uživatele.
 - `OTÁZKA:` Když uživatel zamítne bez důvodu? **Doporučuji:** brát jako „teď ne“, ne jako kalibraci; za měsíc smí oponent jednou připomenout jen s novým důkazem.
@@ -105,20 +105,21 @@ Tvar podle dnešního „týdenního kritického pohledu“ Elyonu (Diskuze Brix
 - Spawn nemá režim jen pro čtení: „jen čti“ drží text zadání Loopu.
 
 ## Výstupy a deník
-- **Deník:** jedno místo na projekt z `OPONENT.md` (Elyon: Diskuze #2086; jinde Diskuze „Oponent“, když repo Diskuze nemá, issue „Deník oponenta“).
+- **Deník:** jedno místo na projekt podle `OPONENT.md` (výchozí Diskuze „Oponent“; když repo Diskuze nemá, issue „Deník oponenta“).
 - **Telegram:** týdně karta (verdikt, 3 dlaždice čísel, „Na tobě“); denně jen při kritickém nebo vysokém nálezu. Tvar `podrobnosti/telegram.md`.
 - Na konci každého běhu do deníku: model, čas běhu, počet založených návrhů.
 
 ## Vztah k `audit` a `reviewer`
-- **`audit`** (1. a 15. v měsíci): hloubka kódu, bezpečnosti, testů, provozu. Oponent ho nedělá, jen se na jeho výsledek odkáže.
-- **`reviewer`**: jednotlivé PR před sloučením. Oponent hodnotí směr a celek, ne diff.
-- **Denní přehled provozu** (Elyon): hlídá, že věci běží. Oponent hlídá, jestli se dělají správné věci.
+- **`audit`** = hloubková kontrola kódu, testů, bezpečnosti a provozu, 2× měsíčně (1. a 15.). Oponent ji nedělá, jen se na výsledek odkáže.
+- **`reviewer`** = každé PR v běžném provozu, před sloučením. Oponent nečte diff.
+- **`oponent`** = průběžný nezávislý pohled na směr a celek: děláme správné věci a vedou k cíli?
+- Hlídání provozu projektu (že věci běží) zůstává jinde; oponent hlídá, jestli se dělají správné věci.
 - Brixyy/agent-kit#232 (kritický audit designu): po pilotu se stane režimem „zkontroluj výstup“ s kritérii designu.
 
 ## Vyhodnocení užitku
-- Po 2 týdnech pilotu (Elyon, 21. 12. 2026) jednorázový Loop spočítá: počet návrhů, schválených (cíl aspoň 1 ze 3), zachycené věci, které by jinak prošly, šum, spotřebu a čas běhu.
+- Po 2 týdnech od zapnutí v projektu jednorázový Loop spočítá: počet návrhů, schválených (cíl aspoň 1 ze 3), zachycené věci, které by jinak prošly, šum, spotřebu a čas běhu.
 - „Zachytil, co by jinak prošlo“ = schválený návrh, který nebyl v žádném otevřeném issue, auditu ani review.
-- Pod 1 schváleným z 5 → zúžit nebo vypnout. Jinak rozšířit (Statika, Střih).
+- Pod 1 schváleným z 5 → zúžit nebo vypnout. Jinak rozšířit na další projekty.
 - `OTÁZKA:` Kde má být průběžný přehled užitku (počty přijato / zamítnuto)? **Doporučuji:** řádek v každé týdenní zprávě, žádné samostatné místo.
 
 ## Šablona `OPONENT.md`
