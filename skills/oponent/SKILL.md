@@ -1,6 +1,6 @@
 ---
 name: oponent
-description: Nezávislý oponent projektu – třetí strana vedle uživatele a koordinátora, která říká, co děláme špatně, jestli projekt míří k cíli v `CIL.md` a jak pokračovat lépe. Denně krátký dohled, týdně hluboký pohled, na zavolání kritika výstupu nebo plánu. Jen čte a navrhuje, rozhoduje uživatel. Použij, když uživatel řekne „oponent“, „oponuj“, „zkritizuj“, „zkontroluj výstup“, „co děláme špatně“, „buď oponent“, nebo ho spustí Loop „<Projekt>: oponent denně / týdně“.
+description: Nezávislý oponent projektu – třetí strana vedle uživatele a koordinátora, která říká, co děláme špatně, jestli projekt míří k cíli v `CIL.md` a jak pokračovat lépe. Týdně hluboký pohled, u aktivních projektů i denní dohled, na zavolání kritika výstupu nebo plánu. Jen čte a navrhuje, rozhoduje uživatel. Použij, když uživatel řekne „oponent“, „oponuj“, „zkritizuj“, „zkontroluj výstup“, „co děláme špatně“, „buď oponent“, nebo ho spustí Loop „<Projekt>: oponent denně / týdně“.
 user-invocable: false
 ---
 
@@ -21,11 +21,12 @@ Oponent odpovídá na tři otázky: **Míříme k cíli z `CIL.md`? Děláme to 
 ## Kdy běží
 | Režim | Spouští | Výstup pro uživatele |
 |---|---|---|
-| Denní dohled | Loop „<Projekt>: oponent denně“, každý den 7:00 | jen při kritickém nebo vysokém nálezu |
-| Týdenní pohled | Loop „<Projekt>: oponent týdně“, pondělí 1:00 (zpráva je ráno hotová) | vždy |
+| Denní dohled (jen když ho `OPONENT.md` zapíná) | Loop „<Projekt>: oponent denně“, každý den 7:00 | jen při kritickém nebo vysokém nálezu |
+| Týdenní pohled (všechny projekty) | Loop „<Projekt>: oponent týdně“, pondělí 1:00 (zpráva je ráno hotová) | vždy |
 | Na zavolání | „zkritizuj“, „oponuj“, „zkontroluj výstup“ | do vlákna, které volalo |
 
-- Každý projekt má vlastní dva Loops (přehled po projektech v Cloudroomu): Local loop s novým vláknem, model podle Volby modelů. Časy jsou mezi projekty posunuté po 5 minutách kvůli souběhu; přesný čas drží rejstřík `portfolio/RUTINY.md` v Brixyy/asistent. **Loops zakládá asistent** (po „ano“ uživatele, `podrobnosti/rutiny.md`), ne tento skill. Vzor zadání je níže.
+- **Denní běh je volitelný:** jen projekty, kde se aktivně pracuje (rozhoduje uživatel, zápis v `OPONENT.md`, Rytmus). Týdenní mají všechny.
+- Každý projekt má vlastní Loops (přehled po projektech v Cloudroomu): Local loop s novým vláknem, model podle Volby modelů. Časy jsou mezi projekty posunuté po 5 minutách kvůli souběhu; přesný čas drží rejstřík `portfolio/RUTINY.md` v Brixyy/asistent. **Loops zakládá asistent** (po „ano“ uživatele, `podrobnosti/rutiny.md`), ne tento skill. Vzor zadání je níže.
 - Na zavolání vždy **samostatné vlákno** s jiným modelem, než má volající; nikdy kritika ve stejném vlákně, které výstup udělalo. Koordinátor oponenta sám před stavbou nevolá, jen když o to uživatel řekne.
 
 ## Začátek každého běhu
@@ -54,16 +55,17 @@ Oponent odpovídá na tři otázky: **Míříme k cíli z `CIL.md`? Děláme to 
 Pevný tvar, aby šly zprávy porovnat týden po týdnu:
 1. **Verdikt** jednou až dvěma větami: kde jsme a co nejvíc brzdí.
 2. **Soulad s cílem:** každé rozhodnutí týdne porovnej s `CIL.md`. Rozpor je vždy první bod a vždy návrh k rozhodnutí („upravit cíl, nebo vrátit směr“), mimo strop šumu.
-3. **Stav:** tabulka měřítek z `OPONENT.md` proti minulému týdnu. Co nejde zpětně ověřit (první běh, chybí zápis), poctivě „—“, nikdy odhad.
-4. **Co se stalo s minulými návrhy:** přijaté, zamítnuté, co z nich vzešlo (✅ / ➖ / ❌). Body, které už zazněly, neopakuj bez nového důkazu.
-5. **Srovnání s nejlepšími** v 1–2 tématech týdne (další v pořadí z `OPONENT.md`; přeskočit smí, když týden přinesl něco naléhavějšího, a řekne proč): co dělají oni (zdroj s datem), co děláme my (ověřeno), proč na tom záleží, návrh.
-6. **Změny týdne:** co se sloučilo a rozhodlo, hodnocení 🟢🟡🟠🔴, u každého „ověřeno“ nebo „podezření“ a důkaz.
-7. **Co přestat dělat.**
-8. **Pre-mortem:** „Za půl roku projekt selhal. Proč?“ 2–3 nejpravděpodobnější důvody.
-9. **Nápady, jak pokračovat:** nejvýš 3, vždy včetně varianty „nedělat nic / přestat“.
-10. **Doplnění znalostí:** co zapsat do znalostí projektu (místo z `OPONENT.md`); jen návrh.
-11. **Užitek oponenta:** jeden řádek, kolik návrhů přijato / zamítnuto / čeká od začátku.
-12. **Čeká na tebe:** jen odkazy na návrhy k rozhodnutí. Na konci model, čas běhu a pevný bod.
+3. **Postup ke scénářům:** kolik scénářů z `CIL.md` (oddíl Hotovo = scénáře) prochází a co se za týden posunulo; zdroj je poslední výsledek kontrolora, který je proklikává, jinak „—“ (oponent je sám neproklikává). Když `CIL.md` scénáře nemá, je to první krok k nápravě (návrh k rozhodnutí, mimo strop).
+4. **Stav:** tabulka měřítek z `OPONENT.md` proti minulému týdnu. Co nejde zpětně ověřit (první běh, chybí zápis), poctivě „—“, nikdy odhad.
+5. **Co se stalo s minulými návrhy:** přijaté, zamítnuté, co z nich vzešlo (✅ / ➖ / ❌). Body, které už zazněly, neopakuj bez nového důkazu.
+6. **Srovnání s nejlepšími** v 1–2 tématech týdne (další v pořadí z `OPONENT.md`; přeskočit smí, když týden přinesl něco naléhavějšího, a řekne proč): co dělají oni (zdroj s datem), co děláme my (ověřeno), proč na tom záleží, návrh.
+7. **Změny týdne:** co se sloučilo a rozhodlo, hodnocení 🟢🟡🟠🔴, u každého „ověřeno“ nebo „podezření“ a důkaz.
+8. **Co přestat dělat.**
+9. **Pre-mortem:** „Za půl roku projekt selhal. Proč?“ 2–3 nejpravděpodobnější důvody.
+10. **Nápady, jak pokračovat:** nejvýš 3, vždy včetně varianty „nedělat nic / přestat“.
+11. **Doplnění znalostí:** co zapsat do znalostí projektu (místo z `OPONENT.md`); jen návrh.
+12. **Užitek oponenta:** jeden řádek, kolik návrhů přijato / zamítnuto / čeká od začátku.
+13. **Čeká na tebe:** jen odkazy na návrhy k rozhodnutí. Na konci model, čas běhu a pevný bod.
 
 ## Na zavolání
 - **Kontrola výstupu** (obrazovka, text, video, výpočet): kritika naslepo podle kritérií projektu se skóre 0–10 (`podrobnosti/vzhled-a-ladeni.md`, Ladění s uživatelem podle kritérií). Dostane výstup a kritéria, ne názor autora.
@@ -129,13 +131,13 @@ Pevný tvar, aby šly zprávy porovnat týden po týdnu:
 ## Vzor zadání Loopu
 Asistent ho vyplní (`<…>`) a dá do `--prompt-file`; obstojí bez kontextu. Bez `/goal` (`podrobnosti/rutiny.md`).
 ```text
-Oponent projektu <Projekt> (repo Brixyy/<repo>, pracuješ v jeho složce). Režim: <denní dohled | týdenní pohled>.
+Oponent projektu <Projekt> (repo Brixyy/<repo>, pracuješ v jeho složce). Režim: <týdenní pohled | denní dohled (jen když ho OPONENT.md zapíná)>.
 Postupuj podle skillu `oponent` z agent-kitu (soubor $HOME/.agents/skills/oponent/SKILL.md, vedle něj šablona vystup.html a skript obrazek.py; když chybí, stáhni všechny tři do složky vlákna: gh api repos/Brixyy/agent-kit/contents/skills/oponent/<soubor> -H "Accept: application/vnd.github.raw") a podle CIL.md a OPONENT.md v kořeni repa.
 Jen čteš: nic neopravuj, neslučuj, nenasazuj, neměň data, nastavení, CIL.md ani OPONENT.md. Zapisuješ jen issues se štítkem `oponent`, deník projektu a výstup pro uživatele podle skillu. Citlivé údaje nikam neopisuj.
 HOTOVO KDYŽ (před závěrem projdi bod po bodu):
-- deník: <denně řádek do komentáře „Denní dohled od …“ | týdně úplná zpráva s důkazy jako nový komentář>, s modelem, na kterém běžíš, a pevným bodem (commit);
+- deník: <týdně úplná zpráva s důkazy jako nový komentář, včetně postupu ke scénářům z CIL.md | denně řádek do komentáře „Denní dohled od …“>, s modelem, na kterém běžíš, a pevným bodem (commit);
 - návrhy a ověřené chyby jsou issues podle skillu, strop šumu i strop otevřených issues dodržen, duplicity jen komentářem;
-- výstup pro uživatele (<denně jen při kritickém nebo vysokém nálezu | týdně vždy>): obrázek ze šablony vystup.html v poslední zprávě vlákna a v Telegramu podle OPONENT.md;
+- výstup pro uživatele (<týdně vždy | denně jen při kritickém nebo vysokém nálezu>): obrázek ze šablony vystup.html v poslední zprávě vlákna a v Telegramu podle OPONENT.md;
 - výsledek zapsán: room-cli loop report --outcome <done | needs-you, když čeká rozhodnutí | failed, když běh nedoběhl> --confidence <high|medium|low> --reason "<verdikt jednou větou>" --action "<odkaz na zápis v deníku>".
 ```
 
@@ -153,6 +155,10 @@ Mění jen uživatel; agenti podle něj měří rozhodnutí a rozpor hlásí, ne
 ## Úspěch poznáme podle
 - <1–3 měřítka, ideálně s číslem a termínem>
 
+## Hotovo = scénáře
+Cesty uživatele v aplikaci, které jde proklikat v prohlížeči a musí projít (5–10).
+1. <krok uživatele → co dostane, např. „nahraju výkres → dostanu PDF bez chyby“>
+
 ## Co cílem není
 - <co neděláme, i když by to šlo>
 
@@ -166,6 +172,10 @@ Schváleno uživatelem: RRRR-MM-DD
 ```markdown
 # Oponent <projekt>
 Projektová část skillu `oponent` (agent-kit). Cíl projektu je v `CIL.md`, pravidla v `AGENTS.md`.
+
+## Rytmus
+- Denní dohled: <ano / ne> (jen projekty, kde se aktivně pracuje; rozhoduje uživatel)
+- Týdenní pohled: pondělí 1:00 (přesný čas v `portfolio/RUTINY.md` asistenta)
 
 ## Kam
 - Deník: <Diskuze / issue a číslo>
