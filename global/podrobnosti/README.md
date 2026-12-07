@@ -10,6 +10,7 @@ Doplněk k `global/AGENTS.md`. Jádro se vkládá do každé session, tyto soubo
 | jak psát testy, revize testů, rozsah testů v CI, samostatný hodnotitel, levné CI, GitHub API, nestabilní testy | `ci-a-testy.md` |
 | Dependabot a aktualizace závislostí | `zavislosti.md` |
 | rutiny (Loops), kontroly „později“, noční a dlouhé běhy | `rutiny.md` |
+| priorita, čas spuštění a název rutiny (Loopu) | `rutiny-priorita-cas-nazev.md` |
 | pod-vlákna, skilly (psaní, skrytí z „/“), review a ověření UI, práce v jiném projektu, koordinátor, hlídání PR, volba modelů | `orchestrace.md` |
 | čekání a budíky, těžké testy při souběžných sessions, zelená hlavní větev, rychlejší cesta ke sloučení | `cekani-a-rychlost.md` |
 | štítky issues, otázka na uživatele v ticketu | `stitky.md` |
