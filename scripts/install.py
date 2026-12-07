@@ -1,18 +1,17 @@
-"""Nainstaluje agent-kit na tento počítač pro agenty mimo Claude Code (Codex a další).
+"""Nainstaluje agent-kit na tento počítač pro agenty mimo Claude Code (Antigravity, Cursor, Pi a další).
 
 Použití (z kořene agent-kitu): python -I scripts/install.py [--bez-pojistky]
 Pouští se po sloučení PR, které mění global/, skills/, hooks/pojistka.py, scripts/uklid.py nebo scripts/uklid_lokalni.py:
 kopie se sama neobnovuje.
-- globální pravidla  global/AGENTS.md a složka global/podrobnosti/ → ~/.agents/ a ~/.codex/
-- skills             skills/*         → ~/.agents/skills/ (sdílené umístění pro Codex a další agenty);
+- globální pravidla  global/AGENTS.md a složka global/podrobnosti/ → ~/.agents/
+- skills             skills/*         → ~/.agents/skills/ (sdílené umístění pro ostatní agenty);
                      skilly, které agent-kit dřív nainstaloval a v repu už nejsou, se smažou (seznam nainstalovaných je
                      v ~/.agents/.agent-kit-skilly.json, cizí skilly zůstanou)
-- pojistka           hooks/pojistka.py → ~/.agents/hooks/pojistka.py + PreToolUse v ~/.codex/hooks.json
+- pojistka           hooks/pojistka.py → ~/.agents/hooks/pojistka.py (kopie pro ostatní agenty)
 - úklid procesů      scripts/uklid.py  → ~/.agents/scripts/uklid.py (ruční úklid sirotků; hook úklidu má jen Claude Code)
 - karta shrnutí     scripts/karta.py  → ~/.agents/scripts/karta.py (konec odpovědi ve stylu „Pro tebe“)
 - úklid větví a kopií scripts/uklid_lokalni.py → ~/.agents/scripts/uklid_lokalni.py (lokální větve a staré pracovní kopie)
---bez-pojistky vynechá pojistku a hook Codexu (cloud sandbox Cloudroomu, cloudroom/sandbox.sh:
-potvrzení důvěry k hooku by tam nikdo neodklikl).
+--bez-pojistky vynechá pojistku (cloud sandbox Cloudroomu, cloudroom/sandbox.sh).
 Claude Code dostává totéž přes plugin agent-kit@agent-kit (marketplace Brixyy/agent-kit).
 Existující soubory s jiným obsahem nejdřív zazálohuje jako *.bak. Opakované spuštění je bezpečné.
 """
@@ -25,7 +24,6 @@ import sys
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOME = os.path.expanduser("~")
 AGENTS = os.path.join(HOME, ".agents")
-CODEX = os.path.join(HOME, ".codex")
 ZNACKA = os.path.join(AGENTS, ".agent-kit-skilly.json")
 # Skilly zrušené dřív, než instalace začala zapisovat značku: název → začátek description (poznáme tak kopii z agent-kitu).
 ZRUSENE = {"predavka": "Předávka ", "rozhodnuti": "Vypiš rozhodnutí z aktuální práce"}
@@ -93,8 +91,6 @@ def main():
     soubory = ["AGENTS.md"] + [os.path.join("podrobnosti", n) for n in sorted(os.listdir(os.path.join(KIT, "global", "podrobnosti")))]
     for nazev in soubory:
         kopiruj(os.path.join(KIT, "global", nazev), os.path.join(AGENTS, nazev))
-        if os.path.isdir(CODEX):
-            kopiruj(os.path.join(KIT, "global", nazev), os.path.join(CODEX, nazev))
 
     print("Skills:")
     v_repu = sorted(os.listdir(os.path.join(KIT, "skills")))
@@ -114,23 +110,7 @@ def main():
         print("Hotovo. Claude Code: plugin agent-kit@agent-kit.")
         return
     print("Pojistka:")
-    pojistka = os.path.join(AGENTS, "hooks", "pojistka.py")
-    kopiruj(os.path.join(KIT, "hooks", "pojistka.py"), pojistka)
-    if os.path.isdir(CODEX):
-        cesta = os.path.join(CODEX, "hooks.json")
-        try:
-            with open(cesta, encoding="utf-8") as f:
-                nastaveni = json.load(f)
-        except (OSError, ValueError):
-            nastaveni = {}
-        prikaz = f'python -I "{pojistka}" --exit-code'
-        skupiny = nastaveni.setdefault("hooks", {}).setdefault("PreToolUse", [])
-        if not any("pojistka.py" in json.dumps(s) for s in skupiny):
-            skupiny.append({"matcher": ".*", "hooks": [{"type": "command", "command": prikaz, "timeout": 10}]})
-            with open(cesta, "w", encoding="utf-8", newline="\n") as f:
-                json.dump(nastaveni, f, ensure_ascii=False, indent=2)
-                f.write("\n")
-        print("  ", cesta, "(Codex se při dalším spuštění zeptá, jestli hooku důvěřuje)")
+    kopiruj(os.path.join(KIT, "hooks", "pojistka.py"), os.path.join(AGENTS, "hooks", "pojistka.py"))
     print("Úklid procesů:")
     kopiruj(os.path.join(KIT, "scripts", "uklid.py"), os.path.join(AGENTS, "scripts", "uklid.py"))
     print("Úklid větví a pracovních kopií:")

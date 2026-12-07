@@ -8,7 +8,7 @@ user-invocable: false
 
 Nový projekt zakládej ze šablony `Brixyy/project-template` (už obsahuje body 1–5). U existujícího projektu projdi seznam; vše jedním PR do výchozí větve. Ověřeno na prove-webu, prove-aplikaci, statice, robotice a Elyonu (10/2026).
 
-1. **`AGENTS.md`** přepiš podle šablony: do ~200 řádků, pravdivě, bez historických nástrojů. `CLAUDE.md` je jediný řádek `@AGENTS.md` (Claude Code tak načte stejná pravidla jako Codex; obsah patří jen do `AGENTS.md`). Globální pravidla sem nekopíruj.
+1. **`AGENTS.md`** přepiš podle šablony: do ~200 řádků, pravdivě, bez historických nástrojů. `CLAUDE.md` je jediný řádek `@AGENTS.md` (Claude Code tak načte stejná pravidla jako ostatní agenti; obsah patří jen do `AGENTS.md`). Globální pravidla sem nekopíruj.
 2. **`.claude/settings.json`**: `extraKnownMarketplaces` `agent-kit` (`github`, `Brixyy/agent-kit`) + `enabledPlugins` `agent-kit@agent-kit` + deny čtení `.env`, `.env.local`, `.env.production`, `.env.development`, `.env.*.local`.
 3. **`.gitignore`**: `.env*` (kromě `.env.example`) a `.claude/worktrees/`. Zkontroluj historii gitu na tajné klíče (`git log -p | grep` na typické prefixy) — nález hlas uživateli, historii nepřepisuj.
 4. **`.gitattributes`**: u existujícího repa **nepřidávej** `* text=auto eol=lf` (přepsalo by konce řádků všech souborů); stačí `*.sh text eol=lf`.

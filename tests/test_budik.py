@@ -115,7 +115,7 @@ def over(popis, podminka):
         chyby.append(popis)
 
 
-# Celá cesta hooku: JSON z Claude Code (Bash i PowerShell), Codex (--exit-code), vadný vstup.
+# Celá cesta hooku: JSON z Claude Code (Bash i PowerShell), jiný agent (--exit-code), vadný vstup.
 for nastroj in ("Bash", "PowerShell"):
     kod, out, _ = spust(json.dumps({"tool_name": nastroj, "tool_input": {"command": W + "2h " + ZPRAVA}}))
     rozhodnuti = json.loads(out)["hookSpecificOutput"] if out else {}
