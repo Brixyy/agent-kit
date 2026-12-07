@@ -14,7 +14,7 @@ worktree Cloudroomu AGENT_KIT_WORKTREES (výchozí <ROOM_DATA_DIR, jinak ~/.gui-
 environment-git-worktree/host-data/worktrees; worktree je thr_*/<repozitář>).
 
 Živá session se pozná dvojím způsobem, protože ani jeden sám nestačí:
-- strom procesů: nad procesem je claude.exe (CLI) nebo codex.exe, okno uživatele (terminál, editor,
+- strom procesů: nad procesem je claude.exe (CLI), okno uživatele (terminál, editor,
   Průzkumník) nebo terminál v aplikaci Claude;
 - přepis: v ~/.claude/projects je přepis změněný v posledních ZIVA_S sekundách od session spuštěné
   v té složce, v její podsložce nebo v nadřazené složce uvnitř ~/Dev (viz ziva_slozka).
@@ -38,7 +38,7 @@ SERVERY = {
     "uvicorn.exe", "gunicorn.exe", "hypercorn.exe", "celery.exe", "pytest.exe",
     "postgres.exe", "redis-server.exe",
 }
-SESSION = {"claude.exe", "codex.exe"}
+SESSION = {"claude.exe"}
 UZIVATEL = {"explorer.exe", "windowsterminal.exe", "code.exe", "cursor.exe",
             "services.exe", "wininit.exe", "svchost.exe"}
 TERMINAL = {"powershell.exe", "pwsh.exe"}  # terminál, který aplikace Claude otevírá uživateli
@@ -248,7 +248,7 @@ def vyber(procesy, dev, slozka=None, cli=None, krome=None, ziva=ziva_slozka, min
         kdo = vlastnik(p, procesy, cli)
         if kdo == "ziva" or (kdo == "aplikace" and not slozka):
             continue
-        # Skript, který spustil session (claude -p, codex), se neukončuje i s ní.
+        # Skript, který spustil session (claude -p), se neukončuje i s ní.
         if any((q["jmeno"] or "").lower() in SESSION for q in potomci(p, procesy)):
             continue
         if kdo != "nase":

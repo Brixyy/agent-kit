@@ -56,7 +56,6 @@ def main():
             print("Výsledek:", "vše OK" if not chyby else f"{chyby} chyb")
             sys.exit(1 if chyby else 0)
         domov = os.path.join(d, "domov")
-        os.makedirs(os.path.join(domov, ".codex"))
         bin_ = os.path.join(d, "bin")
         os.makedirs(bin_)
         for prikaz in ("python3", "dirname", "grep"):
@@ -68,10 +67,10 @@ def main():
         r = subprocess.run([sh, os.path.join(CR, "sandbox.sh")], capture_output=True, env=prostredi)
         vystup = r.stdout.decode("utf-8", "replace")
         over(r.returncode == 0, "sandbox.sh skončí bez chyby")
-        for cil in ((".agents", "AGENTS.md"), (".codex", "AGENTS.md"), (".agents", "podrobnosti", "README.md"), (".codex", "podrobnosti", "uklid.md"),
+        for cil in ((".agents", "AGENTS.md"), (".agents", "podrobnosti", "README.md"), (".agents", "podrobnosti", "uklid.md"),
                     (".agents", "skills", "prace-workflow", "SKILL.md")):
             over(os.path.isfile(os.path.join(domov, *cil)), "nakopírováno ~/" + "/".join(cil))
-        over(not os.path.exists(os.path.join(domov, ".codex", "hooks.json")), "bez hooku pojistky pro Codex")
+        over(not os.path.exists(os.path.join(domov, ".agents", "hooks", "pojistka.py")), "bez kopie pojistky v sandboxu")
         over("setup-failed: agent-kit výtah z paměti" in vystup, "chybějící výtah nahlášen jako setup-failed")
         over("setup-failed: agent-kit pravidla" not in vystup, "pravidla bez selhání")
         over("plugin" not in vystup, "bez claude se plugin nezkouší")
