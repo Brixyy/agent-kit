@@ -14,7 +14,7 @@
 
     { "id": "rozvazi", "x": 680, "y": 70, "w": 320, "h": 470, "druh": "box" },
     { "id": "main", "x": 698, "y": 100, "w": 284, "h": 96, "druh": "lead", "nazev": "Větev main", "popis": "sloučením je změna hned platná všude", "skill": "GitHub", "cislo": "4" },
-    { "id": "ostatni", "x": 698, "y": 230, "w": 133, "h": 120, "druh": "", "nazev": "Ostatní agenti", "popis": "kopie pravidel a skillů v počítači", "skill": "install.py" },
+    { "id": "ostatni", "x": 698, "y": 230, "w": 133, "h": 120, "druh": "", "nazev": "Ostatní agenti", "popis": "kopie pravidel a skillů mimo Claude Code", "skill": "install.py" },
     { "id": "plugin", "x": 849, "y": 230, "w": 133, "h": 120, "druh": "", "nazev": "Plugin", "popis": "Claude Code stáhne novou verzi", "skill": "marketplace" },
     { "id": "cloud", "x": 698, "y": 390, "w": 284, "h": 96, "druh": "", "nazev": "Cloud sandbox", "popis": "každý nový sandbox si vezme aktuální main", "skill": "setup.sh · sandbox.sh" },
 
@@ -53,9 +53,9 @@
   ],
   "zvlastni": {
     "agent>skilly": { "d": "M48,170 L40,170 Q36,170 36,180 L36,398 Q36,408 46,408 L48,408" },
-    "main>cloud": { "d": "M982,148 L990,148 Q994,148 994,158 L994,428 Q994,438 984,438 L982,438" },
+    "main>cloud": { "d": "M698,180 L690,180 Q686,180 686,190 L686,428 Q686,438 696,438 L698,438" },
     "karta>ty": { "d": "M1248,380 L1248,610" },
-    "ty>pojistka": { "d": "M1122,610 L1122,380", "popisek": [1170, 560] }
+    "ty>pojistka": { "d": "M1122,610 L1122,380", "popisek": [1144, 499] }
   },
   "brany": [[1122, 495]],
   "info": {
@@ -115,11 +115,11 @@
     },
     "ostatni": {
       "nazev": "Ostatní agenti",
-      "co": "Pro Codex, Antigravity, Cursor a další zkopíruje pravidla do ~/.agents a skills do ~/.agents/skills, na PC i s pojistkou.",
+      "co": "Pro Antigravity, Cursor, Pi a další zkopíruje pravidla do ~/.agents a skills do ~/.agents/skills, na PC i v cloud sandboxu (na PC i s pojistkou).",
       "kdo": "scripts/install.py",
       "kdy": "po sloučení změny pravidel, skillů nebo pojistky",
       "dostane": "main",
-      "vrati": "Aktuální kopie v počítači",
+      "vrati": "Aktuální kopie pravidel a skillů",
       "kazi": "Instalace se nespustí a kopie zastará."
     },
     "plugin": {
