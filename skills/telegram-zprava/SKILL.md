@@ -9,11 +9,11 @@ user-invocable: false
 Tvar schválil uživatel 2026-12-08 na ukázkách v Telegramu (Brixyy/asistent#485): „kombinace těch grafů… to je pecka, barevný tlačítka… tabulky, přesně“; nadpis zprávy výrazný, „abych hned věděl, co přišlo“, sekce uvnitř decentní. Obrázková karta (celá zpráva jako obrázek) se na telefonu špatně čte a už se nepoužívá. Pravidla bez návodu: `global/podrobnosti/telegram.md`.
 
 ## Tvar
-1. **Záhlaví** (obrázek 1000 × 360): barva podle druhu zprávy, malý nadtitul „Oblast · den D. M.“, velký nadpis (co přišlo, do ~6 slov), nejvýš 3 štítky s čísly.
+1. **Záhlaví** (obrázek 1000 × 360): barva podle druhu zprávy, malý nadtitul „Oblast · den D. M.“ jen když není jasný z chatu (newsletter ho nemá; datum ukazuje Telegram), velký nadpis (co přišlo, do ~6 slov), nejvýš 3 štítky s čísly.
 2. **Shrnutí** jednou až dvěma větami (zvýrazněný citát).
-3. **Sekce:** nadpis s barevnou tečkou a počtem („🟣 Na tobě · 4“), pod ním tabulka, odrážky, úkoly se zaškrtnutím, graf (obrázek 1000 × 560) nebo doporučení. Méně důležité a dlouhé sekce sbalené (rozbalí se klepnutím).
+3. **Sekce:** nadpis s barevnou tečkou a počtem („🟣 Na tobě · 4“), sekce od sebe dělí tenká čára; pod nadpisem tabulka, odrážky, úkoly se zaškrtnutím (jen pro stav, klepnout na ně nejde; co má uživatel rozhodnout, patří do tlačítek), graf (obrázek 1000 × 560) nebo doporučení. Méně důležité a dlouhé sekce sbalené (rozbalí se klepnutím).
 4. **Otázka** k rozhodnutí tučně na konci, pod zprávou **barevná tlačítka**: první volba zelená (doporučená), druhá červená, „Probrat“ modrá, „Detail“ / „Číst celé“.
-5. Patička: kdo zprávu poslal a proč.
+5. Patička jen když přidá informaci (kdo poslal a proč); název chatu ani datum neopakuj (uživatel 2026-12-08).
 
 **Barvy:** fialová čeká na uživatele · zelená hotovo, v pořádku · žlutá pozor · červená problém · modrá informace · zlatá skutečné peníze. Druh zprávy (barva záhlaví): `prehled`, `rozhodnuti`, `ok`, `info`, `pozor`, `chyba`, `penize`, `newsletter`.
 
@@ -38,9 +38,9 @@ Výchozí je bot asistenta; newsletter pošli s `"bot": "newsletter"`. Token se 
 Sekce umí: `text`, `tabulka` (první řádek hlavička), `body`, `ukoly` (`[["text", true]]`), `graf` (`{"typ": "sloupce", "nadpis": "Sloučené změny", "hodnota": "301 za týden", "data": [["Elyon", 118]]}` nebo `{"typ": "krivka", "nadpis": "…", "hodnota": "…", "zmena": "+2,5 %", "data": [1, 2, 3]}`), `doporuceni`, `pocet`, `sbalit`. Na úrovni zprávy dál `detail` (adresa tlačítka Detail), `detail_text` (jeho popisek, třeba „Číst celé“) a `tema` (číslo tématu v chatu bota). V textu funguje `**tučně**`, `==zvýraznit==` a `[odkaz](https://…)`, nevnořuj je do sebe.
 
 ## Tlačítka a rozhodnutí
-- **Rozhodnutí** (`rozhodnuti.ticket` = issue, kterého se týká, ve tvaru `Brixyy/<repo>#<číslo>`) umí jen bot asistenta. Klepnutí převezme rutina „Telegram – tlačítka ze zpráv“: tlačítka se změní na „Zvoleno“, volba jde komentářem do ticketu a agent projektu ji provede v novém vlákně. Klepnutí není souhlas k akci ze seznamu „Vždy se zeptej před“.
+- **Rozhodnutí** (`rozhodnuti.ticket` = issue, kterého se týká, ve tvaru `Brixyy/<repo>#<číslo>`) umí bot asistenta i newsletteru. Víc návrhů v jedné zprávě: `rozhodnuti` jako seznam, každý prvek s krátkým `nazev` (2–3 slova) = jeden řádek tlačítek „Název: Volba · Nechat · Probrat“. Klepnutí převezme rutina „Telegram – tlačítka ze zpráv“: tlačítka se změní na „Zvoleno“, volba jde komentářem do ticketu a agent projektu ji provede v novém vlákně. Klepnutí není souhlas k akci ze seznamu „Vždy se zeptej před“.
 - **Detail:** stránka `https://telegra.ph/…` se otevře jako odkaz, jiná adresa jako aplikace přímo v Telegramu (u aplikace obrazovka, která ke zprávě patří).
 - Po dokončení práce z rozhodnutí pošli zprávu výsledku: druh `ok` (nebo `pozor`), nadpis = co se udělalo, Detail = kde výsledek uvidí.
 
 ## Aplikace s vlastním botem (Elyon)
-Vlastní bot zůstává (boti jsou oddělení), ale zpráva má stejný tvar: stejné barvy, záhlaví, sekce s tečkou a barevná tlačítka (Bot API `sendRichMessage` s HTML, tlačítka s polem `style`). Rozhodovací tlačítka posílá bot asistenta.
+Vlastní bot zůstává (boti jsou oddělení), ale zpráva má stejný tvar: stejné barvy, záhlaví, sekce s tečkou a barevná tlačítka (Bot API `sendRichMessage` s HTML, tlačítka s polem `style`). Rozhodovací tlačítka posílá bot asistenta (rutina tlačítek hlídá jen boty asistenta a newsletteru).
