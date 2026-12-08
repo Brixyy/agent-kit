@@ -1,0 +1,46 @@
+---
+name: telegram-zprava
+description: Pošli uživateli zprávu do Telegramu ve schváleném tvaru — výrazné barevné záhlaví, decentní sekce s barevnou tečkou, tabulky, grafy, úkoly a barevná tlačítka (rozhodnutí, Probrat, Detail). Použij vždy, když agent, rutina nebo aplikace posílá něco do Telegramu (přehled, výsledek práce, upozornění, chyba, rozhodnutí, newsletter).
+user-invocable: false
+---
+
+# Zpráva do Telegramu
+
+Tvar schválil uživatel 2026-12-08 na ukázkách v Telegramu (Brixyy/asistent#485): „kombinace těch grafů… to je pecka, barevný tlačítka… tabulky, přesně“; nadpis zprávy výrazný, „abych hned věděl, co přišlo“, sekce uvnitř decentní. Obrázková karta (celá zpráva jako obrázek) se na telefonu špatně čte a už se nepoužívá. Pravidla bez návodu: `global/podrobnosti/telegram.md`.
+
+## Tvar
+1. **Záhlaví** (obrázek 1000 × 360): barva podle druhu zprávy, malý nadtitul „Oblast · den D. M.“, velký nadpis (co přišlo, do ~6 slov), nejvýš 3 štítky s čísly.
+2. **Shrnutí** jednou až dvěma větami (zvýrazněný citát).
+3. **Sekce:** nadpis s barevnou tečkou a počtem („🟣 Na tobě · 4“), pod ním tabulka, odrážky, úkoly se zaškrtnutím, graf (obrázek 1000 × 560) nebo doporučení. Méně důležité a dlouhé sekce sbalené (rozbalí se klepnutím).
+4. **Otázka** k rozhodnutí tučně na konci, pod zprávou **barevná tlačítka**: první volba zelená (doporučená), druhá červená, „Probrat“ modrá, „Detail“ / „Číst celé“.
+5. Patička: kdo zprávu poslal a proč.
+
+**Barvy:** fialová čeká na uživatele · zelená hotovo, v pořádku · žlutá pozor · červená problém · modrá informace · zlatá skutečné peníze. Druh zprávy (barva záhlaví): `prehled`, `rozhodnuti`, `ok`, `info`, `pozor`, `chyba`, `penize`, `newsletter`.
+
+**Obsah:** čte se na telefonu, takže krátké řádky, tabulka nejvýš 3–4 sloupce, čísla místo vět, laická čeština. Žádné odkazy na GitHub (uživatel tam nic neřeší); odkaz jen na původní zdroj nebo stránku Detail. Žádné tokeny ani soukromé údaje.
+
+## Jak poslat (bot asistenta a newsletter)
+Skript `nastroje/telegram_zprava.py` v Brixyy/asistent (na PC `C:/Users/Admin/Dev/asistent/nastroje/`; mimo něj ho vezmi z `main`). Zprávu ulož jako JSON a spusť:
+```
+python -I nastroje/telegram_zprava.py nahled zprava.json slozka   # jen vykreslí PNG a HTML, nic neposílá
+python -I nastroje/telegram_zprava.py posli zprava.json           # pošle, vypíše ok
+```
+Výchozí je bot asistenta; newsletter pošli s `"bot": "newsletter"`. Token se načte z prostředí (`TELEGRAM_ASISTENT_TOKEN`, u newsletteru `TELEGRAM_BOT_TOKEN`) a nikdy se nevypisuje. Obrázky kreslí headless Chrome nebo Edge (jinde nastav proměnnou `CHROME`), takže skript běží na PC; v cloudovém vlákně bez Chrome a tokenu zprávu nepošleš. Úplný popis polí je v hlavičce skriptu; nejčastější tvar:
+```json
+{"druh": "rozhodnuti", "nadtitul": "Elyon · úterý 8. 12.", "nadpis": "Zapnout noční testy?",
+ "cisla": [["3", "testy", "modra"], ["12 min", "navíc", "zluta"]],
+ "shrnuti": "Testy by v noci hlídaly výpočet fondu; stojí 12 minut CI denně.",
+ "sekce": [{"nadpis": "Co se změní", "barva": "modra", "tabulka": [["Co", "Dnes", "Potom"], ["Kontrola fondu", "ručně", "každou noc"]]},
+           {"nadpis": "Doporučení", "barva": "zelena", "doporuceni": "Doporučuji zapnout, chyba ve fondu stojí víc."}],
+ "rozhodnuti": {"ticket": "Brixyy/elyon#2433", "otazka": "Zapnout noční testy?", "volby": ["Zapnout", "Nechat"], "probrat": true},
+ "paticka": "Agent Elyonu · rozhodnutí k #2433"}
+```
+Sekce umí: `text`, `tabulka` (první řádek hlavička), `body`, `ukoly` (`[["text", true]]`), `graf` (`{"typ": "sloupce", "nadpis": "Sloučené změny", "hodnota": "301 za týden", "data": [["Elyon", 118]]}` nebo `{"typ": "krivka", "nadpis": "…", "hodnota": "…", "zmena": "+2,5 %", "data": [1, 2, 3]}`), `doporuceni`, `pocet`, `sbalit`. Na úrovni zprávy dál `detail` (adresa tlačítka Detail), `detail_text` (jeho popisek, třeba „Číst celé“) a `tema` (číslo tématu v chatu bota). V textu funguje `**tučně**`, `==zvýraznit==` a `[odkaz](https://…)`, nevnořuj je do sebe.
+
+## Tlačítka a rozhodnutí
+- **Rozhodnutí** (`rozhodnuti.ticket` = issue, kterého se týká, ve tvaru `Brixyy/<repo>#<číslo>`) umí jen bot asistenta. Klepnutí převezme rutina „Telegram – tlačítka ze zpráv“: tlačítka se změní na „Zvoleno“, volba jde komentářem do ticketu a agent projektu ji provede v novém vlákně. Klepnutí není souhlas k akci ze seznamu „Vždy se zeptej před“.
+- **Detail:** stránka `https://telegra.ph/…` se otevře jako odkaz, jiná adresa jako aplikace přímo v Telegramu (u aplikace obrazovka, která ke zprávě patří).
+- Po dokončení práce z rozhodnutí pošli zprávu výsledku: druh `ok` (nebo `pozor`), nadpis = co se udělalo, Detail = kde výsledek uvidí.
+
+## Aplikace s vlastním botem (Elyon)
+Vlastní bot zůstává (boti jsou oddělení), ale zpráva má stejný tvar: stejné barvy, záhlaví, sekce s tečkou a barevná tlačítka (Bot API `sendRichMessage` s HTML, tlačítka s polem `style`). Rozhodovací tlačítka posílá bot asistenta.
