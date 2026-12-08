@@ -13,4 +13,4 @@ Platí pro všechny zprávy, které agent, rutina nebo aplikace posílá uživat
 - Po dokončení práce z rozhodnutí pošle agent zprávu výsledku (druh ok, Detail = kde výsledek uvidí).
 
 ## Boti
-Boti zůstávají oddělení (asistent, Elyon, newsletter; uživatel 2026-12-05: „chci to zatím takhle oddělený“). Témata v chatu bota jsou zapnutá jen u bota asistenta na dobu ladění formy.
+Boti zůstávají oddělení (asistent, Elyon, newsletter; uživatel 2026-12-05: „chci to zatím takhle oddělený“). Chat každého bota je jeden souvislý, bez témat (uživatel 2026-12-08, Brixyy/asistent#485).
