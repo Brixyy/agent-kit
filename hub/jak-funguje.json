@@ -1,0 +1,198 @@
+{
+  "sirka": 1460,
+  "vyska": 800,
+  "uvod": "agent-kit drží společná pravidla a nástroje pro AI agenty všech projektů: agent je upraví v PR, testy je ověří, po sloučení se samy rozvezou do počítače i cloudu a v každé session je hlídají hooky; nevratné akce jen s tvým souhlasem.",
+  "bloky": [
+    { "id": "pise", "x": 30, "y": 70, "w": 300, "h": 470, "druh": "box" },
+    { "id": "agent", "x": 48, "y": 100, "w": 264, "h": 100, "druh": "lead", "nazev": "Agent agent-kitu", "popis": "upraví pravidla nebo nástroj podle ticketu", "skill": "Cloudroom vlákno", "cislo": "1" },
+    { "id": "pravidla", "x": 48, "y": 240, "w": 264, "h": 96, "druh": "", "nazev": "Pravidla", "popis": "jádro global/AGENTS.md a podrobnosti po tématech", "skill": "Markdown" },
+    { "id": "skilly", "x": 48, "y": 360, "w": 264, "h": 96, "druh": "", "nazev": "Skilly a hooky", "popis": "pracovní postupy, kontroly a skripty", "skill": "Agent Skills · Python" },
+
+    { "id": "overuje", "x": 380, "y": 70, "w": 250, "h": 470, "druh": "box" },
+    { "id": "testy", "x": 398, "y": 100, "w": 214, "h": 110, "druh": "", "nazev": "Testy", "popis": "povinné testy a kontrola verze pluginu", "skill": "GitHub Actions", "cislo": "2" },
+    { "id": "review", "x": 398, "y": 260, "w": 214, "h": 110, "druh": "", "nazev": "Nezávislé review", "popis": "jiné vlákno změnu jen čte a posoudí", "skill": "skill reviewer", "cislo": "3" },
+
+    { "id": "rozvazi", "x": 680, "y": 70, "w": 320, "h": 470, "druh": "box" },
+    { "id": "main", "x": 698, "y": 100, "w": 284, "h": 96, "druh": "lead", "nazev": "Větev main", "popis": "sloučením je změna hned platná všude", "skill": "GitHub", "cislo": "4" },
+    { "id": "ostatni", "x": 698, "y": 230, "w": 133, "h": 120, "druh": "", "nazev": "Ostatní agenti", "popis": "kopie pravidel a skillů mimo Claude Code", "skill": "install.py" },
+    { "id": "plugin", "x": 849, "y": 230, "w": 133, "h": 120, "druh": "", "nazev": "Plugin", "popis": "Claude Code stáhne novou verzi", "skill": "marketplace" },
+    { "id": "cloud", "x": 698, "y": 390, "w": 284, "h": 96, "druh": "", "nazev": "Cloud sandbox", "popis": "každý nový sandbox si vezme aktuální main", "skill": "setup.sh · sandbox.sh" },
+
+    { "id": "hlida", "x": 1050, "y": 70, "w": 270, "h": 470, "druh": "box" },
+    { "id": "hooky", "x": 1068, "y": 100, "w": 234, "h": 100, "druh": "lead", "nazev": "Hooky v session", "popis": "vloží pravidla a výtah z paměti, hlídají průběh", "skill": "Claude Code hooky", "cislo": "5" },
+    { "id": "pojistka", "x": 1068, "y": 240, "w": 108, "h": 140, "druh": "", "nazev": "Pojistka", "popis": "zastaví nevratné akce", "skill": "pojistka.py" },
+    { "id": "karta", "x": 1194, "y": 240, "w": 108, "h": 140, "druh": "", "nazev": "Karta shrnutí", "popis": "jednotný tvar hlášení", "skill": "karta.py", "cislo": "6" },
+
+    { "id": "ty", "x": 1085, "y": 610, "w": 200, "h": 72, "druh": "pill you", "nazev": "Ty", "popis": "pravidla a souhlasy" },
+    { "id": "asistent", "x": 1350, "y": 90, "w": 96, "h": 120, "druh": "side", "nazev": "Asistent", "popis": "výtah z paměti o tobě" },
+    { "id": "rules", "x": 30, "y": 730, "w": 1290, "h": 46, "druh": "side rule", "nazev": "Repo je veřejné: žádná hesla, klíče, ID projektů ani údaje zákazníků; změna pluginu vždy zvýší verzi" }
+  ],
+  "boxy": {
+    "pise": "PÍŠE · pravidla a nástroje",
+    "overuje": "OVĚŘUJE · testy a review",
+    "rozvazi": "ROZVÁŽÍ · do počítače i cloudu",
+    "hlida": "HLÍDÁ · každou session agenta"
+  },
+  "sipky": [
+    ["agent", "pravidla", ""],
+    ["agent", "skilly", ""],
+    ["agent", "testy", "", "PR"],
+    ["testy", "review", ""],
+    ["review", "main", "", "sloučení"],
+    ["main", "ostatni", ""],
+    ["main", "plugin", ""],
+    ["main", "cloud", ""],
+    ["cloud", "ostatni", "d"],
+    ["cloud", "plugin", "d"],
+    ["plugin", "hooky", ""],
+    ["hooky", "pojistka", ""],
+    ["hooky", "karta", ""],
+    ["karta", "ty", ""],
+    ["ty", "pojistka", "w", "tvůj souhlas"],
+    ["asistent", "hooky", "d"]
+  ],
+  "zvlastni": {
+    "agent>skilly": { "d": "M48,170 L40,170 Q36,170 36,180 L36,398 Q36,408 46,408 L48,408" },
+    "main>cloud": { "d": "M698,180 L690,180 Q686,180 686,190 L686,428 Q686,438 696,438 L698,438" },
+    "karta>ty": { "d": "M1248,380 L1248,610" },
+    "ty>pojistka": { "d": "M1122,610 L1122,380", "popisek": [1144, 499] }
+  },
+  "brany": [[1122, 495]],
+  "info": {
+    "agent": {
+      "nazev": "Agent agent-kitu",
+      "co": "Vlákno v Cloudroomu vezme ticket z Brixyy/agent-kit, upraví pravidla, skilly nebo hooky a otevře PR. Změny vlastních kontrol (pojistka) jen po tvém souhlasu.",
+      "kdo": "agent Claude Code, koordinátor projektu",
+      "kdy": "při ticketu; audit projektu dvakrát měsíčně (Loop)",
+      "dostane": "Ticket, tvůj podnět přes asistenta",
+      "vrati": "PR se změnou a vyšší verzí pluginu",
+      "kazi": "Zapomenutá verze pluginu, souběh dvou PR se stejnou verzí."
+    },
+    "pravidla": {
+      "nazev": "Pravidla",
+      "co": "Jádro global/AGENTS.md (do 8 500 znaků, vkládá se do každé session) a podrobnosti po tématech v global/podrobnosti s rejstříkem.",
+      "kdo": "agent agent-kitu",
+      "kdy": "při změně pravidla",
+      "dostane": "Rozhodnutí a podněty",
+      "vrati": "Platná pravidla pro všechny projekty",
+      "kazi": "Jádro přeroste limit a agent uvidí jen začátek."
+    },
+    "skilly": {
+      "nazev": "Skilly a hooky",
+      "co": "Pracovní postupy (skills/, např. prace-workflow, reviewer, audit), hooky Claude Code (hooks/), skripty (scripts/) a styl odpovědí Pro tebe.",
+      "kdo": "agent agent-kitu",
+      "kdy": "při změně postupu nebo kontroly",
+      "dostane": "Opakovaný postup nebo chybu k pohlídání",
+      "vrati": "Skill, hook nebo skript",
+      "kazi": "Hook zablokuje běžnou práci nebo potichu nic nehlídá."
+    },
+    "testy": {
+      "nazev": "Testy",
+      "co": "Job testy spustí všechny tests/test_*.py a kontrolu verze pluginu, i proti čerstvé main. Koncept PR nic nespouští; po sloučení se strom, který už prošel, netestuje znovu.",
+      "kdo": "GitHub Actions (testy.yml), povinná kontrola main",
+      "kdy": "u hotového PR a po sloučení do main",
+      "dostane": "PR",
+      "vrati": "zelená / červená",
+      "kazi": "Červená main po souběhu dvou PR."
+    },
+    "review": {
+      "nazev": "Nezávislé review",
+      "co": "Samostatné vlákno jen čte změnu a hledá chyby; teprve pak se PR sloučí squashem.",
+      "kdo": "skill reviewer (pod-vlákno)",
+      "kdy": "před sloučením",
+      "dostane": "PR se zelenými testy",
+      "vrati": "Nálezy nebo souhlas",
+      "kazi": "Review vidí jen diff, ne dopad na ostatní projekty."
+    },
+    "main": {
+      "nazev": "Větev main",
+      "co": "Sloučením do main je změna nasazená: cloud a instalace berou main přímo, proto musí být bezpečná hned.",
+      "kdo": "GitHub, ruleset s povinnou kontrolou",
+      "kdy": "po zeleném CI a review",
+      "dostane": "Sloučené PR",
+      "vrati": "Novou verzi pravidel a pluginu",
+      "kazi": "Chyba po sloučení platí hned ve všech projektech."
+    },
+    "ostatni": {
+      "nazev": "Ostatní agenti",
+      "co": "Pro Antigravity, Cursor, Pi a další zkopíruje pravidla do ~/.agents a skills do ~/.agents/skills, na PC i v cloud sandboxu (na PC i s pojistkou).",
+      "kdo": "scripts/install.py",
+      "kdy": "po sloučení změny pravidel, skillů nebo pojistky",
+      "dostane": "main",
+      "vrati": "Aktuální kopie pravidel a skillů",
+      "kazi": "Instalace se nespustí a kopie zastará."
+    },
+    "plugin": {
+      "nazev": "Plugin",
+      "co": "Claude Code bere agent-kit jako plugin z marketplace; novou verzi stáhne jen při vyšším čísle verze.",
+      "kdo": "Claude Code, .claude-plugin/plugin.json",
+      "kdy": "po sloučení změny pluginu",
+      "dostane": "main s vyšší verzí",
+      "vrati": "Hooky, skilly a styl odpovědí v session",
+      "kazi": "Bez zvýšení verze zůstane stará verze."
+    },
+    "cloud": {
+      "nazev": "Cloud sandbox",
+      "co": "Setup skript Cloudroomu stáhne main a spustí sandbox.sh: nainstaluje plugin, pravidla pro ostatní agenty a výtah z paměti. Cloudroom navíc vkládá do všech agentů instrukce z cloudroom/instrukce.md.",
+      "kdo": "Cloudroom, cloudroom/setup.sh a sandbox.sh",
+      "kdy": "v každém novém cloud sandboxu",
+      "dostane": "main",
+      "vrati": "Agent-kit v sandboxu",
+      "kazi": "Krok selže a Cloudroom ho zopakuje až při dalším probuzení."
+    },
+    "hooky": {
+      "nazev": "Hooky v session",
+      "co": "Při startu vloží jádro pravidel a výtah z paměti, hlásí novou verzi a červenou main; během práce hlídají budíky, otázky a obrázky; na konci uklidí dev servery.",
+      "kdo": "hooks/ (kontext, uzivatel, verze, hlavni_vetev, budik, otazka, obrazky, uklid_hook)",
+      "kdy": "v každé session Claude Code",
+      "dostane": "Pravidla z pluginu, výtah od asistenta",
+      "vrati": "Kontext a připomínky agentovi",
+      "kazi": "Hook spadne nebo vyprší a session běží bez pravidel."
+    },
+    "pojistka": {
+      "nazev": "Pojistka",
+      "co": "Zastaví nevratné a produkční akce, vypnutí vlastních kontrol a čtení .env. Projde až po tvém výslovném ano.",
+      "kdo": "hooks/pojistka.py",
+      "kdy": "před každým příkazem a úpravou souboru",
+      "dostane": "Příkaz agenta",
+      "vrati": "povoleno / zastaveno",
+      "kazi": "Zastaví i neškodný příkaz, nebo nevratný nepozná."
+    },
+    "karta": {
+      "nazev": "Karta shrnutí",
+      "co": "Styl Pro tebe: delší hlášení je jen karta se stavem, výsledkem, kroky a pruhy Na tobě, Dělám dál, Příležitost, Archivace. Stop hook vrátí zprávu, která tvar nedodrží.",
+      "kdo": "scripts/karta.py, hooks/pro_tebe.py",
+      "kdy": "na konci každé delší odpovědi",
+      "dostane": "Data hlášení od agenta",
+      "vrati": "Kartu v chatu",
+      "kazi": "Podstatné je mimo kartu a zapadne."
+    },
+    "ty": {
+      "nazev": "Ty",
+      "co": "Rozhoduješ o pravidlech a dáváš souhlas k nevratným akcím a ke změně vlastních kontrol. Čteš jen kartu shrnutí.",
+      "kdo": "Ty",
+      "kdy": "když agent potřebuje souhlas",
+      "dostane": "Kartu shrnutí, klikací otázku",
+      "vrati": "Ano / ne, nové pravidlo",
+      "kazi": "Otázka zapadne mezi zprávami."
+    },
+    "asistent": {
+      "nazev": "Asistent",
+      "co": "Soukromé repo Brixyy/asistent drží paměť o tobě; hook z něj při startu session vloží výtah (vkus, jak rozhoduješ). V agent-kitu tato data nejsou.",
+      "kdo": "Brixyy/asistent, hooks/uzivatel.py",
+      "kdy": "při startu session",
+      "dostane": "Tvoje podněty a poznámky",
+      "vrati": "Výtah z paměti",
+      "kazi": "Bez přístupu ke GitHubu se výtah nevloží."
+    },
+    "rules": {
+      "nazev": "Pravidla repa",
+      "co": "Repozitář je veřejný: žádná hesla, klíče, ID projektů ani údaje zákazníků. Každé PR, které mění plugin, zvyšuje verzi; do main jen přes PR s povinnými testy.",
+      "kdo": "README.md, část Úpravy, testy, verze",
+      "kdy": "vždy",
+      "dostane": "—",
+      "vrati": "Hranice pro každou změnu",
+      "kazi": "Tajemství v commitu je hned veřejné."
+    }
+  }
+}
