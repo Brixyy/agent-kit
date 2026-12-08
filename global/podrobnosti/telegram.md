@@ -3,13 +3,13 @@
 Platí pro všechny zprávy, které agent, rutina nebo aplikace posílá uživateli do Telegramu (bot asistenta, Elyon, newsletter i projekty). Tvar schválil uživatel 2026-12-08 na ukázkách v Telegramu (Brixyy/asistent#485): obrázková karta se na telefonu špatně čte, nativní zpráva s barevným záhlavím, tabulkami, grafy a barevnými tlačítky „je pecka“. Návod a příklady: skill `telegram-zprava`.
 
 ## Tvar
-- **Výrazné záhlaví, decentní sekce:** nahoře barevný obrázek záhlaví (co přišlo, na první pohled), pod ním text zprávy Telegramu: shrnutí, sekce s barevnou tečkou, tabulky, grafy, úkoly, doporučení. Text se na telefonu přizpůsobí šířce.
+- **Výrazné záhlaví, decentní sekce oddělené čarou:** nahoře barevný obrázek záhlaví (co přišlo, na první pohled), pod ním text zprávy Telegramu: shrnutí, sekce s barevnou tečkou, tabulky, grafy, úkoly, doporučení. Text se na telefonu přizpůsobí šířce.
 - **Barva = stav:** zelená v pořádku, modrá informace, žlutá pozor, červená problém, fialová čeká na uživatele, zlatá skutečné peníze.
 - Posílá se skriptem `nastroje/telegram_zprava.py` v Brixyy/asistent (`nahled` jen vykreslí, `posli` pošle). Aplikace s vlastním botem (Elyon) posílá stejný tvar po svém.
 
 ## Tlačítka
 - **Detail** otevře stránku nebo aplikaci přímo v Telegramu (u aplikace obrazovku, která ke zprávě patří).
-- **Rozhodnutí** jsou barevná tlačítka s volbami (doporučená první, zelená) a „Probrat“; žádné odkazy na GitHub, uživatel tam nic neřeší. U bota asistenta klepnutí převezme rutina „Telegram – tlačítka ze zpráv“: volba jde komentářem do ticketu (`rozhodnuti.ticket`) a agent projektu ji provede v novém vlákně. Klepnutí na volbu není souhlas k akci ze seznamu „Vždy se zeptej před“; o ten se agent zeptá jako dosud.
+- **Rozhodnutí** jsou barevná tlačítka s volbami (doporučená první, zelená) a „Probrat“; žádné odkazy na GitHub, uživatel tam nic neřeší. U botů asistenta a newsletteru klepnutí převezme rutina „Telegram – tlačítka ze zpráv“: volba jde komentářem do ticketu (`rozhodnuti.ticket`) a agent projektu ji provede v novém vlákně. Klepnutí na volbu není souhlas k akci ze seznamu „Vždy se zeptej před“; o ten se agent zeptá jako dosud.
 - Po dokončení práce z rozhodnutí pošle agent zprávu výsledku (druh ok, Detail = kde výsledek uvidí).
 
 ## Boti
