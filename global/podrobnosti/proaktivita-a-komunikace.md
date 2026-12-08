@@ -12,6 +12,9 @@ Když si s uživatelem potřebujete něco vysvětlit, abyste se pochopili (směr
 - **Šablona:** `global/sablony/vysvetleni.html` v Brixyy/agent-kit (jeden soubor bez závislostí, tmavé sklo podle Brixyy/design; stáhneš `gh api repos/Brixyy/agent-kit/contents/global/sablony/vysvetleni.html -H "Accept: application/vnd.github.raw"`). Zkopíruj ji a přepiš zástupné texty.
 - **Ukaž ji:** otevři stránku v prohlížeči uživatele (`browser-harness`, nová karta; po opravě obnov tutéž kartu, další neotevírej, viz `cloud-a-sluzby.md`), ověř desktop i šířku telefonu a snímek vlož do chatu. Na telefonu platí oddíl níže: jen snímek. Krátký diagram v chatu dál stačí jako obrázek (`inline-vis`).
 
+## Mapa projektu pro hub
+Každý projekt v hubu má `hub/jak-funguje.json` podle Brixyy/hub `docs/mapa-projektu.md` (rozhodnutí uživatele 8. 12. 2026, Brixyy/hub#356); hub ji ukazuje v detailu projektu na záložce Jak funguje. Při změně architektury (nový díl, zrušená služba, nová brána, jiný tok dat) ji uprav ve stejném PR. Vzor: Brixyy/elyon `hub/jak-funguje.json`.
+
 ## Uživatel na telefonu
 Když uživatel píše z mobilu (řekne to, nebo je to zřejmé, např. přes Cloudroom na telefonu), platí (uživatel 2026-11-07, Brixyy/asistent#161):
 - Nic neotevírej k prohlížení na počítači (PDF, okno, náhled), uživatel u něj není.

@@ -17,6 +17,7 @@ Nový projekt zakládej ze šablony `Brixyy/project-template` (už obsahuje body
    - *Veřejné repo:* ruleset s **povinnými kontrolami** na výchozí větvi + zapnuté **automatické sloučení** a mazání větví po sloučení (`gh api -X PATCH repos/Brixyy/<repo> -F allow_auto_merge=true -F delete_branch_on_merge=true`). Bez povinných kontrol by automatické sloučení proběhlo hned, před testy.
    - *Soukromé repo na tarifu GitHub Free:* ruleset ani povinné kontroly mít nemůže (API vrací 403), proto automatické sloučení **nezapínej**, jen mazání větví po sloučení (`gh api -X PATCH repos/Brixyy/<repo> -F delete_branch_on_merge=true`). Slučuje se ručně po zeleném CI.
 7. **Vercel** (jen projekt s Vercelem): z agent-kitu spusť `python -I scripts/vercel_kontrola.py <projekt>`; náhledy vypnuté, produkce jen z `main` (`podrobnosti/cloud-a-sluzby.md`, Vercel).
-8. **Úkoly:** GitHub Issues (na uživatele čeká štítek `čeká na uživatele`), ve všech projektech včetně robotiky.
-9. Zruš pozůstatky starých nástrojů (`_flow/`, zrcadla `.agents/skills` ↔ `.claude/skills`, lokální zákazy v `.claude/settings.local.json`, které blokují běžnou práci).
-10. PR s popisem přes `--body-file`, review podle skillu `prace-workflow`, sloučení podle `podrobnosti/riziko-a-slouceni.md`, „Sloučení PR“.
+8. **Mapa pro hub:** `hub/jak-funguje.json` podle návodu Brixyy/hub `docs/mapa-projektu.md` (jen skutečnost projektu, 8–16 bloků) a do `AGENTS.md` věta, že se při změně architektury upraví ve stejném PR (`podrobnosti/proaktivita-a-komunikace.md`, Mapa projektu pro hub). Platí i pro nový projekt ze šablony.
+9. **Úkoly:** GitHub Issues (na uživatele čeká štítek `čeká na uživatele`), ve všech projektech včetně robotiky.
+10. Zruš pozůstatky starých nástrojů (`_flow/`, zrcadla `.agents/skills` ↔ `.claude/skills`, lokální zákazy v `.claude/settings.local.json`, které blokují běžnou práci).
+11. PR s popisem přes `--body-file`, review podle skillu `prace-workflow`, sloučení podle `podrobnosti/riziko-a-slouceni.md`, „Sloučení PR“.
