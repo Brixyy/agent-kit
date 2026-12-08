@@ -4,16 +4,16 @@
   "uvod": "agent-kit drží společná pravidla a nástroje pro AI agenty všech projektů: agent je upraví v PR, testy je ověří, po sloučení se samy rozvezou do počítače i cloudu a v každé session je hlídají hooky; nevratné akce jen s tvým souhlasem.",
   "bloky": [
     { "id": "pise", "x": 30, "y": 70, "w": 300, "h": 470, "druh": "box" },
-    { "id": "agent", "x": 48, "y": 100, "w": 264, "h": 100, "druh": "lead", "nazev": "Agent agent-kitu", "popis": "upraví pravidla nebo nástroj podle ticketu", "skill": "Cloudroom vlákno", "cislo": "1" },
+    { "id": "agent", "x": 48, "y": 100, "w": 264, "h": 100, "druh": "lead", "nazev": "Agent agent-kitu", "popis": "upraví pravidla nebo nástroj podle ticketu", "skill": "Cloudroom vlákno", "cislo": "1", "hlida": [{ "loop": "Audit – celý projekt" }] },
     { "id": "pravidla", "x": 48, "y": 240, "w": 264, "h": 96, "druh": "", "nazev": "Pravidla", "popis": "jádro global/AGENTS.md a podrobnosti po tématech", "skill": "Markdown" },
     { "id": "skilly", "x": 48, "y": 360, "w": 264, "h": 96, "druh": "", "nazev": "Skilly a hooky", "popis": "pracovní postupy, kontroly a skripty", "skill": "Agent Skills · Python" },
 
     { "id": "overuje", "x": 380, "y": 70, "w": 250, "h": 470, "druh": "box" },
-    { "id": "testy", "x": 398, "y": 100, "w": 214, "h": 110, "druh": "", "nazev": "Testy", "popis": "povinné testy a kontrola verze pluginu", "skill": "GitHub Actions", "cislo": "2" },
+    { "id": "testy", "x": 398, "y": 100, "w": 214, "h": 110, "druh": "", "nazev": "Testy", "popis": "povinné testy a kontrola verze pluginu", "skill": "GitHub Actions", "cislo": "2", "hlida": [{ "workflow": "testy" }] },
     { "id": "review", "x": 398, "y": 260, "w": 214, "h": 110, "druh": "", "nazev": "Nezávislé review", "popis": "jiné vlákno změnu jen čte a posoudí", "skill": "skill reviewer", "cislo": "3" },
 
     { "id": "rozvazi", "x": 680, "y": 70, "w": 320, "h": 470, "druh": "box" },
-    { "id": "main", "x": 698, "y": 100, "w": 284, "h": 96, "druh": "lead", "nazev": "Větev main", "popis": "sloučením je změna hned platná všude", "skill": "GitHub", "cislo": "4" },
+    { "id": "main", "x": 698, "y": 100, "w": 284, "h": 96, "druh": "lead", "nazev": "Větev main", "popis": "sloučením je změna hned platná všude", "skill": "GitHub", "cislo": "4", "hlida": [{ "workflow": "testy" }] },
     { "id": "ostatni", "x": 698, "y": 230, "w": 133, "h": 120, "druh": "", "nazev": "Ostatní agenti", "popis": "kopie pravidel a skillů mimo Claude Code", "skill": "install.py" },
     { "id": "plugin", "x": 849, "y": 230, "w": 133, "h": 120, "druh": "", "nazev": "Plugin", "popis": "Claude Code stáhne novou verzi", "skill": "marketplace" },
     { "id": "cloud", "x": 698, "y": 390, "w": 284, "h": 96, "druh": "", "nazev": "Cloud sandbox", "popis": "každý nový sandbox si vezme aktuální main", "skill": "setup.sh · sandbox.sh" },
