@@ -25,7 +25,7 @@ Skript `nastroje/telegram_zprava.py` v Brixyy/asistent (na PC `C:/Users/Admin/De
 python -I nastroje/telegram_zprava.py nahled zprava.json slozka   # jen vykreslí PNG a HTML, nic neposílá
 python -I nastroje/telegram_zprava.py posli zprava.json           # pošle, vypíše ok
 ```
-Token se načte z prostředí (`TELEGRAM_ASISTENT_TOKEN`, u newsletteru `TELEGRAM_BOT_TOKEN`) a nikdy se nevypisuje. Úplný popis polí je v hlavičce skriptu; nejčastější tvar:
+Výchozí je bot asistenta; newsletter pošli s `"bot": "newsletter"`. Token se načte z prostředí (`TELEGRAM_ASISTENT_TOKEN`, u newsletteru `TELEGRAM_BOT_TOKEN`) a nikdy se nevypisuje. Obrázky kreslí headless Chrome nebo Edge (jinde nastav proměnnou `CHROME`), takže skript běží na PC; v cloudovém vlákně bez Chrome a tokenu zprávu nepošleš. Úplný popis polí je v hlavičce skriptu; nejčastější tvar:
 ```json
 {"druh": "rozhodnuti", "nadtitul": "Elyon · úterý 8. 12.", "nadpis": "Zapnout noční testy?",
  "cisla": [["3", "testy", "modra"], ["12 min", "navíc", "zluta"]],
@@ -35,10 +35,10 @@ Token se načte z prostředí (`TELEGRAM_ASISTENT_TOKEN`, u newsletteru `TELEGRA
  "rozhodnuti": {"ticket": "Brixyy/elyon#2433", "otazka": "Zapnout noční testy?", "volby": ["Zapnout", "Nechat"], "probrat": true},
  "paticka": "Agent Elyonu · rozhodnutí k #2433"}
 ```
-Sekce umí: `text`, `tabulka` (první řádek hlavička), `body`, `ukoly` (`[["text", true]]`), `graf` (`sloupce` s `[["popis", číslo]]`, nebo `krivka` s čísly a `zmena`), `doporuceni`, `pocet`, `sbalit`. V textu funguje `**tučně**`, `==zvýraznit==` a `[odkaz](https://…)`.
+Sekce umí: `text`, `tabulka` (první řádek hlavička), `body`, `ukoly` (`[["text", true]]`), `graf` (`{"typ": "sloupce", "nadpis": "Sloučené změny", "hodnota": "301 za týden", "data": [["Elyon", 118]]}` nebo `{"typ": "krivka", "nadpis": "…", "hodnota": "…", "zmena": "+2,5 %", "data": [1, 2, 3]}`), `doporuceni`, `pocet`, `sbalit`. Na úrovni zprávy dál `detail` (adresa tlačítka Detail), `detail_text` (jeho popisek, třeba „Číst celé“) a `tema` (číslo tématu v chatu bota). V textu funguje `**tučně**`, `==zvýraznit==` a `[odkaz](https://…)`, nevnořuj je do sebe.
 
 ## Tlačítka a rozhodnutí
-- **Rozhodnutí** (`rozhodnuti.ticket` = issue, kterého se týká) umí jen bot asistenta. Klepnutí převezme rutina „Telegram – tlačítka ze zpráv“: tlačítka se změní na „Zvoleno“, volba jde komentářem do ticketu a agent projektu ji provede v novém vlákně. Klepnutí není souhlas k akci ze seznamu „Vždy se zeptej před“.
+- **Rozhodnutí** (`rozhodnuti.ticket` = issue, kterého se týká, ve tvaru `Brixyy/<repo>#<číslo>`) umí jen bot asistenta. Klepnutí převezme rutina „Telegram – tlačítka ze zpráv“: tlačítka se změní na „Zvoleno“, volba jde komentářem do ticketu a agent projektu ji provede v novém vlákně. Klepnutí není souhlas k akci ze seznamu „Vždy se zeptej před“.
 - **Detail:** stránka `https://telegra.ph/…` se otevře jako odkaz, jiná adresa jako aplikace přímo v Telegramu (u aplikace obrazovka, která ke zprávě patří).
 - Po dokončení práce z rozhodnutí pošli zprávu výsledku: druh `ok` (nebo `pozor`), nadpis = co se udělalo, Detail = kde výsledek uvidí.
 
