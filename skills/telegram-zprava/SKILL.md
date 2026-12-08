@@ -9,7 +9,7 @@ user-invocable: false
 Tvar schválil uživatel 2026-12-08 na ukázkách v Telegramu (Brixyy/asistent#485): „kombinace těch grafů… to je pecka, barevný tlačítka… tabulky, přesně“; nadpis zprávy výrazný, „abych hned věděl, co přišlo“, sekce uvnitř decentní. Obrázková karta (celá zpráva jako obrázek) se na telefonu špatně čte a už se nepoužívá. Pravidla bez návodu: `global/podrobnosti/telegram.md`.
 
 ## Tvar
-1. **Záhlaví** (obrázek 1000 × 360): barva podle druhu zprávy, malý nadtitul „Oblast · den D. M.“ jen když není jasný z chatu (newsletter ho nemá; datum ukazuje Telegram), velký nadpis (co přišlo, do ~6 slov), nejvýš 3 štítky s čísly.
+1. **Záhlaví** (obrázek 1000 × 360): barva podle druhu zprávy, velký nadpis a nejvýš 3 štítky s čísly (čísla patří do štítků, ne do nadpisu). **Zpráva z rutiny se jmenuje přesně jako rutina v Cloudroomu** (pole `"rutina": "Zlepšování – rozbor dne"`), aby uživatel podle nadpisu hned našel, kterou rutinu upravit (uživatel 2026-12-08). Zpráva, která z rutiny není (výsledek po klepnutí, práce agenta), má nadpis „co přišlo“ do ~6 slov; newsletter má titulek vydání. Nadtitul ani datum nepiš (datum ukazuje Telegram).
 2. **Shrnutí** jednou až dvěma větami (zvýrazněný citát).
 3. **Sekce:** nadpis je obrázek (1000 × 200): barevný tučný text s počtem („Na tobě · 4“) a pod ním čára, která se k okrajům vytrácí. Žádné tečky ani čáry mezi sekcemi (tenkou mezeru kolem obrázku kreslí Telegram, uživatel ji schválil 2026-12-08). Pod nadpisem tabulka s mřížkou, body jako číslovaný seznam (tučný název, s jediným odkazem v bodu modrý a otevře zdroj; pod ním 2–3 krátké věty; ==Pro nás:== v rámečku s barevným proužkem), úkoly se zaškrtnutím (jen pro stav, klepnout na ně nejde; co má uživatel rozhodnout, patří do tlačítek), graf (obrázek 1000 × 560) nebo doporučení. Méně důležité a dlouhé sekce sbalené (rozbalí se klepnutím).
 4. **Otázka** k rozhodnutí tučně na konci, pod zprávou **barevná tlačítka**: první volba zelená (doporučená), druhá červená, „Probrat“ modrá, „Detail“ / „Číst celé“.
@@ -27,7 +27,7 @@ python -I nastroje/telegram_zprava.py posli zprava.json           # pošle, vyp�
 ```
 Výchozí je bot asistenta; newsletter pošli s `"bot": "newsletter"`. Token se načte z prostředí (`TELEGRAM_ASISTENT_TOKEN`, u newsletteru `TELEGRAM_BOT_TOKEN`) a nikdy se nevypisuje. Obrázky kreslí headless Chrome nebo Edge (jinde nastav proměnnou `CHROME`), takže skript běží na PC; v cloudovém vlákně bez Chrome a tokenu zprávu nepošleš. Úplný popis polí je v hlavičce skriptu; nejčastější tvar:
 ```json
-{"druh": "rozhodnuti", "nadtitul": "Elyon · úterý 8. 12.", "nadpis": "Zapnout noční testy?",
+{"druh": "rozhodnuti", "nadpis": "Zapnout noční testy?",
  "cisla": [["3", "testy", "modra"], ["12 min", "navíc", "zluta"]],
  "shrnuti": "Testy by v noci hlídaly výpočet fondu; stojí 12 minut CI denně.",
  "sekce": [{"nadpis": "Co se změní", "barva": "modra", "tabulka": [["Co", "Dnes", "Potom"], ["Kontrola fondu", "ručně", "každou noc"]]},
