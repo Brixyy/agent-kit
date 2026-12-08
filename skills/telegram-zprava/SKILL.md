@@ -1,6 +1,6 @@
 ---
 name: telegram-zprava
-description: Pošli uživateli zprávu do Telegramu ve schváleném tvaru — výrazné barevné záhlaví, decentní sekce s barevnou tečkou, tabulky, grafy, úkoly a barevná tlačítka (rozhodnutí, Probrat, Detail). Použij vždy, když agent, rutina nebo aplikace posílá něco do Telegramu (přehled, výsledek práce, upozornění, chyba, rozhodnutí, newsletter).
+description: Pošli uživateli zprávu do Telegramu ve schváleném tvaru — výrazné barevné záhlaví, barevné nadpisy sekcí, tabulky s mřížkou, grafy, úkoly a barevná tlačítka (rozhodnutí, Probrat, Detail). Použij vždy, když agent, rutina nebo aplikace posílá něco do Telegramu (přehled, výsledek práce, upozornění, chyba, rozhodnutí, newsletter).
 user-invocable: false
 ---
 
@@ -11,7 +11,7 @@ Tvar schválil uživatel 2026-12-08 na ukázkách v Telegramu (Brixyy/asistent#4
 ## Tvar
 1. **Záhlaví** (obrázek 1000 × 360): barva podle druhu zprávy, malý nadtitul „Oblast · den D. M.“ jen když není jasný z chatu (newsletter ho nemá; datum ukazuje Telegram), velký nadpis (co přišlo, do ~6 slov), nejvýš 3 štítky s čísly.
 2. **Shrnutí** jednou až dvěma větami (zvýrazněný citát).
-3. **Sekce:** nadpis s barevnou tečkou a počtem („🟣 Na tobě · 4“), sekce od sebe dělí tenká čára; pod nadpisem tabulka, odrážky, úkoly se zaškrtnutím (jen pro stav, klepnout na ně nejde; co má uživatel rozhodnout, patří do tlačítek), graf (obrázek 1000 × 560) nebo doporučení. Méně důležité a dlouhé sekce sbalené (rozbalí se klepnutím).
+3. **Sekce:** nadpis je obrázek (1000 × 200): barevný tučný text s počtem („Na tobě · 4“) a pod ním čára, která se k okrajům vytrácí. Žádné tečky ani čáry mezi sekcemi (tenkou mezeru kolem obrázku kreslí Telegram, uživatel ji schválil 2026-12-08). Pod nadpisem tabulka s mřížkou, body jako lehké odstavce (tučný název na vlastním řádku, pod ním 2–3 krátké věty, ==Pro nás:== na novém řádku), úkoly se zaškrtnutím (jen pro stav, klepnout na ně nejde; co má uživatel rozhodnout, patří do tlačítek), graf (obrázek 1000 × 560) nebo doporučení. Méně důležité a dlouhé sekce sbalené (rozbalí se klepnutím).
 4. **Otázka** k rozhodnutí tučně na konci, pod zprávou **barevná tlačítka**: první volba zelená (doporučená), druhá červená, „Probrat“ modrá, „Detail“ / „Číst celé“.
 5. Patička jen když přidá informaci (kdo poslal a proč); název chatu ani datum neopakuj (uživatel 2026-12-08).
 
@@ -43,4 +43,4 @@ Sekce umí: `text`, `tabulka` (první řádek hlavička), `body`, `ukoly` (`[["t
 - Po dokončení práce z rozhodnutí pošli zprávu výsledku: druh `ok` (nebo `pozor`), nadpis = co se udělalo, Detail = kde výsledek uvidí.
 
 ## Aplikace s vlastním botem (Elyon)
-Vlastní bot zůstává (boti jsou oddělení), ale zpráva má stejný tvar: stejné barvy, záhlaví, sekce s tečkou a barevná tlačítka (Bot API `sendRichMessage` s HTML, tlačítka s polem `style`). Rozhodovací tlačítka posílá bot asistenta (rutina tlačítek hlídá jen boty asistenta a newsletteru).
+Vlastní bot zůstává (boti jsou oddělení), ale zpráva má stejný tvar: stejné barvy, záhlaví, barevné nadpisy sekcí a barevná tlačítka (Bot API `sendRichMessage` s HTML, tlačítka s polem `style`). Rozhodovací tlačítka posílá bot asistenta (rutina tlačítek hlídá jen boty asistenta a newsletteru).
