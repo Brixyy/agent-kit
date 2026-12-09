@@ -24,7 +24,9 @@ Skript `nastroje/telegram_zprava.py` v Brixyy/asistent (na PC `C:/Users/Admin/De
 ```
 python -I nastroje/telegram_zprava.py nahled zprava.json slozka   # jen vykreslí PNG a HTML, nic neposílá
 python -I nastroje/telegram_zprava.py posli zprava.json           # pošle, vypíše ok
+python -I nastroje/telegram_zprava.py posli-obrazek obrazek.png [zprava.json]   # hotový PNG jako fotka (výstup skillu `kritik`)
 ```
+U `posli-obrazek` se z JSON čte jen `bot`, `rozhodnuti`, `detail`, `detail_text`, `diskuze`; Detail na GitHub skript vynechá a fotka jde bez tlačítka.
 Výchozí je bot asistenta; newsletter pošli s `"bot": "newsletter"`. Token se načte z prostředí (`TELEGRAM_ASISTENT_TOKEN`, u newsletteru `TELEGRAM_BOT_TOKEN`) a nikdy se nevypisuje. Obrázky kreslí headless Chrome nebo Edge (jinde nastav proměnnou `CHROME`), takže skript běží na PC; v cloudovém vlákně bez Chrome a tokenu zprávu nepošleš. Úplný popis polí je v hlavičce skriptu; nejčastější tvar:
 ```json
 {"druh": "rozhodnuti", "nadpis": "Zapnout noční testy?",
