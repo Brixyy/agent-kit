@@ -5,7 +5,7 @@ Platí pro všechny zprávy, které agent, rutina nebo aplikace posílá uživat
 ## Tvar
 - **Výrazné záhlaví, barevné nadpisy sekcí:** nahoře barevný obrázek záhlaví (co přišlo, na první pohled; zpráva z rutiny nese v nadpisu přesný název rutiny v Cloudroomu, čísla jsou ve štítcích), pod ním text zprávy Telegramu: shrnutí, sekce s barevným nadpisem a vytrácející se čarou (obrázek; žádné tečky ani čáry mezi sekcemi), tabulky s mřížkou, body jako číslovaný seznam s modrým názvem a „Pro nás“ v rámečku, grafy, úkoly, doporučení. Text se na telefonu přizpůsobí šířce.
 - **Barva = stav:** zelená v pořádku, modrá informace, žlutá pozor, červená problém, fialová čeká na uživatele, zlatá skutečné peníze.
-- Posílá se skriptem `nastroje/telegram_zprava.py` v Brixyy/asistent (`nahled` jen vykreslí, `posli` pošle). Aplikace s vlastním botem (Elyon) posílá stejný tvar po svém.
+- Posílá se skriptem `nastroje/telegram_zprava.py` v Brixyy/asistent (`nahled` jen vykreslí, `posli` pošle, `posli-obrazek` pošle hotový PNG jako fotku; Detail jen mimo GitHub, jinak bez tlačítka). Aplikace s vlastním botem (Elyon) posílá stejný tvar po svém.
 
 ## Tlačítka
 - **Detail** otevře stránku nebo aplikaci přímo v Telegramu (u aplikace obrazovku, která ke zprávě patří).
