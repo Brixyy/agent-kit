@@ -6,7 +6,8 @@ Uživatel 8. 12. 2026 (Brixyy/asistent#520: „Když začínáme… řeknu, jdem
 
 Uživatel 5. 12. 2026 (Brixyy/asistent#477: „Stačí jeden. Mám jednu záložku a ta stačí.“; „proč vidím pořád ten původní stav?“).
 - **Jeden dev server na pevném portu** projektu; před spuštěním zkontroluj, jestli už běží, a další nepouštěj (`uklid.md`, Procesy a kontejnery).
-- **Před ukázáním ověř, že běží a na aktuálním kódu** (tvůj worktree a větev, po změně konfigurace restart); po pádu nebo restartu PC ho pusť sám znovu.
+- **Server spouštěj odděleně od svého příkazu** (uživatel 5. 12. 2026, Brixyy/asistent#494: „Znovu mi přestal fungovat localhost… dneska už po několikáté to spadlo“): server spuštěný jako dítě jednorázového příkazu padá s ním (konec příkazu, Ctrl+C). Pusť ho na pozadí jako samostatnou úlohu (nástroj Bash s `run_in_background`; v PowerShellu `Start-Process -WindowStyle Hidden`), ne přímo v příkazu, který skončí, a zkontroluj, že po skončení příkazu dál odpovídá. Na konci session se uklidí sám (`uklid.md`).
+- **Před ukázáním ověř, že běží a na aktuálním kódu** (tvůj worktree a větev, po změně konfigurace restart; sdílené balíčky, třeba `design`, aktuální): adresa, kterou pošleš, musí vrátit stránku na `localhost` i na `127.0.0.1` (server jen na IPv6 se v prohlížeči nemusí otevřít). Pád pozná agent, ne uživatel: po pádu nebo restartu PC ho pusť sám znovu.
 - **Uživateli říkej vždy jen tu jednu adresu**, žádnou novou.
 - **Po každé změně ověř snímkem** (`browser-harness`, obnovení bez mezipaměti), že se změna v prohlížeči opravdu ukazuje; starý stav z mezipaměti nebo jiného serveru není hotovo.
 
