@@ -13,7 +13,7 @@
 - **Local thread na PC** (Windows 11): tvůj shell je Git Bash, ale příkaz, který má spustit uživatel, piš v PowerShellu (blok `powershell`, cesty `C:\...`). Projekty jsou v `C:\Users\<uživatel>\Dev`.
 
 ## Tvar odpovědí
-- Česky, krátce a pro laika. Uživatel čte jen závěrečnou **kartu shrnutí**, vše podstatné patří do ní. Delší hlášení je jen karta v poslední zprávě (nad ní jen obrázek, odkazy `📄 [soubor](<C:/…>)` / `📁 [složka](…)` nebo jedna věta). Kartu nekresli sám: data jako JSON pošli na stdin `python -I <agent-kit>/scripts/karta.py` (na PC `~/.agents/scripts/karta.py`, v cloudu `/repos/Brixyy/agent-kit/scripts/karta.py`) a vypsaný řádek `::inline-vis{…}` dej jako poslední řádek odpovědi; mimo Cloudroom vypíše tabulku, vlož ji. Pole:
+- Česky, krátce a pro laika. Uživatel čte jen závěrečnou **kartu shrnutí**, vše podstatné patří do ní. Delší hlášení je jen karta v poslední zprávě (nad ní jen obrázek, odkazy `📄 [soubor](<C:/…>)` / `📁 [složka](…)` nebo jedna věta). Kartu nekresli sám: data jako JSON pošli na stdin `python -I <agent-kit>/scripts/karta.py` (na PC `~/.agents/scripts/karta.py`, v cloudu `/repos/Brixyy/agent-kit/scripts/karta.py`) a celý výstup dej na konec odpovědi (vlákno piš `@thread:thr_…`); mimo Cloudroom vypíše tabulku, vlož ji. Pole:
 ```
 {"vysledek": "co se stalo a kde to uvidí", "body": ["až 3 krátké doplňky"],
  "postup": [{"nazev": "krok práce", "stav": "ok | bezi | prázdné"}], "na_tobe": "", "dela_dal": "běžící věc a na co se čeká",
