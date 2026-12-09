@@ -10,10 +10,23 @@ HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hooks", "
 DLOUHY = "Podrobnost. " * 60
 KOD = "```draft\n" + DLOUHY + "\n```"  # dlouhý obsah, který se do textu nad tabulkou nepočítá
 TABULKA = "| | |\n|---|---|\n| ✅ **Výsledek** | hotovo |\n| 👉 **Na tobě** | schval PR |\n| 💡 **Příležitost** | nic |\n| ⏳ **Dělám dál** | nic |\n| 📦 **Archivace** | ne: čeká PR |"
+KOD_BEZ = "```\n" + DLOUHY + "\n```"  # dlouhý blok kódu, který není věc k posouzení
 KARTA = '::inline-vis{source="thread-storage" file="karty/karta-20261205-150818-2cc6.html"}'
 ULOZISTE = tempfile.mkdtemp()  # složka vlákna se souborem karty
 os.makedirs(os.path.join(ULOZISTE, "karty"))
 open(os.path.join(ULOZISTE, "karty", "karta-20261205-150818-2cc6.html"), "w").close()
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
+import karta  # noqa: E402  (skutečná šablona karty, aby test četl totéž, co píše skript)
+
+
+def karta_s(na_tobe):
+    """Řádek karty se souborem ve složce vlákna, jehož pruh Na tobě nese daný text (#514)."""
+    nazev = f"karty/karta-test-{len(os.listdir(os.path.join(ULOZISTE, 'karty')))}.html"
+    with open(os.path.join(ULOZISTE, *nazev.split("/")), "w", encoding="utf-8") as f:
+        f.write(karta.karta_html({"vysledek": "x", "archivace": "ne: x", "na_tobe": na_tobe}))
+    return f'::inline-vis{{source="thread-storage" file="{nazev}"}}'
+
+
 ZAPNUTO = tempfile.mkdtemp()  # projekt se zapnutým stylem; má přednost před ~/.claude/settings.json
 VYPNUTO = tempfile.mkdtemp()  # projekt s jiným stylem
 for slozka, styl in [(ZAPNUTO, "agent-kit:Pro tebe"), (VYPNUTO, "default")]:
@@ -110,6 +123,30 @@ pripady = [
     ("odkazy na vlákna nad kartou se nepočítají (#262)", pusti({"last_assistant_message": "Hotovo.\n" + "\n".join(
         f"↗ @thread:thr_abcdefgh{i}" for i in range(12)) + "\n" + KARTA})),
     ("text za odkazem na vlákno se počítá", blokuje({"last_assistant_message": "↗ @thread:thr_a " + "Podrobnost. " * 25 + "\n" + KARTA})),
+    # Brixyy/asistent#514: Na tobě žádá posouzení, ale nad kartou chybí věc k posouzení
+    ("posouzení bez odkazu se vrátí", blokuje({"last_assistant_message": karta_s("Podívej se na PDF a napiš připomínky.")}, uloziste=ULOZISTE)),
+    ("posouzení s odkazem na soubor projde", pusti({"last_assistant_message": "📄 [vystup.pdf](<C:/a/vystup.pdf>)\n\n"
+                                                   + karta_s("Podívej se na PDF a napiš připomínky.")}, uloziste=ULOZISTE)),
+    ("posouzení s obrázkem projde", pusti({"last_assistant_message": "![návrh](<C:/a/navrh.png>)\n\n"
+                                           + karta_s("Posuď návrh.")}, uloziste=ULOZISTE)),
+    ("posouzení s adresou projde", pusti({"last_assistant_message": "https://example.com/stranka\n\n"
+                                          + karta_s("Zkontroluj stránku.")}, uloziste=ULOZISTE)),
+    ("odkaz na vlákno posouzení nenahradí", blokuje({"last_assistant_message": "↗ @thread:thr_abc\n\n"
+                                                    + karta_s("Posuď výsledek.")}, uloziste=ULOZISTE)),
+    ("Na tobě bez žádosti o posouzení projde", pusti({"last_assistant_message": karta_s("Odpověz na otázku výše.")}, uloziste=ULOZISTE)),
+    ("Na tobě „nic“ projde", pusti({"last_assistant_message": karta_s("")}, uloziste=ULOZISTE)),
+    ("posouzení v náhradní tabulce bez odkazu se vrátí", blokuje({"last_assistant_message": KOD_BEZ + "\n\n"
+                                                                + TABULKA.replace("schval PR", "zkontroluj výstup")})),
+    ("krátká náhradní tabulka s posouzením bez odkazu se vrátí", blokuje({"last_assistant_message": TABULKA.replace("schval PR", "Podívej se na PDF a napiš připomínky.")})),
+    ("krátká náhradní tabulka s odkazem projde", pusti({"last_assistant_message": "📄 [a.pdf](<C:/a.pdf>)\n\n" + TABULKA.replace("schval PR", "Podívej se na PDF.")})),
+    ("„K posouzení“ se pozná", blokuje({"last_assistant_message": karta_s("K posouzení: nové PDF.")}, uloziste=ULOZISTE)),
+    ("„Čekám na kontrolu“ se pozná", blokuje({"last_assistant_message": karta_s("Čekám na kontrolu PDF.")}, uloziste=ULOZISTE)),
+    ("znak | v Na tobě v tabulce text neořízne", blokuje({"last_assistant_message": TABULKA.replace("schval PR", "A \\| podívej se na PDF")})),
+    ("dlouhá adresa nad kartou se nepočítá jako text", pusti({"last_assistant_message": "https://example.com/" + "a" * 230 + "\n\n"
+                                                          + karta_s("Zkontroluj stránku.")}, uloziste=ULOZISTE)),
+    ("prázdný odkaz na soubor důkazem není", blokuje({"last_assistant_message": "📄 [soubor]()\n\n" + karta_s("Posuď PDF.")}, uloziste=ULOZISTE)),
+    ("posouzení v náhradní tabulce s odkazem projde", pusti({"last_assistant_message": KOD_BEZ + "\n📄 [a.pdf](<C:/a.pdf>)\n\n"
+                                                            + TABULKA.replace("schval PR", "zkontroluj výstup")})),
     ("krátká věta nad kartou projde", pusti({"last_assistant_message": "Hotovo.\n\n" + KARTA})),
     ("prostý text nad kartou se vrátí i v kratší zprávě", blokuje({"last_assistant_message": "Podrobnost. " * 25 + "\n\n" + KARTA})),
     ("jiný vizuál než karta nenahradí tabulku", blokuje({"last_assistant_message": DLOUHY + "\n\n" + KARTA.replace("karty/", "navrhy/")})),

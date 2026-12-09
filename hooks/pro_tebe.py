@@ -6,10 +6,13 @@ protože ho uživatel četl dvakrát („musím číst stejně oboje dvoje“). 
 Jen když je zapnutý styl STYL: zprávu delší než LIMIT znaků bez těchto řádků na konci vrátí jednou agentovi,
 aby tabulku na konci doplnil (bez opakování podrobností). Zpráva začínající kódem nebo JSON projde.
 Uživatel 5. 12. 2026 (Brixyy/agent-kit#224): karta místo tabulky; tabulka zůstává náhradou mimo Cloudroom.
+Uživatel 5.–8. 12. 2026 (Brixyy/asistent#514): agent čeká na připomínky, ale nepošle odkaz na věc k posouzení; karta, jejíž
+Na tobě žádá posouzení, musí mít nad sebou obrázek, vizuál, odkaz na soubor nebo složku, adresu nebo blok draft.
 Podruhé (stop_hook_active) už pustí, aby se agent nezacyklil. Při jakékoli chybě pustí.
 Nastavení stylu se čte z CLAUDE_CONFIG_DIR (Cloudroom dává každému účtu vlastní složku), jinak z ~/.claude.
 Test: python -I tests/test_pro_tebe.py
 """
+import html
 import json
 import os
 import re
@@ -18,6 +21,7 @@ import sys
 # Řádek jen s odkazem na soubor nebo složku (`📄 [název](<C:/…>)`, i v odrážce) se do textu nad kartou nepočítá:
 # odkazy musí být v poslední zprávě, jinak je Cloudroom sbalí a nejdou kliknout (uživatel 5. 12. 2026).
 VLAKNO = re.compile(r"^↗\s*@thread:thr_[A-Za-z0-9_-]+$")  # odkaz na vlákno, který karta.py vypíše nad kartu (#262)
+ADRESA = re.compile(r"^(?:[-*+]|\d+\.)?\s*<?https?://\S+>?\s*$")  # řádek jen s adresou se do textu nad kartou nepočítá
 ODKAZ = re.compile(r"^(?:[-*+]|\d+\.)?\s*(?:📄|📁)\s*\[[^\]]{1,120}\]\((?:<[^>]*>|[^)\s]*)\)\s*$")
 
 LIMIT = 500  # kratší odpověď (krátká otázka, potvrzení) tabulku na konci nepotřebuje
@@ -26,6 +30,9 @@ BUNKA = 250  # nejdelší text buňky; uživatel čte jen tabulku, chce v ní kr
 BUNKA_VYSLEDEK = 500  # ✅ Výsledek nese celou odpověď: až 3 krátké body oddělené `<br>` (5. 12. 2026)
 NAD = 200  # nejvýš tolik znaků prostého textu nad tabulkou (jedna krátká věta); obrázky, vizuály a bloky kódu se nepočítají
 ZNAKY = ("✅", "👉", "💡", "⏳", "📦")  # 📦 Archivace vždy „ano/ne + proč“ (uživatel 3. 12. 2026: řádek často chyběl)
+# Co uživatel vidí, když má něco posoudit: obrázek, vizuál, odkaz na soubor či složku, adresa, blok draft (#514).
+DOKAZ = re.compile(r"!\[[^\]\n]*\]\(\s*[^)\s]|::inline-vis\{|(?:📄|📁)\s*\[[^\]\n]+\]\(\s*[^)\s]|https?://\S|```draft")
+POSUDEK = re.compile(r"posu[dď]|posou[dz]|připomín|kontrol|podívej|podívat|prohlédn|ohodno[ťt]|okomentuj|vyzkouš", re.I)
 KARTA = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "scripts", "karta.py"))
 STYL = "agent-kit:Pro tebe"  # hodnota outputStyle; jinde (cloudové rutiny, jiný styl) hook nic nevynucuje
 
@@ -47,6 +54,12 @@ DUVOD_NAD = (
     "Nad závěrečnou kartou je prostý text; uživatel čte jen kartu a jinak čte všechno dvakrát. Napiš teď odpověď "
     "znovu jen jako kartu: obsah textu přesuň do pole vysledek a až 3 bodů (body). " + POKYN_KARTA +
     "Obrázek nebo vizuál nad kartou nech. Nic dalšího nedělej."
+)
+
+DUVOD_ODKAZ = (
+    "Na tobě žádá uživatele o posouzení, ale nad kartou není věc, kterou má posoudit (uživatel ji jinak nevidí a neví, na co "
+    "reagovat, Brixyy/asistent#514). Napiš odpověď znovu: nad kartu vlož obrázek, vizuál nebo odkaz na aktuální verzi "
+    "(`📄 [název](<C:/…>)`, adresa `https://…`) a kartu doplň znovu. Nic dalšího nedělej."
 )
 
 
@@ -120,10 +133,41 @@ def text_nad(text):
             if r.startswith(plot) and r.strip(plot[0]) == "":
                 plot = None
             continue
-        if not r or r.startswith(("|", "![", "::", "<")) or ODKAZ.match(r) or VLAKNO.match(r):
+        if not r or r.startswith(("|", "![", "::", "<")) or ODKAZ.match(r) or VLAKNO.match(r) or ADRESA.match(r):
             continue
         delka += len(r)
     return delka
+
+
+def na_tobe(zprava):
+    """Text pruhu Na tobě z karty (soubor ve složce vlákna) nebo z náhradní tabulky; "" když ho nejde zjistit nebo je „nic“."""
+    radky = [r.strip() for r in zprava.splitlines() if r.strip()]
+    slozka = os.environ.get("ROOM_THREAD_STORAGE")
+    hodnota = ""
+    if radky and radky[-1].startswith("::inline-vis{") and 'file="karty/' in radky[-1]:
+        if slozka:
+            soubor = radky[-1].split('file="', 1)[1].split('"', 1)[0]
+            try:
+                with open(os.path.join(slozka, *soubor.split("/")), encoding="utf-8") as f:
+                    nalez = re.search(r"<b>Na tobě</b> · (.*?)</div>", f.read(), re.S)
+            except OSError:
+                nalez = None
+            hodnota = html.unescape(nalez.group(1)) if nalez else ""
+    else:
+        for r in radky[-KONEC:]:
+            bunky = [b.strip() for b in r.strip("|").split("|")]
+            if r.startswith("|") and len(bunky) > 1 and bunky[0].lstrip("* ").startswith("👉"):
+                hodnota = "|".join(bunky[1:])
+    return "" if hodnota.strip().lower() == "nic" else hodnota
+
+
+def chybi_podklad(zprava):
+    """Důvod vrácení, když Na tobě žádá posouzení a nad kartou chybí, co uživatel posoudí (#514)."""
+    pozadavek = na_tobe(zprava)
+    if not pozadavek or not POSUDEK.search(pozadavek):
+        return None
+    nad = "\n".join(r for r in zprava.splitlines() if not r.lstrip().startswith("|") and 'file="karty/' not in r)
+    return None if DOKAZ.search(nad) else DUVOD_ODKAZ
 
 
 def rozhodni(vstup, styl=None):
@@ -133,11 +177,15 @@ def rozhodni(vstup, styl=None):
     if not isinstance(zprava, str):
         return None
     if ma_kartu(zprava):
-        return {"decision": "block", "reason": DUVOD_NAD} if text_nad(zprava) > NAD else None
+        if text_nad(zprava) > NAD:
+            return {"decision": "block", "reason": DUVOD_NAD}
+        duvod = chybi_podklad(zprava)
+        return {"decision": "block", "reason": duvod} if duvod else None
     if 'file="karty/' in zprava.rstrip().rsplit("\n", 1)[-1]:  # řádek karty bez souboru: napsaný ručně, ne skriptem
         return {"decision": "block", "reason": DUVOD}
-    if len(zprava) < LIMIT:
-        return None
+    if len(zprava) < LIMIT:  # krátká odpověď tabulku nepotřebuje, ale má-li ji, žádost o posouzení se kontroluje i tak
+        duvod = chybi_podklad(zprava) if any(r.strip().startswith("|") for r in zprava.splitlines()[-KONEC - 3:]) else None
+        return {"decision": "block", "reason": duvod} if duvod else None
     if not ma_ramecek(zprava):
         return {"decision": "block", "reason": DUVOD}
     if dlouha_bunka(zprava):
@@ -145,7 +193,8 @@ def rozhodni(vstup, styl=None):
     ma_tabulku = any(r.strip().startswith("|") for r in zprava.splitlines()[-KONEC - 3:])
     if ma_tabulku and text_nad(zprava) > NAD:
         return {"decision": "block", "reason": DUVOD_NAD}
-    return None
+    duvod = chybi_podklad(zprava) if ma_tabulku else None
+    return {"decision": "block", "reason": duvod} if duvod else None
 
 
 if __name__ == "__main__":
