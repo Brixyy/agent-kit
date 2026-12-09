@@ -77,8 +77,11 @@ Pevný tvar, aby šly zprávy porovnat týden po týdnu:
   - **Co navrhuji** jednou větou; **Proč:** důkaz (`soubor:řádek`, PR, číslo z dat s dotazem a časem), bez důkazu návrh nevzniká;
   - **Dopad** běžnými slovy; **Když nic neuděláme:** co se stane;
   - **Varianty** včetně „nedělat“, doporučená první; závažnost kritická / vysoká / střední / nízká (stupnice jako `audit`).
+- **Jedno issue = jedno rozhodnutí:** nesouvisející věci (třeba směr práce a úprava textu cíle) jsou samostatné návrhy, aby Schválit / Zamítnout znamenalo jen jedno.
+- **Proti rozhodnutí uživatele:** návrh, který jde proti jeho výslovnému rozhodnutí (i nedávnému), to řekne hned v Proč: „jde proti tvému rozhodnutí z <datum> (<co rozhodl>); nový důkaz: …“. Bez nového důkazu nevzniká.
 - **Pravidla, prahy a peníze projektu** mění jen uživatel: návrh, který je mění, je vždy návrh k rozhodnutí s důkazem, nikdy chyba k opravě. Kritik sám žádnou mez nemění.
 - **Ověřená technická chyba s reprodukcí** (díra ve čtecím přístupu, funkce hlášená jako hotová, která v datech nic nedělá) = běžný ticket se štítky `chyba`, `kritik` a `k práci`; koordinátor ho vezme bez schválení. Zkušební běh 7. 12. 2026 ukázal, že tyhle nálezy jsou nejcennější.
+- **Záměrné chování není chyba:** co kód nebo rozhodnutí projektu výslovně zamýšlí (komentář u kódu, zapsané rozhodnutí, pojistka), je i se škodlivým dopadem návrh k rozhodnutí, ne ticket `k práci`.
 - **Strop otevřených issues** projektu (z `KRITIK.md`): nad ním kritik technické tickety nezakládá a dá je jen do deníku; výjimkou je chyba ohrožující provoz, data nebo spotřebu AI.
 - Uživatel rozhodne: **schválí** (štítek `čeká na uživatele` pryč, stav `k práci`) nebo **zamítne** (zavřít jako „not planned“ s důvodem); z Telegramu tlačítky, jinak na GitHubu.
 
@@ -106,6 +109,7 @@ Pevný tvar, aby šly zprávy porovnat týden po týdnu:
 **Pro agenty: úplná zpráva do deníku.** Jedno místo na projekt z `KRITIK.md` (výchozí Diskuze „Kritik“; když repo Diskuze nemá, issue „Deník kritika“ se štítkem `stálé`). Týdenní zpráva je nový komentář, denní řádky viz Denní dohled. Čím víc důkazů, tím líp.
 
 **Pro uživatele: jedna obrazovka jako obrázek** ze šablony `vystup.html` vedle tohoto souboru (vzhled schválil uživatel 7. 12. 2026):
+- **texty laicky:** bez zkratek (FOMC, RT), čísel rozhodnutí, názvů souborů a technických pojmů; co bez nich nejde říct, řekni slovy („den oznámení sazeb v USA“, „pravidla kritika“);
 - záhlaví „Kritik · projekt · týden“ a štítek stavu; **verdikt** jednou větou;
 - **semafor 5 oblastí** (výchozí Směr, Výsledky, Peníze a data, Bezpečnost, Provoz; projekt je smí přejmenovat v `KRITIK.md`), šedá = nejde ověřit;
 - řádek **soulad s cílem**; rozpor je vždy nad věcmi k řešení;
