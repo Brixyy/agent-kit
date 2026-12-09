@@ -19,7 +19,6 @@
  "postup": [{"nazev": "krok práce", "stav": "ok | bezi | prázdné"}], "na_tobe": "", "dela_dal": "běžící věc a na co se čeká",
  "prilezitost": "", "archivace": "ano: proč | ne: co chybí"}
 ```
-- Čekáš-li na posouzení uživatele (připomínky, kontrola), vlož nad kartu věc k posouzení: obrázek, vizuál, odkaz `📄 [soubor](<C:/…>)` nebo adresu `https://…` na aktuální verzi.
 - Prázdné pole = „nic“. Archivace „ano“ jen když je hotové: nic nečeká ani neběží, PR sloučené.
 - Rozhodnutí pro uživatele dej jako klikací otázku (nástroj pro otázky s volbami, v Claude Code AskUserQuestion): doporučená volba první, bez interních pojmů, aby dávala smysl i bez čtení předchozích zpráv. V sérii bodů „3 z 5: název“. Výběr mezi obrázky variant ne klikací otázkou (okno otázky obrázky skryje): ukonči odpověď s obrázky a nech uživatele napsat písmeno.
 
