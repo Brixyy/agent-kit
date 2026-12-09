@@ -28,10 +28,11 @@ Projektová část skillu `audit` (`skills/audit/SKILL.md`). Repo je veřejné: 
 - Pokrývají testy pojistku (`hooks/`) tak, aby nevratná akce nemohla projít bez potvrzení?
 
 ## Odlehčení pravidel
-Pravidla, skills a styl odpovědí psané pro starší modely nové modely často přehánějí (víc delegují, ověřují a mlčí, než je třeba). Proto při každém auditu (uživatel 2026-12-09, Brixyy/asistent#554):
-- Postupem `prompt-audit` a `harness-audit` ze skillu `claude-api` projdi `global/AGENTS.md`, `global/podrobnosti/`, `skills/`, `output-styles/` a háčky proti aktuálním modelům, které agenti používají (`podrobnosti/orchestrace.md`).
+Pravidla, skills a styl odpovědí psané pro starší modely nové modely často přehánějí (víc delegují, ověřují a mlčí, než je třeba). Proto při každém auditu, bez ohledu na rozsah (uživatel 2026-12-09, Brixyy/asistent#554):
+- Postupem `prompt-audit` a `harness-audit` ze skillu `claude-api` projdi `global/AGENTS.md`, `global/podrobnosti/`, `skills/`, `output-styles/` a háčky proti modelům, které agenti používají (`global/podrobnosti/orchestrace.md`, oddíl o volbě modelů). Když skill `claude-api` není k dispozici, postupuj podle článku „Unhobbling agent harnesses“ (odkaz v Brixyy/asistent#554).
 - Hledej hlavně: zbytečné povinné delegování, vrstvy kontrol nad sebou, zákazy průběžných zpráv, příkazy psané jako „vždy“ tam, kde stačí „když se to vyplatí“, a příběhy incidentů místo samotného pravidla.
-- Výstup jsou jen návrhy k rozhodnutí uživatele (štítek `čeká na uživatele`), nic neměň. Nálezy, o kterých už uživatel rozhodl, neopakuj (souhrny „Audit projektu …“ a Brixyy/asistent#554).
+- Nic neměň. Návrhy dej do jednoho issue „Odlehčení pravidel <RRRR-MM-DD>“ se štítkem `čeká na uživatele` (jen když nějaký návrh je); každý návrh s místem, citací, jistotou a navrženým textem. Nálezy, o kterých už uživatel rozhodl, neopakuj (předchozí issues „Odlehčení pravidel …“ a Brixyy/asistent#554).
+- Po vydání nového modelu Claude se tento oddíl spouští samostatně, i bez nových commitů: newsletter asistenta založí issue „Nový model Claude: audit pravidel agent-kitu“ a asistent při zpracování schránky založí v projektu agent-kit vlákno jen s tímto oddílem.
 
 ## Kontroly kódu (v pod-vlákně s worktree)
 - Testy jako CI (`.github/workflows/testy.yml`): `python -I tests/<soubor>.py` pro každý test, který workflow pouští; navíc `claude plugin validate .`.
