@@ -69,6 +69,8 @@ class FalesneGh:
         if cesta.startswith(f"{zaklad}/commits/"):
             return json.dumps({"commit": {"committer": {"date": self.commity[cesta.rsplit("/", 1)[1]]}}})
         if cesta.startswith(f"{zaklad}/compare/main..."):
+            if self.srovnani[cesta.rsplit("...", 1)[1]] is None:
+                raise u.Nenalezeno("HTTP 404 No common ancestor")
             return json.dumps({"ahead_by": self.srovnani[cesta.rsplit("...", 1)[1]]})
         if cesta.startswith(f"{zaklad}/git/ref/tags/"):
             jmeno = cesta.removeprefix(f"{zaklad}/git/ref/tags/")
@@ -200,6 +202,12 @@ gh = FalesneGh([vetev(jmeno, "e1")], [pr(1, jmeno, "e1", slouceno=pred(1), zavre
 spust(gh, provest=True)
 over("kódovaný název větve v cestě DELETE",
      gh.zapisy() == [("DELETE", f"{z}/heads/claude/oprava%231%2050%25-%C4%8D")])
+
+# větev bez společné historie s main (compare 404): nechat, nic nemazat, běh nespadne
+gh = FalesneGh([vetev("snimky", "o9")], [], {"o9": pred(90)}, {"o9": None})
+over("větev bez společné historie zůstane",
+     spust(gh, provest=True) == {"snimky": ("nechat", "bez PR, nemá společnou historii s main")}
+     and gh.zapisy() == [])
 
 # značka vznikla, ale smazání selhalo: tabulka to musí ukázat
 gh = FalesneGh([vetev("stara", "b1")], [], {"b1": pred(90)}, {"b1": 2}, chyba_na="DELETE")
