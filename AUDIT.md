@@ -2,7 +2,7 @@
 Projektová část skillu `audit` (`skills/audit/SKILL.md`). Repo je veřejné: do zprávy ani issues nepatří hesla, klíče, ID projektů ani údaje o zákaznících. Audit jen čte: nic neopravuje ani nevydává.
 
 ## Kdy a kam
-- **Kdy:** 1. a 15. den v měsíci v 5:00, společná rutina „Audit – všechny projekty“ (Local loop, protože audit Elyonu potřebuje SSH na VPS; projde všechna repa portfolia po sobě, zakládá ji asistent, rejstřík `portfolio/RUTINY.md` v Brixyy/asistent). Mimořádně na požádání uživatele.
+- **Kdy:** rutina „Audit – celý projekt“ (Local loop, jen když od posledního auditu přibyly commity); termín je v rejstříku `portfolio/RUTINY.md` v Brixyy/asistent. Mimořádně na požádání uživatele a po vydání nového modelu Claude (jen oddíl „Odlehčení pravidel“).
 - **Rozsah:** lehký (nástroj bez produkce): oblasti 1, 3, 4, 5, 9 a 10 skillu.
 - **Zpráva:** `_local/audit-<RRRR-MM-DD>/` v hlavní pracovní kopii (`/_local/` je v `.gitignore`), souhrn `ZPRAVA.md`.
 - **Souhrnné issue** „Audit projektu <RRRR-MM-DD>“ se štítkem **`audit-projektu`** v `Brixyy/agent-kit`; text issue je veřejný. Issues nálezů jen pro kritické a vysoké.
@@ -26,6 +26,13 @@ Projektová část skillu `audit` (`skills/audit/SKILL.md`). Repo je veřejné: 
 - Neodporují si `global/AGENTS.md`, `global/podrobnosti/`, skills a styl odpovědí? Nejsou pravidla duplicitní na více místech?
 - Vznikl každý skill z opakovaného postupu, nebo jsou mezi nimi nepoužívané?
 - Pokrývají testy pojistku (`hooks/`) tak, aby nevratná akce nemohla projít bez potvrzení?
+
+## Odlehčení pravidel
+Pravidla, skills a styl odpovědí psané pro starší modely nové modely často přehánějí (víc delegují, ověřují a mlčí, než je třeba). Proto při každém auditu, bez ohledu na rozsah (uživatel 2026-12-09, Brixyy/asistent#554):
+- Postupem `prompt-audit` a `harness-audit` ze skillu `claude-api` projdi `global/AGENTS.md`, `global/podrobnosti/`, `skills/`, `output-styles/` a háčky proti modelům, které agenti používají (`global/podrobnosti/orchestrace.md`, oddíl o volbě modelů). Když skill `claude-api` není k dispozici, postupuj podle článku „Unhobbling agent harnesses“ (odkaz v Brixyy/asistent#554).
+- Hledej hlavně: zbytečné povinné delegování, vrstvy kontrol nad sebou, zákazy průběžných zpráv, příkazy psané jako „vždy“ tam, kde stačí „když se to vyplatí“, a příběhy incidentů místo samotného pravidla.
+- Nic neměň. Návrhy dej do jednoho issue „Odlehčení pravidel <RRRR-MM-DD>“ se štítkem `čeká na uživatele` (jen když nějaký návrh je); každý návrh s místem, citací, jistotou a navrženým textem. Nálezy, o kterých už uživatel rozhodl, neopakuj (předchozí issues „Odlehčení pravidel …“ a Brixyy/asistent#554).
+- Po vydání nového modelu Claude se tento oddíl spouští samostatně, i bez nových commitů: newsletter asistenta založí issue „Nový model Claude: audit pravidel agent-kitu“ a asistent při zpracování schránky založí v projektu agent-kit vlákno jen s tímto oddílem.
 
 ## Kontroly kódu (v pod-vlákně s worktree)
 - Testy jako CI (`.github/workflows/testy.yml`): `python -I tests/<soubor>.py` pro každý test, který workflow pouští; navíc `claude plugin validate .`.
