@@ -7,7 +7,8 @@ Pro každou větev mimo výchozí:
 - PR zavřené bez sloučení → smazat hned (obnoví tlačítko Restore branch v PR);
 - bez PR a poslední commit starší než 30 dní → značka `archiv/<větev>` na posledním commitu, ověřit,
   pak smazat; když je obsah celý ve výchozí větvi (compare ahead_by = 0), jen smazat;
-- čerstvější → nechat.
+- čerstvější → nechat;
+- bez společné historie s výchozí větví (compare vrátí 404, třeba větev jen se snímky) → nechat.
 Má-li větev po posledním PR další commity, nebo bylo PR sloučené jinam než do výchozí větve,
 posuzuje se jako větev bez PR (nové commity PR neobnoví, obsah nemusí být ve výchozí větvi).
 Návratový kód: 0 hotovo, 2 chyba API nebo špatné argumenty (výsledek je pak neúplný).
@@ -104,7 +105,11 @@ def rozhodni(repo, vychozi, vetev, prs, cil_pr, ted):
     datum = _cas(commit["commit"]["committer"]["date"])
     if ted - datum <= timedelta(days=BEZ_PR_DNI):
         return "nechat", f"{proc}, poslední commit {datum:%Y-%m-%d} (méně než {BEZ_PR_DNI} dní)"
-    srovnani = _json(f"repos/{repo}/compare/{_ref(vychozi)}...{sha}")
+    try:
+        srovnani = _json(f"repos/{repo}/compare/{_ref(vychozi)}...{sha}")
+    except Nenalezeno:
+        # Větev bez společné historie s výchozí (třeba jen snímky pro PR): obsah nejde porovnat, nechat.
+        return "nechat", f"{proc}, nemá společnou historii s {vychozi}"
     if srovnani["ahead_by"] == 0:
         return "smazat", f"{proc}, obsah je celý v {vychozi}"
     return "archivovat", f"{proc}, poslední commit {datum:%Y-%m-%d}, commitů mimo {vychozi}: {srovnani['ahead_by']}"
