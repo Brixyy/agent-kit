@@ -68,12 +68,14 @@ VLAKNO = re.compile(r"@thread:(thr_[A-Za-z0-9_-]+)")
 
 def nazev_vlakna(id_vlakna):
     """Název vlákna z Cloudroomu (`room-cli thread show --json`); None, když ho nejde zjistit."""
-    prikaz = shutil.which("room-cli")
+    prikaz = shutil.which("room-cli") or os.environ.get("ROOM_CLI_CMD") or os.environ.get("ROOM_CLI")
     if not prikaz:
         return None
     try:
         p = subprocess.run([prikaz, "thread", "show", id_vlakna, "--json"], capture_output=True, text=True,
                            encoding="utf-8", timeout=15)
+        if p.returncode:
+            return None
         return text(json.loads(p.stdout)["thread"].get("title")) or None
     except Exception:
         return None
@@ -83,8 +85,10 @@ def pojmenuj_vlakna(d):
     """Nahradí `@thread:thr_…` v textech karty názvem vlákna; vrátí upravená data a seznam ID v pořadí výskytu."""
     ids = []
     for hodnota in [d.get(k) for k in ("vysledek", "na_tobe", "dela_dal", "prilezitost", "archivace")] + \
-            list(d.get("body") or []) + [k.get("nazev") for k in d.get("postup") or []]:
-        ids += [i for i in VLAKNO.findall(str(hodnota or "")) if i not in ids]
+            seznam(d, "body")[:3] + [k.get("nazev") for k in d.get("postup") or [] if isinstance(k, dict)]:
+        for i in VLAKNO.findall(str(hodnota or "")):
+            if i not in ids:
+                ids.append(i)
     nazvy = {i: nazev_vlakna(i) for i in ids}
 
     def nahrad(hodnota):

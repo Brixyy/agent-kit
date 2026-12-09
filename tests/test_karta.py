@@ -44,14 +44,14 @@ with open(os.path.join(falesne, "room-cli.cmd"), "w") as f:
 with open(os.path.join(falesne, "room-cli"), "w", newline="\n") as f:
     f.write(f'#!/bin/sh\nexec "{sys.executable}" -I "$(dirname "$0")/falesny_room.py" "$@"\n')
 os.chmod(os.path.join(falesne, "room-cli"), 0o755)
-_, vystup_v = spust({"vysledek": "x", "dela_dal": "Koordinátor @thread:thr_znam rozhodne", "body": ["a @thread:thr_nic"],
+_, vystup_v = spust({"vysledek": "x @thread:thr_znam a znovu @thread:thr_znam", "dela_dal": "Koordinátor @thread:thr_znam rozhodne", "body": ["a @thread:thr_nic", "b", "c", "d @thread:thr_ctvrty"],
                      "archivace": "ne: x"}, slozka, falesne + os.pathsep + os.environ.get("PATH", ""))
 radky_v = vystup_v.splitlines()
 obsah_v = open(os.path.join(slozka, *radky_v[-1].split('file="')[-1].rstrip('"}').split("/")), encoding="utf-8").read()
 
 pripady = [
     ("vlákno: v kartě název místo čísla", "Koordinátor „Denní stav projektu“ rozhodne" in obsah_v and "thr_znam" not in obsah_v),
-    ("vlákno: nad kartou klikací odkazy, karta poslední", radky_v[:2] == ["↗ @thread:thr_znam", "↗ @thread:thr_nic"]
+    ("vlákno: nad kartou klikací odkazy, karta poslední", radky_v[:-1] == ["↗ @thread:thr_znam", "↗ @thread:thr_nic"]
      and radky_v[-1].startswith("::inline-vis{")),
     ("vlákno bez názvu zůstane jako odkaz", "a @thread:thr_nic" in obsah_v),
     ("bez odkazu na vlákno jen řádek karty", len(vystup.splitlines()) == 1),
