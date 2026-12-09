@@ -154,6 +154,9 @@ pripady = [
                                           + karta_s("Vyber variantu: napiš A, B nebo C")}, uloziste=ULOZISTE)),
     ("písmena s odkazem na soubor nestačí", blokuje({"last_assistant_message": "📄 [a.pdf](<C:/a.pdf>)\n\n"
                                                     + karta_s("Vyber variantu: napiš A nebo B")}, uloziste=ULOZISTE)),
+    ("„Napiš A“ s velkým N se pozná", blokuje({"last_assistant_message": karta_s("Napiš A, případně B.")}, uloziste=ULOZISTE)),
+    ("tvar „A/B/C“ se pozná", blokuje({"last_assistant_message": karta_s("Vyber variantu A/B/C.")}, uloziste=ULOZISTE)),
+    ("„A/B test“ není volba variant", pusti({"last_assistant_message": karta_s("Spusť A/B test.")}, uloziste=ULOZISTE)),
     ("spojka „a“ není písmeno varianty", pusti({"last_assistant_message": karta_s("Odpověz na otázku a potvrď.")}, uloziste=ULOZISTE)),
     ("písmena v náhradní tabulce bez obrázku se vrátí", blokuje({"last_assistant_message": TABULKA.replace("schval PR", "napiš A, B nebo C")})),
     ("posouzení v náhradní tabulce s odkazem projde", pusti({"last_assistant_message": KOD_BEZ + "\n📄 [a.pdf](<C:/a.pdf>)\n\n"

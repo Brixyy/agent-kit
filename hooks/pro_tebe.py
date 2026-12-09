@@ -35,7 +35,7 @@ ZNAKY = ("✅", "👉", "💡", "⏳", "📦")  # 📦 Archivace vždy „ano/ne
 # Co uživatel vidí, když má něco posoudit: obrázek, vizuál, odkaz na soubor či složku, adresa, blok draft (#514).
 DOKAZ = re.compile(r"!\[[^\]\n]*\]\(\s*[^)\s]|::inline-vis\{|(?:📄|📁)\s*\[[^\]\n]+\]\(\s*[^)\s]|https?://\S|```draft")
 OBRAZ = re.compile(r"!\[[^\]\n]*\]\(\s*[^)\s]|::inline-vis\{")  # varianty se ukazují obrázkem nebo vizuálem (#509)
-PISMENA = re.compile(r"napiš\s+[A-D]\b|(?<!\w)[A-D](?:\s*,\s*[A-D])*\s*(?:,|nebo|či)\s*[A-D](?!\w)")  # „A, B nebo C“
+PISMENA = re.compile(r"[Nn]apiš\s+[A-D]\b|(?<!\w)[A-D]\s*/\s*[A-D]\s*/\s*[A-D](?!\w)|(?<!\w)[A-D](?:\s*,\s*[A-D])*\s*(?:,|nebo|či)\s*[A-D](?!\w)")  # „A, B nebo C“
 POSUDEK = re.compile(r"posu[dď]|posou[dz]|připomín|kontrol|podívej|podívat|prohlédn|ohodno[ťt]|okomentuj|vyzkouš", re.I)
 KARTA = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "scripts", "karta.py"))
 STYL = "agent-kit:Pro tebe"  # hodnota outputStyle; jinde (cloudové rutiny, jiný styl) hook nic nevynucuje
