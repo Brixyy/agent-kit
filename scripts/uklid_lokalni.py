@@ -503,6 +503,10 @@ def slozky_cloudroomu(provest, vlakna):
                 for k, _d, _s in os.walk(slozka, topdown=False):
                     os.rmdir(k)
             except OSError as e:
+                if getattr(e, "winerror", None) == 32:
+                    # Složku drží jiný běžící proces (Windows: sdílení souboru); smaže se v dalším běhu.
+                    v.pridej("slozka", jmeno, "nechat", "složku drží jiný běžící proces, zkusí se příště", str(e))
+                    continue
                 v.chyby.append(f"{slozka}: {e}")
                 v.pridej("slozka", jmeno, "chyba", "prázdnou složku nejde smazat", str(e))
                 continue
