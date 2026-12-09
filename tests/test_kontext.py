@@ -15,6 +15,7 @@ LIMIT = 10_000  # https://code.claude.com/docs/en/hooks (additionalContext a std
 REZERVA = 9_000
 JADRO = 8_500  # rezerva pro výtah o uživateli a delší cesty (audit Brixyy/agent-kit#96)
 CESTA = 150  # rozpočet na absolutní cestu k podrobnostem; skutečná délka závisí na stroji
+CESTA_KARTY = 60  # totéž pro cestu ke scripts/karta.py (v CI ~55 znaků, jako dřív)
 CLOUD_HLAVICKA = 600  # úvodní řádky, odkaz na podrobnosti a na výtah o uživateli z cloudroom/sandbox.sh
 
 def spust(source):
@@ -34,11 +35,13 @@ with open(os.path.join(KOREN, "global", "AGENTS.md"), encoding="utf-8") as f:
 # Měří se bez skutečné cesty, aby výsledek nezávisel na stroji (worktree, nainstalovaný plugin).
 cesta = text.rsplit("`", 2)[-2]
 assert cesta.endswith("README.md"), "hook změnil formát řádku s cestou, uprav měření"
-delka = len(text) - len(cesta) + CESTA
+cesta_karty = text.rsplit("`", 4)[1].split('"')[1]
+assert cesta_karty.endswith("karta.py"), "hook změnil formát řádku s kartou, uprav měření"
+delka = len(text) - len(cesta) + CESTA - len(cesta_karty) + CESTA_KARTY
 
 chyby = 0
 for nazev, ok in [
-    (f"hook vloží {delka} znaků (cesta počítaná jako {CESTA}), rezerva {REZERVA}", delka <= REZERVA),
+    (f"hook vloží {delka} znaků (cesty počítané jako {CESTA} a {CESTA_KARTY}), rezerva {REZERVA}", delka <= REZERVA),
     (f"jádro má {len(jadro)} znaků, limit {JADRO}", len(jadro) <= JADRO),
     (f"cloud vypíše asi {len(jadro) + CLOUD_HLAVICKA} znaků, limit {LIMIT}", len(jadro) + CLOUD_HLAVICKA <= LIMIT),
     ("hook předá cestu k podrobnostem, soubor existuje",
