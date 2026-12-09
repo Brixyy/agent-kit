@@ -34,7 +34,10 @@ Uživatel 23. 11. 2026 (Brixyy/asistent#358): postup ze Střihu se osvědčil a 
 - Obecný postup je tady, konkrétní kritéria a skripty v projektu (vzor: Brixyy/strih, skill `strih-klip` a `hodnoceni.json`).
 - **Hotovo až po snímku proti výtce** (Brixyy/asistent#368: při ladění UI za jeden den třikrát „hotovo“, i když uživatel na obrazovce viděl opak, a šestkrát prvek navíc): hlas hotovo, až když na vlastním snímku obrazovky (stejná obrazovka a šířka jako u uživatele) ověříš, že to, co vytkl, je pryč; snímek přilož. Výchozí je přidat méně: prvek, text, čáru ani odkaz, o které uživatel nežádal, nepřidávej.
 
-## Místní ladění: jeden localhost, vždy aktuální stav
+## Místní práce: začátek ve shodě s produkcí, jeden localhost, vždy aktuální stav
+Uživatel 8. 12. 2026 (Brixyy/asistent#520: „Když začínáme… řeknu, jdeme pracovat lokálně, tak aby se to srovnalo. Protože chci předejít těm problémům, kdybychom měli rozejitý větve.“).
+- **Na začátku lokální práce** (start dne, „jdeme pracovat lokálně“) nejdřív srovnej: `git fetch`, větev z aktuální `origin/main`; commit posledního produkčního nasazení zjisti z jeho metadat (Vercel: `githubCommitSha`; jinde podle `AGENTS.md` projektu) a ověř, že je to `origin/main`. Rozpracované změny a starší větev nepřepisuj, nahlas je. Rozdíl mezi `origin/main` a produkcí řekni jednou větou. Během práce se to neopakuje.
+
 Uživatel 5. 12. 2026 (Brixyy/asistent#477: „Stačí jeden. Mám jednu záložku a ta stačí.“; „proč vidím pořád ten původní stav?“).
 - **Jeden dev server na pevném portu** projektu; před spuštěním zkontroluj, jestli už běží, a další nepouštěj (`uklid.md`, Procesy a kontejnery).
 - **Před ukázáním ověř, že běží a na aktuálním kódu** (tvůj worktree a větev, po změně konfigurace restart); po pádu nebo restartu PC ho pusť sám znovu.
