@@ -4,10 +4,10 @@ Uživatel 9. 12. 2026 (Brixyy/asistent#498): koordinátor po doběhnutí posledn
 (3., 5., 6. a 8. 12.), i když měl připravené tickety; pravidlo ve skillu `koordinator` (Brixyy/agent-kit#219) samo nestačí.
 Hook nic nespouští a nic nevypíná, jen jednou za tah vrátí koordinátorovi důvod, proč ještě nemá končit.
 Spustí se, jen když platí všechno z toho:
-- vlákno je koordinátor: nemá rodiče a založilo aspoň jedno pod-vlákno s názvem `#<č> …` (formát skillu `koordinator`);
-- žádné jeho pod-vlákno neběží (běžící dítě ho po doběhnutí samo vzbudí) a nemá běžící úlohu na pozadí;
-- repozitář vlákna (`origin`) má otevřené issue se štítkem `k práci` (stav „zadáno a připraveno“, vylučuje `čeká na uživatele`,
-  `pozastaveno`, `rozpracováno`; `global/podrobnosti/stitky.md`).
+- vlákno je koordinátor: nemá rodiče, nespustil ho Loop a založilo aspoň dvě pod-vlákna s názvem `#<č> …` (formát skillu `koordinator`);
+- žádné jeho pod-vlákno neběží (běžící dítě ho po doběhnutí samo vzbudí), nemá běžící úlohu na pozadí a nečeká mu zpráva od uživatele;
+- repozitář vlákna (`origin`) má otevřené issue se štítkem `k práci` (stav „zadáno a připraveno“; má-li issue omylem i jiný stavový štítek, nepočítá se;
+  `global/podrobnosti/stitky.md`).
 Podruhé v témže tahu (`stop_hook_active`) pustí, aby se nezacyklil; při jakékoli chybě pustí. Hranice a strop souběhu z `KOORDINACE.md`
 hook nezná: koordinátor je ověří a když nic z ticketů vzít nesmí, napíše v ⏳ přesně čím (pokyn v textu důvodu).
 Test: python -I tests/test_koordinator.py
@@ -19,6 +19,9 @@ import shutil
 import subprocess
 import sys
 
+MIN_DETI = 2  # tolik pod-vláken `#<č> …` musí vlákno založit, aby bylo koordinátor (jednorázové delegování z běžného vlákna nestačí)
+DETE = re.compile(r"#\d+\b")
+JINY_STAV = {"rozpracováno", "čeká na uživatele", "čeká na zákazníka", "čeká na termín", "pozastaveno", "stálé", "myšlenka"}
 BEZI = ("pending", "starting", "active", "stopping")  # stavy vlákna (`room-cli thread list --status`), kdy dítě pracuje
 STITEK = "k práci"
 LIMIT_TICKETU = 5  # tolik ticketů se vypíše do důvodu
@@ -53,26 +56,32 @@ def pust(prikaz, cwd=None):
                 os.killpg(proces.pid, 9)
         except (OSError, subprocess.TimeoutExpired):
             pass
+        try:
+            proces.kill()
+        except OSError:
+            pass
         return None
     return vystup.decode("utf-8", "replace") if proces.returncode == 0 else None
 
 
 def volne_vlakno(vlakno_id, room_cli=pust):
-    """Je vlákno koordinátor, kterému nic neběží? Koordinátor nemá rodiče a založil aspoň jedno pod-vlákno s názvem `#<č> …`
-    (formát skillu `koordinator`; review a ověření UI se jmenují jinak, takže obyčejné vlákno s reviewerem koordinátor není).
-    Běžící dítě ho po doběhnutí samo vzbudí. Neznámý stav nebo chyba = False (nenaléhat)."""
+    """Je vlákno koordinátor, kterému nic neběží? Koordinátor nemá rodiče, nespustil ho Loop a založil aspoň MIN_DETI pod-vláken
+    s názvem `#<č> …` (formát skillu `koordinator`; review a ověření UI se jmenují jinak, jednorázové delegování z běžného
+    vlákna nestačí). Běžící dítě ho po doběhnutí samo vzbudí. Neznámý stav nebo chyba = False (nenaléhat).
+    Nejdřív levná kontrola dětí, `thread show` (bez dotazu na PR) jen pro kandidáta."""
     deti = room_cli(["room-cli", "thread", "list", "--parent-thread", vlakno_id, "--include-archived", "--json", "--all"])
-    sam = room_cli(["room-cli", "thread", "show", vlakno_id, "--json"])
-    if deti is None or sam is None:
-        return False
     try:
-        deti = json.loads(deti)
-        vlakno = json.loads(sam)["thread"]
-        if vlakno.get("parentThreadId") or not any(str(d.get("title", "")).startswith("#") for d in deti):
+        deti = json.loads(deti) if deti is not None else []
+        if sum(bool(DETE.match(str(d.get("title", "")))) for d in deti) < MIN_DETI:
             return False
         if any(d.get("status") in BEZI and not d.get("archivedAt") for d in deti):
             return False
-        return not any(vlakno.get(k) for k in ("activeBackgroundAgentCount", "activeBackgroundCommandCount", "activeWorkflowCount"))
+        sam = room_cli(["room-cli", "thread", "show", vlakno_id, "--no-pr", "--json"])
+        vlakno = json.loads(sam)["thread"] if sam is not None else {"parentThreadId": "?"}
+        if vlakno.get("parentThreadId") or vlakno.get("originPluginId") == "automations":
+            return False
+        return not any(vlakno.get(k) for k in ("activeBackgroundAgentCount", "activeBackgroundCommandCount", "activeWorkflowCount",
+                                                 "queuedMessageCount", "dispatchingMessageCount"))
     except (ValueError, KeyError, TypeError, AttributeError):
         return False
 
@@ -85,12 +94,12 @@ def repozitar(cwd):
 
 
 def pripravene(repo):
-    """Otevřená issues se štítkem `k práci` jako (číslo, název), v pořadí práce (`naléhavé`, `priorita`, pak nejnižší číslo; stitky.md);
-    při chybě None."""
+    """Otevřená issues se štítkem `k práci` (bez jiného stavového štítku) jako (číslo, název), v pořadí práce (`naléhavé`,
+    `priorita`, pak nejnižší číslo; stitky.md); při chybě None."""
     vystup = pust(["gh", "issue", "list", "-R", repo, "--state", "open", "--label", STITEK, "--json", "number,title,labels", "-L", "50"])
     try:
-        issues = json.loads(vystup)
-        poradi = lambda i: ({"naléhavé": 0, "priorita": 1}.get(next((l["name"] for l in i["labels"] if l["name"] in ("naléhavé", "priorita")), ""), 2), i["number"])
+        issues = [i for i in json.loads(vystup) if not JINY_STAV & {l["name"] for l in i["labels"]}]
+        poradi = lambda i: (min([{"naléhavé": 0, "priorita": 1}.get(l["name"], 2) for l in i["labels"]] or [2]), i["number"])
         return [(i["number"], i["title"]) for i in sorted(issues, key=poradi)]
     except (ValueError, KeyError, TypeError):
         return None
