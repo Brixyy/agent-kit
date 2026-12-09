@@ -107,6 +107,9 @@ pripady = [
                                                               + KARTA})),
     ("věta s odkazem uprostřed se počítá jako text", blokuje({"last_assistant_message": ("Viz [soubor](<C:/a.md>) a dál. " * 8)
                                                             + "\n\n" + KARTA})),
+    ("odkazy na vlákna nad kartou se nepočítají (#262)", pusti({"last_assistant_message": "Hotovo.\n" + "\n".join(
+        f"↗ @thread:thr_abcdefgh{i}" for i in range(12)) + "\n" + KARTA})),
+    ("text za odkazem na vlákno se počítá", blokuje({"last_assistant_message": "↗ @thread:thr_a " + "Podrobnost. " * 25 + "\n" + KARTA})),
     ("krátká věta nad kartou projde", pusti({"last_assistant_message": "Hotovo.\n\n" + KARTA})),
     ("prostý text nad kartou se vrátí i v kratší zprávě", blokuje({"last_assistant_message": "Podrobnost. " * 25 + "\n\n" + KARTA})),
     ("jiný vizuál než karta nenahradí tabulku", blokuje({"last_assistant_message": DLOUHY + "\n\n" + KARTA.replace("karty/", "navrhy/")})),
