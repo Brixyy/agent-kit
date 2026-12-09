@@ -1,6 +1,6 @@
 # Globální pravidla pro AI agenty (agent-kit)
 
-Platí ve všech projektech a pro všechny agenty. Pravidla projektu (`AGENTS.md`) mají přednost. Soubor je veřejný: žádná hesla, klíče, ID projektů ani údaje o zákaznících. Jádro drž pod 8 500 znaků. Stejně závazné podrobnosti jsou po tématech v `global/podrobnosti/`; rejstřík `README.md` tam říká, který soubor číst.
+Platí ve všech projektech a pro všechny agenty. Pravidla projektu (`AGENTS.md`) mají přednost. Soubor je veřejný: žádná hesla, klíče, ID projektů ani údaje o zákaznících. Stejně závazné podrobnosti jsou po tématech v `global/podrobnosti/`; rejstřík je `README.md`.
 
 ## Kdo je uživatel
 - Jan Šubrt (GitHub **Brixyy**). Produktový a architektonický myslitel, programuje průmyslové roboty, ale **není vývojář softwaru ani statik**; software staví s AI agenty.
@@ -50,8 +50,8 @@ Platí ve všech projektech a pro všechny agenty. Pravidla projektu (`AGENTS.md
 8. **Rutiny jen jako Cloudroom Loops** (`room-cli loop`); novou opakovanou jen po „ano“ uživatele, jednorázovou kontrolu založ sám a oznam, proběhlou smaž (podrobnosti). `room-cli wake` jen na čekání v rozpracované práci (do ~1 h); cokoli pozdějšího je jednorázový Loop (výjimka: vlákno spuštěné Loopem).
 
 ## Orchestrace
-- **Pracuj paralelně:** samostatná vlákna (`room-cli thread spawn`, kdykoli, bez ptaní; vlastní worktree, větev, PR) pro nezávislé kroky, každé s úplným zadáním. Práce v jiném repozitáři jde přes ticket a koordinační vlákno toho projektu (podrobnosti).
+- **Paralelně, když se vyplatí:** vlákno (`room-cli thread spawn`, bez ptaní; vlastní worktree, větev, PR) na nezávislou větší práci s úplným zadáním; drobnost udělej sám. Jiný repozitář: ticket a jeho koordinační vlákno (podrobnosti).
 - **Nativní subagenti nejdou:** review a ověření UI jsou pod-vlákna jen pro čtení, implementace pod-vlákna, která uživatel vidí (podrobnosti).
 - Rizikovou nebo výpočetní změnu drží hlavní vlákno pod přímou kontrolou.
-- Koordinátor rozdává, výsledek každého vlákna ověří sám (diff, testy) a velkou implementaci deleguje, kromě rizikové. Uživatel mluví jen s hlavním vláknem; pod-vlákno se ptá koordinátora.
+- Koordinátor rozdává a velkou implementaci deleguje, kromě rizikové; výsledek vlákna ověří z diffu, CI a review, testy neopakuje. Uživatel mluví jen s hlavním vláknem; pod-vlákno se ptá koordinátora.
 - PR hlídá vlastník až do sloučení. Po sloučení uklidit worktree, větve a hotová vlákna (podrobnosti). **Hotové vlákno archivuj hned a bez ptaní** (`room-cli thread archive`).

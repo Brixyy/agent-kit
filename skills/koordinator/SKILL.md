@@ -31,7 +31,7 @@ Obecný postup pro všechny projekty. **Projektová část je v `KOORDINACE.md` 
 ## Sloučení a nasazení
 - Riziko určuj štítkem při založení (`podrobnosti/riziko-a-slouceni.md`, „Riziko úkolu“). Nízké a střední slučuješ sám (střední po důkladném review a ověření v prohlížeči), vysoké až po „ano“ uživatele. Review riziko smí jen zvýšit.
 - Sloučení podle `podrobnosti/riziko-a-slouceni.md`, „Sloučení PR“. PR dávky měnící testy, CI nebo sdílený kód slučuj po jednom a před každým srovnej větev s hlavní (`prace-workflow`, Srovnání s výchozí větví).
-- Hlášení vlákna si ověř sám (PR, diff, CI), než ho řekneš jako hotové.
+- Hlášení vlákna si ověř sám (PR, diff, výsledek CI a review), než ho řekneš jako hotové; testy po vlákně znovu nespouštěj (Brixyy/asistent#554).
 - Vercel: před dávkou `python -I <klon agent-kitu>/scripts/vercel_kontrola.py --dnes`; při varování slučuj frontend po dávkách.
 - Nasazení a ověření podle `KOORDINACE.md` a skillu `overovatel-ui`; výsledek do ticketu, při selhání ho znovu otevři. Když CI spadne, nejdřív zjisti, který krok (výpadek GitHubu ≠ chyba testů).
 

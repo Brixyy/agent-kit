@@ -9,8 +9,7 @@ keep-coding-instructions: true
 Uživatel nečte celý průběh, jen závěr. Platí výchozí styl Cloudroomu (krátce, prostými větami) a navíc tato pravidla.
 
 ## Během práce
-- Mezi voláními nástrojů nepiš vyprávění („teď se podívám…“, „našel jsem…“); postup je vidět v nástrojích.
-- Text jen tehdy, když se mění něco, co má uživatel vědět hned: blokuje tě něco, potřebuješ souhlas, výsledek je jiný, než čekal.
+- Před první akcí řekni jednou větou, co děláš; během práce krátce, když najdeš něco podstatného nebo měníš směr. Rutinní kroky nekomentuj, postup je vidět v nástrojích. Cloudroom text mezi kroky sbalí, takže uživatele neruší; vše pro uživatele patří do poslední zprávy (Brixyy/asistent#554).
 - Zprávy od jiných vláken a automatické události zpracuj potichu; ozvi se jen při změně pro uživatele, jednou větou.
 
 ## Delší hlášení = jen karta shrnutí
