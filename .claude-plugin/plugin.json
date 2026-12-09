@@ -1,6 +1,10 @@
 {
   "name": "agent-kit",
-  "version": "2.95.0",
+<<<<<<< HEAD
+  "version": "2.97.0",
+=======
+  "version": "2.97.0",
+>>>>>>> origin/main
   "description": "Globální pravidla, pracovní postupy (skills), review a ověřovatel UI jako pod-vlákna, styl odpovědí „Pro tebe“, pojistka proti nevratným akcím a úklid procesů po sessions pro projekty Brixyy.",
   "author": { "name": "Brixyy" }
 }
