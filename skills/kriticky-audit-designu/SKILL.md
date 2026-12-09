@@ -14,13 +14,16 @@ Souvisí: skill `audit` (oblast 8. UI se odkazuje sem), `overovatel-ui` (ověře
 1. **Adresa:** běžící aplikace, kterou uvidí uživatel: produkce, nebo místní server, který spustíš sám (ne náhled Vercelu). Zjisti, jak se přihlásit: přihlášení v Chrome uživatele, jinak testovací účet projektu (seed, fixtures, příklad konfigurace); hesla nikam nepiš.
 2. **Obrazovky:** sestav úplný seznam z kódu (routy, okna, kroky průvodců, dialogy, nabídky, stavy načítání, prázdna a chyby) a z `DESIGN.md`; do zadání je dej jako seznam. Co se nesmí mačkat (ukládání, odesílání, spouštění výpočtu, exporty, platby), napiš výslovně.
 3. **Podklady:** cesty k `DESIGN.md`, sdílenému design systému (u napojeného projektu Brixyy/design, třeba `node_modules/@brixyy/design`), hlavnímu souboru stylů, schváleným maketám a globálním pravidlům `global/podrobnosti/vzhled-a-ladeni.md` (agent-kit); vkus uživatele je ve výtahu `pamet/pro-agenty.md` (Brixyy/asistent), část Vkus v UI.
-4. **Předchozí audit designu:** `gh issue list --label audit-projektu --state all --search "Audit designu in:title"`, nejnovější; z něj cesta ke složce s `kritika.md`. Když není, napiš do zadání „první audit“. Jen cestu, ne jeho závěry (kritika naslepo).
-5. Zadání (sekce Zadání níže, doplněná o body 1–4, popis aplikace a jejího uživatele jednou až dvěma větami) ulož do souboru v `$ROOM_THREAD_STORAGE` a spusť **Local** pod-vlákno (jen tam je prohlížeč uživatele s přihlášením; posudek vkusu potřebuje nejsilnější model):
+4. **Předchozí audit designu:** `gh issue list --state all --search "Audit designu in:title"`, nejnovější; z něj cesta ke složce s `kritika.md`. Když není, napiš do zadání „první audit“. Jen cestu, ne jeho závěry (kritika naslepo).
+5. Zadání (sekce Zadání níže, doplněná o body 1–4, popis aplikace a jejího uživatele jednou až dvěma větami) ulož do souboru v `$ROOM_THREAD_STORAGE` a spusť **Local** pod-vlákno (jen tam je prohlížeč uživatele s přihlášením):
    ```
-   room-cli thread spawn --parent-self --project "$ROOM_PROJECT_ID" --machine local --provider claude-code --model "claude-opus-5-5[1m]" --reasoning-level high --title "Audit designu" --prompt-file <soubor>
+   room-cli thread spawn --parent-self --project "$ROOM_PROJECT_ID" --machine local <provider, model a úsilí> --title "Audit designu" --prompt-file <soubor>
    ```
+   Provider, model, úsilí i zálohu určuje jediné místo: `global/podrobnosti/orchestrace.md`, Volba modelů, řádek „Review a další kontroly s druhým pohledem“ (druhý model, který UI nestavěl). Když zvolený model nejde, použij zálohu z téhož řádku a napiš to do výsledku.
    Spawn nemá režim jen pro čtení, „nic neměň“ drží text zadání. Ukonči tah, Cloudroom tě vzbudí (běh odhadem 1–2 h).
-6. **Po doběhnutí:** přečti celý `room-cli thread output <id>` a ověř, že soubory existují. Založ souhrnné issue „Audit designu RRRR-MM-DD“ se štítkem `audit-projektu`: celkové skóre a trend, top 3 změny, kontrola předchozího auditu, cesta ke složce. Návrhy změn pravidel nezapisuj sám: pro každé ze tří míst (`DESIGN.md` projektu, Brixyy/design, `vzhled-a-ladeni.md` v agent-kitu) jeden ticket se štítkem `čeká na uživatele`. Vlákno archivuj.
+6. **Po doběhnutí:** přečti celý `room-cli thread output <id>`, ověř, že soubory existují, makety zkopíruj do svého `$ROOM_THREAD_STORAGE` a zastav místní server, pokud jsi ho spustil. Pak vlákno archivuj.
+   - **Souhrnné issue** „Audit designu RRRR-MM-DD“ v repu projektu **bez štítku** (štítek `audit-projektu` patří jen skillu `audit`; souhrn se pozná podle názvu) a hned ho zavři: celkové skóre a trend, top 3 změny, kontrola předchozího auditu, cesta ke složce.
+   - **Návrhy změn pravidel** nezapisuj sám, jen tam, kde audit nějaké navrhl, a nejdřív zkontroluj otevřená issues a PR cílového repa (duplicity): `DESIGN.md` projektu a Brixyy/design → ticket se štítky `čeká na uživatele` a `riziko: …` a otázkou pro uživatele; globální `vzhled-a-ladeni.md` → skill `poznamka` (změna globálních pravidel jde přes asistenta), jen obecné znění bez údajů projektu a zákazníka (agent-kit je veřejný).
 7. **Uživateli** podle stylu „Pro tebe“: nad kartu makety 1–3 jako obrázky (zkopírované do `$ROOM_THREAD_STORAGE`) a odkazy `📄` na `kritika.md` a `skore.md`; v kartě celkové skóre, 3 hlavní změny a co čeká na jeho rozhodnutí (které změny a pravidla přijmout). Rozhodnutí pak po jednom klikací otázkou, až v další odpovědi bez obrázků.
 
 ## Zadání
@@ -32,7 +35,7 @@ Dostaneš: adresu a přihlášení, popis aplikace a uživatele, seznam obrazove
 
 Postup:
 1. Prohlížeč: skill `browser-harness`, jen vlastní nová karta v Chrome uživatele (kvůli přihlášení); samostatný prohlížeč spouštěj jen s vlastním `--user-data-dir`. Na konci své karty zavři. Počítač 1718 × 1300 a telefon 390 × 844 (`Emulation.setDeviceMetricsOverride`). Když prohlížeč nejde použít, skonči a napiš to.
-2. **Kritika naslepo:** nejdřív projdi všechny zadané obrazovky na počítači i telefonu, pořiď snímky `NN-obrazovka.png` a dej skóre. Teprve potom otevři předchozí audit a `DESIGN.md` porovnej s tím, co vidíš.
+2. **Kritika naslepo:** nejdřív projdi všechny zadané obrazovky na počítači i telefonu, pořiď snímky `NN-obrazovka.png` a dej skóre (kritérium 6 zatím jen podle konzistence mezi obrazovkami). Teprve potom otevři `DESIGN.md` a makety, doplň kritérium 6 o soulad s nimi a nakonec otevři předchozí audit.
 3. Kontrast počítej z vypočtených barev (`getComputedStyle`) podle WCAG, ne od oka.
 4. Nepřihlášenou nebo nedostupnou obrazovku zapiš jako „neověřeno“ s důvodem, nevynechávej ji potichu.
 
