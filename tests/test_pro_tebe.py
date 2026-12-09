@@ -137,6 +137,14 @@ pripady = [
     ("Na tobě „nic“ projde", pusti({"last_assistant_message": karta_s("")}, uloziste=ULOZISTE)),
     ("posouzení v náhradní tabulce bez odkazu se vrátí", blokuje({"last_assistant_message": KOD_BEZ + "\n\n"
                                                                 + TABULKA.replace("schval PR", "zkontroluj výstup")})),
+    ("krátká náhradní tabulka s posouzením bez odkazu se vrátí", blokuje({"last_assistant_message": TABULKA.replace("schval PR", "Podívej se na PDF a napiš připomínky.")})),
+    ("krátká náhradní tabulka s odkazem projde", pusti({"last_assistant_message": "📄 [a.pdf](<C:/a.pdf>)\n\n" + TABULKA.replace("schval PR", "Podívej se na PDF.")})),
+    ("„K posouzení“ se pozná", blokuje({"last_assistant_message": karta_s("K posouzení: nové PDF.")}, uloziste=ULOZISTE)),
+    ("„Čekám na kontrolu“ se pozná", blokuje({"last_assistant_message": karta_s("Čekám na kontrolu PDF.")}, uloziste=ULOZISTE)),
+    ("znak | v Na tobě v tabulce text neořízne", blokuje({"last_assistant_message": TABULKA.replace("schval PR", "A \\| podívej se na PDF")})),
+    ("dlouhá adresa nad kartou se nepočítá jako text", pusti({"last_assistant_message": "https://example.com/" + "a" * 230 + "\n\n"
+                                                          + karta_s("Zkontroluj stránku.")}, uloziste=ULOZISTE)),
+    ("prázdný odkaz na soubor důkazem není", blokuje({"last_assistant_message": "📄 [soubor]()\n\n" + karta_s("Posuď PDF.")}, uloziste=ULOZISTE)),
     ("posouzení v náhradní tabulce s odkazem projde", pusti({"last_assistant_message": KOD_BEZ + "\n📄 [a.pdf](<C:/a.pdf>)\n\n"
                                                             + TABULKA.replace("schval PR", "zkontroluj výstup")})),
     ("krátká věta nad kartou projde", pusti({"last_assistant_message": "Hotovo.\n\n" + KARTA})),

@@ -21,6 +21,7 @@ import sys
 # Řádek jen s odkazem na soubor nebo složku (`📄 [název](<C:/…>)`, i v odrážce) se do textu nad kartou nepočítá:
 # odkazy musí být v poslední zprávě, jinak je Cloudroom sbalí a nejdou kliknout (uživatel 5. 12. 2026).
 VLAKNO = re.compile(r"^↗\s*@thread:thr_[A-Za-z0-9_-]+$")  # odkaz na vlákno, který karta.py vypíše nad kartu (#262)
+ADRESA = re.compile(r"^(?:[-*+]|\d+\.)?\s*<?https?://\S+>?\s*$")  # řádek jen s adresou se do textu nad kartou nepočítá
 ODKAZ = re.compile(r"^(?:[-*+]|\d+\.)?\s*(?:📄|📁)\s*\[[^\]]{1,120}\]\((?:<[^>]*>|[^)\s]*)\)\s*$")
 
 LIMIT = 500  # kratší odpověď (krátká otázka, potvrzení) tabulku na konci nepotřebuje
@@ -30,8 +31,8 @@ BUNKA_VYSLEDEK = 500  # ✅ Výsledek nese celou odpověď: až 3 krátké body 
 NAD = 200  # nejvýš tolik znaků prostého textu nad tabulkou (jedna krátká věta); obrázky, vizuály a bloky kódu se nepočítají
 ZNAKY = ("✅", "👉", "💡", "⏳", "📦")  # 📦 Archivace vždy „ano/ne + proč“ (uživatel 3. 12. 2026: řádek často chyběl)
 # Co uživatel vidí, když má něco posoudit: obrázek, vizuál, odkaz na soubor či složku, adresa, blok draft (#514).
-DOKAZ = re.compile(r"!\[[^\]\n]*\]\(\s*[^)\s]|::inline-vis\{|(?:📄|📁)\s*\[[^\]\n]+\]\(|https?://\S|```draft")
-POSUDEK = re.compile(r"posu[dď]|posoud|připomín|zkontrol|podívej|podívat|prohlédn|ohodno[ťt]|okomentuj|vyzkouš", re.I)
+DOKAZ = re.compile(r"!\[[^\]\n]*\]\(\s*[^)\s]|::inline-vis\{|(?:📄|📁)\s*\[[^\]\n]+\]\(\s*[^)\s]|https?://\S|```draft")
+POSUDEK = re.compile(r"posu[dď]|posou[dz]|připomín|kontrol|podívej|podívat|prohlédn|ohodno[ťt]|okomentuj|vyzkouš", re.I)
 KARTA = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "scripts", "karta.py"))
 STYL = "agent-kit:Pro tebe"  # hodnota outputStyle; jinde (cloudové rutiny, jiný styl) hook nic nevynucuje
 
@@ -132,7 +133,7 @@ def text_nad(text):
             if r.startswith(plot) and r.strip(plot[0]) == "":
                 plot = None
             continue
-        if not r or r.startswith(("|", "![", "::", "<")) or ODKAZ.match(r) or VLAKNO.match(r):
+        if not r or r.startswith(("|", "![", "::", "<")) or ODKAZ.match(r) or VLAKNO.match(r) or ADRESA.match(r):
             continue
         delka += len(r)
     return delka
@@ -153,10 +154,10 @@ def na_tobe(zprava):
                 nalez = None
             hodnota = html.unescape(nalez.group(1)) if nalez else ""
     else:
-        for r in radky:
+        for r in radky[-KONEC:]:
             bunky = [b.strip() for b in r.strip("|").split("|")]
             if r.startswith("|") and len(bunky) > 1 and bunky[0].lstrip("* ").startswith("👉"):
-                hodnota = bunky[1]
+                hodnota = "|".join(bunky[1:])
     return "" if hodnota.strip().lower() == "nic" else hodnota
 
 
@@ -182,8 +183,9 @@ def rozhodni(vstup, styl=None):
         return {"decision": "block", "reason": duvod} if duvod else None
     if 'file="karty/' in zprava.rstrip().rsplit("\n", 1)[-1]:  # řádek karty bez souboru: napsaný ručně, ne skriptem
         return {"decision": "block", "reason": DUVOD}
-    if len(zprava) < LIMIT:
-        return None
+    if len(zprava) < LIMIT:  # krátká odpověď tabulku nepotřebuje, ale má-li ji, žádost o posouzení se kontroluje i tak
+        duvod = chybi_podklad(zprava) if any(r.strip().startswith("|") for r in zprava.splitlines()[-KONEC - 3:]) else None
+        return {"decision": "block", "reason": duvod} if duvod else None
     if not ma_ramecek(zprava):
         return {"decision": "block", "reason": DUVOD}
     if dlouha_bunka(zprava):
