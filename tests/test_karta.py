@@ -45,7 +45,7 @@ with open(os.path.join(falesne, "room-cli"), "w", newline="\n") as f:
     f.write(f'#!/bin/sh\nexec "{sys.executable}" -I "$(dirname "$0")/falesny_room.py" "$@"\n')
 os.chmod(os.path.join(falesne, "room-cli"), 0o755)
 _, vystup_v = spust({"vysledek": "x", "dela_dal": "Koordinátor @thread:thr_znam rozhodne", "body": ["a @thread:thr_nic"],
-                     "archivace": "ne: x"}, slozka, falesne + os.pathsep + os.environ.get("SYSTEMROOT", "") + "\\System32")
+                     "archivace": "ne: x"}, slozka, falesne + os.pathsep + os.environ.get("PATH", ""))
 radky_v = vystup_v.splitlines()
 obsah_v = open(os.path.join(slozka, *radky_v[-1].split('file="')[-1].rstrip('"}').split("/")), encoding="utf-8").read()
 
