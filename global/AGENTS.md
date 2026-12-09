@@ -50,7 +50,7 @@ Platí ve všech projektech a pro všechny agenty. Pravidla projektu (`AGENTS.md
 8. **Rutiny jen jako Cloudroom Loops** (`room-cli loop`); novou opakovanou jen po „ano“ uživatele, jednorázovou kontrolu založ sám a oznam, proběhlou smaž (podrobnosti). `room-cli wake` jen na čekání v rozpracované práci (do ~1 h); cokoli pozdějšího je jednorázový Loop (výjimka: vlákno spuštěné Loopem).
 
 ## Orchestrace
-- **Pracuj paralelně:** samostatná vlákna (`room-cli thread spawn`, kdykoli, bez ptaní; vlastní worktree, větev, PR) pro nezávislé kroky, každé s úplným zadáním. Práce v jiném repozitáři jde přes ticket a koordinační vlákno toho projektu (podrobnosti).
+- **Paralelně, když se vyplatí:** vlákno (`room-cli thread spawn`, bez ptaní; vlastní worktree, větev, PR) na nezávislou větší práci s úplným zadáním; drobnost udělej sám. Práce v jiném repozitáři jde přes ticket a koordinační vlákno projektu (podrobnosti).
 - **Nativní subagenti nejdou:** review a ověření UI jsou pod-vlákna jen pro čtení, implementace pod-vlákna, která uživatel vidí (podrobnosti).
 - Rizikovou nebo výpočetní změnu drží hlavní vlákno pod přímou kontrolou.
 - Koordinátor rozdává, výsledek každého vlákna ověří sám (diff, testy) a velkou implementaci deleguje, kromě rizikové. Uživatel mluví jen s hlavním vláknem; pod-vlákno se ptá koordinátora.
