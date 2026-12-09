@@ -397,6 +397,29 @@ over("prázdná složka s neuzavřeným vláknem zůstala", os.path.isdir(os.pat
 over("složka se souborem a .spare zůstaly", os.path.isfile(os.path.join(koren, "thr_ccc-1", "repo", "soubor.txt"))
      and os.path.isdir(os.path.join(koren, ".spare-1")))
 
+# Složku drží jiný proces (WinError 32): ponechat bez chyby; jiná chyba mazání je chyba.
+for jmeno in ("thr_eee-1", "thr_fff-1"):
+    os.makedirs(os.path.join(koren, jmeno, "repo"))
+vlakna = [{"id": "thr_eee", "archivedAt": 1}, {"id": "thr_fff", "archivedAt": 1}]
+puvodni_rmdir = u.os.rmdir
+
+
+def zamceno(cesta):
+    e = PermissionError(13, "Proces nemá přístup k souboru", cesta)
+    e.winerror = 32 if "thr_eee" in cesta else None
+    raise e
+
+
+u.os.rmdir = zamceno
+try:
+    v = u.slozky_cloudroomu(True, vlakna)
+finally:
+    u.os.rmdir = puvodni_rmdir
+akce = {r_[1]: r_[2] for r_ in v.radky}
+over("složka držená jiným procesem: ponechána bez chyby",
+     akce.get("thr_eee-1") == "nechat" and not any("thr_eee" in c for c in v.chyby))
+over("jiná chyba mazání složky zůstává chybou", akce.get("thr_fff-1") == "chyba" and any("thr_fff" in c for c in v.chyby))
+
 # --- main: argumenty a návratový kód ---
 with contextlib.redirect_stderr(io.StringIO()):
     over("neznámý přepínač → 2", u.main(["--smaz"]) == 2)
