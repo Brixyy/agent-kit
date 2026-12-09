@@ -12,8 +12,10 @@ DATA = {"vysledek": "Pole <b> je hotové", "body": ["a", "b", "c", "d"], "na_tob
         "postup": [{"nazev": "Návrh", "stav": "ok"}, {"nazev": "Testy", "stav": "bezi"}, {"nazev": "Zapnutí", "stav": "xx"}]}
 
 
-def spust(data, slozka):
+def spust(data, slozka, cesta=None):
     env = {k: v for k, v in os.environ.items() if k != "ROOM_THREAD_STORAGE"}
+    if cesta:
+        env["PATH"] = cesta
     if slozka:
         env["ROOM_THREAD_STORAGE"] = slozka
     p = subprocess.run([sys.executable, "-I", SKRIPT], input=json.dumps(data, ensure_ascii=False), capture_output=True,
@@ -33,7 +35,26 @@ obsah_c = open(os.path.join(slozka, *ceka.split('file="')[-1].rstrip('"}').split
 _, tab_nl = spust({"vysledek": "a\nb", "archivace": "ne: x"}, None)
 obsah_h = open(os.path.join(slozka, *hotovo.split('file="')[-1].rstrip('"}').split("/")), encoding="utf-8").read()
 
+# náhradní room-cli: vlákno thr_znam má název, ostatní neexistují
+falesne = tempfile.mkdtemp()
+with open(os.path.join(falesne, "falesny_room.py"), "w", encoding="utf-8") as f:
+    f.write("import json,sys\nprint(json.dumps({'thread': {'title': 'Denní stav projektu'}}) if 'thr_znam' in sys.argv else '')\n")
+with open(os.path.join(falesne, "room-cli.cmd"), "w") as f:
+    f.write(f'@"{sys.executable}" -I "%~dp0falesny_room.py" %*\r\n')
+with open(os.path.join(falesne, "room-cli"), "w", newline="\n") as f:
+    f.write(f'#!/bin/sh\nexec "{sys.executable}" -I "$(dirname "$0")/falesny_room.py" "$@"\n')
+os.chmod(os.path.join(falesne, "room-cli"), 0o755)
+_, vystup_v = spust({"vysledek": "x", "dela_dal": "Koordinátor @thread:thr_znam rozhodne", "body": ["a @thread:thr_nic"],
+                     "archivace": "ne: x"}, slozka, falesne + os.pathsep + os.environ.get("SYSTEMROOT", "") + "\\System32")
+radky_v = vystup_v.splitlines()
+obsah_v = open(os.path.join(slozka, *radky_v[-1].split('file="')[-1].rstrip('"}').split("/")), encoding="utf-8").read()
+
 pripady = [
+    ("vlákno: v kartě název místo čísla", "Koordinátor „Denní stav projektu“ rozhodne" in obsah_v and "thr_znam" not in obsah_v),
+    ("vlákno: nad kartou klikací odkazy, karta poslední", radky_v[:2] == ["↗ @thread:thr_znam", "↗ @thread:thr_nic"]
+     and radky_v[-1].startswith("::inline-vis{")),
+    ("vlákno bez názvu zůstane jako odkaz", "a @thread:thr_nic" in obsah_v),
+    ("bez odkazu na vlákno jen řádek karty", len(vystup.splitlines()) == 1),
     ("vypíše řádek ::inline-vis se souborem v karty/", kod == 0 and soubor.startswith("karty/karta-")),
     ("stav se odvodí: něco na tobě → Čeká na tebe", "Čeká na tebe" in obsah),
     ("text se escapuje", "Pole &lt;b&gt; je" in obsah and "Pole <b>" not in obsah),
