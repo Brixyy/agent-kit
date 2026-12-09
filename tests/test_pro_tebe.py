@@ -145,6 +145,20 @@ pripady = [
     ("dlouhá adresa nad kartou se nepočítá jako text", pusti({"last_assistant_message": "https://example.com/" + "a" * 230 + "\n\n"
                                                           + karta_s("Zkontroluj stránku.")}, uloziste=ULOZISTE)),
     ("prázdný odkaz na soubor důkazem není", blokuje({"last_assistant_message": "📄 [soubor]()\n\n" + karta_s("Posuď PDF.")}, uloziste=ULOZISTE)),
+    # Brixyy/asistent#509: písmena variant jen s obrázkem nebo vizuálem nad kartou
+    ("„napiš A, B nebo C“ bez obrázku se vrátí", blokuje({"last_assistant_message": karta_s("Vyber variantu: napiš A, B nebo C")}, uloziste=ULOZISTE)),
+    ("„A nebo B“ bez obrázku se vrátí", blokuje({"last_assistant_message": karta_s("Která je lepší, A nebo B?")}, uloziste=ULOZISTE)),
+    ("písmena s obrázkem projdou", pusti({"last_assistant_message": "![varianty](<C:/a/varianty.png>)\n\n"
+                                          + karta_s("Vyber variantu: napiš A, B nebo C")}, uloziste=ULOZISTE)),
+    ("písmena s vizuálem projdou", pusti({"last_assistant_message": '::inline-vis{source="thread-storage" file="navrhy/a.html"}\n\n'
+                                          + karta_s("Vyber variantu: napiš A, B nebo C")}, uloziste=ULOZISTE)),
+    ("písmena s odkazem na soubor nestačí", blokuje({"last_assistant_message": "📄 [a.pdf](<C:/a.pdf>)\n\n"
+                                                    + karta_s("Vyber variantu: napiš A nebo B")}, uloziste=ULOZISTE)),
+    ("„Napiš A“ s velkým N se pozná", blokuje({"last_assistant_message": karta_s("Napiš A, případně B.")}, uloziste=ULOZISTE)),
+    ("tvar „A/B/C“ se pozná", blokuje({"last_assistant_message": karta_s("Vyber variantu A/B/C.")}, uloziste=ULOZISTE)),
+    ("„A/B test“ není volba variant", pusti({"last_assistant_message": karta_s("Spusť A/B test.")}, uloziste=ULOZISTE)),
+    ("spojka „a“ není písmeno varianty", pusti({"last_assistant_message": karta_s("Odpověz na otázku a potvrď.")}, uloziste=ULOZISTE)),
+    ("písmena v náhradní tabulce bez obrázku se vrátí", blokuje({"last_assistant_message": TABULKA.replace("schval PR", "napiš A, B nebo C")})),
     ("posouzení v náhradní tabulce s odkazem projde", pusti({"last_assistant_message": KOD_BEZ + "\n📄 [a.pdf](<C:/a.pdf>)\n\n"
                                                             + TABULKA.replace("schval PR", "zkontroluj výstup")})),
     ("krátká věta nad kartou projde", pusti({"last_assistant_message": "Hotovo.\n\n" + KARTA})),

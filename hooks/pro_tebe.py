@@ -8,6 +8,8 @@ aby tabulku na konci doplnil (bez opakování podrobností). Zpráva začínají
 Uživatel 5. 12. 2026 (Brixyy/agent-kit#224): karta místo tabulky; tabulka zůstává náhradou mimo Cloudroom.
 Uživatel 5.–8. 12. 2026 (Brixyy/asistent#514): agent čeká na připomínky, ale nepošle odkaz na věc k posouzení; karta, jejíž
 Na tobě žádá posouzení, musí mít nad sebou obrázek, vizuál, odkaz na soubor nebo složku, adresu nebo blok draft.
+Uživatel 7. 12. 2026 (Brixyy/asistent#509: „Nikdy nevidím jako A, B nebo C. Nevím, co tím přesně myslíš.“): Na tobě s písmeny
+variant (A, B nebo C) smí být jen s obrázkem nebo vizuálem nad kartou; jinak patří volba do klikací otázky.
 Podruhé (stop_hook_active) už pustí, aby se agent nezacyklil. Při jakékoli chybě pustí.
 Nastavení stylu se čte z CLAUDE_CONFIG_DIR (Cloudroom dává každému účtu vlastní složku), jinak z ~/.claude.
 Test: python -I tests/test_pro_tebe.py
@@ -32,6 +34,8 @@ NAD = 200  # nejvýš tolik znaků prostého textu nad tabulkou (jedna krátká 
 ZNAKY = ("✅", "👉", "💡", "⏳", "📦")  # 📦 Archivace vždy „ano/ne + proč“ (uživatel 3. 12. 2026: řádek často chyběl)
 # Co uživatel vidí, když má něco posoudit: obrázek, vizuál, odkaz na soubor či složku, adresa, blok draft (#514).
 DOKAZ = re.compile(r"!\[[^\]\n]*\]\(\s*[^)\s]|::inline-vis\{|(?:📄|📁)\s*\[[^\]\n]+\]\(\s*[^)\s]|https?://\S|```draft")
+OBRAZ = re.compile(r"!\[[^\]\n]*\]\(\s*[^)\s]|::inline-vis\{")  # varianty se ukazují obrázkem nebo vizuálem (#509)
+PISMENA = re.compile(r"[Nn]apiš\s+[A-D]\b|(?<!\w)[A-D]\s*/\s*[A-D]\s*/\s*[A-D](?!\w)|(?<!\w)[A-D](?:\s*,\s*[A-D])*\s*(?:,|nebo|či)\s*[A-D](?!\w)")  # „A, B nebo C“
 POSUDEK = re.compile(r"posu[dď]|posou[dz]|připomín|kontrol|podívej|podívat|prohlédn|ohodno[ťt]|okomentuj|vyzkouš", re.I)
 KARTA = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "scripts", "karta.py"))
 STYL = "agent-kit:Pro tebe"  # hodnota outputStyle; jinde (cloudové rutiny, jiný styl) hook nic nevynucuje
@@ -60,6 +64,11 @@ DUVOD_ODKAZ = (
     "Na tobě žádá uživatele o posouzení, ale nad kartou není věc, kterou má posoudit (uživatel ji jinak nevidí a neví, na co "
     "reagovat, Brixyy/asistent#514). Napiš odpověď znovu: nad kartu vlož obrázek, vizuál nebo odkaz na aktuální verzi "
     "(`📄 [název](<C:/…>)`, adresa `https://…`) a kartu doplň znovu. Nic dalšího nedělej."
+)
+DUVOD_PISMENA = (
+    "Na tobě žádá o písmeno varianty (A, B, C), ale nad kartou není obrázek ani vizuál s variantami; písmena bez obrázku nic "
+    "neukazují (Brixyy/asistent#509). Buď nad kartu vlož obrázek nebo vizuál s variantami označenými velkým A, B, C, nebo "
+    "polož klikací otázku (`AskUserQuestion`) s volbami slovy. Nic dalšího nedělej."
 )
 
 
@@ -162,11 +171,15 @@ def na_tobe(zprava):
 
 
 def chybi_podklad(zprava):
-    """Důvod vrácení, když Na tobě žádá posouzení a nad kartou chybí, co uživatel posoudí (#514)."""
+    """Důvod vrácení, když Na tobě žádá posouzení nebo písmeno varianty a nad kartou chybí, co uživatel posoudí (#514, #509)."""
     pozadavek = na_tobe(zprava)
-    if not pozadavek or not POSUDEK.search(pozadavek):
+    if not pozadavek:
         return None
     nad = "\n".join(r for r in zprava.splitlines() if not r.lstrip().startswith("|") and 'file="karty/' not in r)
+    if PISMENA.search(pozadavek):
+        return None if OBRAZ.search(nad) else DUVOD_PISMENA
+    if not POSUDEK.search(pozadavek):
+        return None
     return None if DOKAZ.search(nad) else DUVOD_ODKAZ
 
 

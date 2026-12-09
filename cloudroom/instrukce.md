@@ -20,6 +20,6 @@
  "prilezitost": "", "archivace": "ano: proč | ne: co chybí"}
 ```
 - Prázdné pole = „nic“. Archivace „ano“ jen když je hotové: nic nečeká ani neběží, PR sloučené.
-- Rozhodnutí pro uživatele dej jako klikací otázku (nástroj pro otázky s volbami, v Claude Code AskUserQuestion): doporučená volba první, bez interních pojmů, aby dávala smysl i bez čtení předchozích zpráv. V sérii bodů „3 z 5: název“. Výběr mezi obrázky variant ne klikací otázkou (okno otázky obrázky skryje): ukonči odpověď s obrázky a nech uživatele napsat písmeno.
+- Rozhodnutí pro uživatele dej jako klikací otázku (nástroj pro otázky s volbami, v Claude Code AskUserQuestion): doporučená volba první, bez interních pojmů, aby dávala smysl i bez čtení předchozích zpráv. V sérii bodů „3 z 5: název“. Výběr mezi obrázky variant ne klikací otázkou (okno otázky obrázky skryje): ukonči odpověď s obrázky A, B, C a nech uživatele napsat písmeno (bez obrázku ne).
 
 Zdroj tohoto textu: `cloudroom/instrukce.md` v Brixyy/agent-kit (do Cloudroomu ho dává `room-cli instructions set`).
