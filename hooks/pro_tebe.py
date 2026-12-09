@@ -17,6 +17,7 @@ import sys
 
 # Řádek jen s odkazem na soubor nebo složku (`📄 [název](<C:/…>)`, i v odrážce) se do textu nad kartou nepočítá:
 # odkazy musí být v poslední zprávě, jinak je Cloudroom sbalí a nejdou kliknout (uživatel 5. 12. 2026).
+VLAKNO = re.compile(r"^↗\s*@thread:thr_[A-Za-z0-9_-]+$")  # odkaz na vlákno, který karta.py vypíše nad kartu (#262)
 ODKAZ = re.compile(r"^(?:[-*+]|\d+\.)?\s*(?:📄|📁)\s*\[[^\]]{1,120}\]\((?:<[^>]*>|[^)\s]*)\)\s*$")
 
 LIMIT = 500  # kratší odpověď (krátká otázka, potvrzení) tabulku na konci nepotřebuje
@@ -30,8 +31,8 @@ STYL = "agent-kit:Pro tebe"  # hodnota outputStyle; jinde (cloudové rutiny, jin
 
 POKYN_KARTA = (
     "Pošli data jako JSON na stdin skriptu `python -I \"" + KARTA.replace("\\", "/") + "\"` (pole vysledek, body, "
-    "na_tobe, dela_dal, prilezitost, archivace, postup; popis v hlavičce skriptu) a jeho výstup `::inline-vis{…}` "
-    "napiš jako poslední řádek odpovědi. "
+    "na_tobe, dela_dal, prilezitost, archivace, postup; popis v hlavičce skriptu) a celý jeho výstup (odkazy `↗ @thread:…` "
+    "a řádek `::inline-vis{…}`) napiš na konec odpovědi. "
 )
 DUVOD = (
     "Závěrečná zpráva nekončí kartou shrnutí. " + POKYN_KARTA + "Nad kartou nic neopakuj. Mimo Cloudroom (skript vypíše tabulku) "
@@ -119,7 +120,7 @@ def text_nad(text):
             if r.startswith(plot) and r.strip(plot[0]) == "":
                 plot = None
             continue
-        if not r or r.startswith(("|", "![", "::", "<")) or ODKAZ.match(r):
+        if not r or r.startswith(("|", "![", "::", "<")) or ODKAZ.match(r) or VLAKNO.match(r):
             continue
         delka += len(r)
     return delka
