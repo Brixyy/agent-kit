@@ -1,4 +1,4 @@
-"""Výstup oponenta jako PNG: python -I obrazek.py <vyplněná kopie vystup.html> <výstup.png>
+"""Výstup kritika jako PNG: python -I obrazek.py <vyplněná kopie vystup.html> <výstup.png>
 
 Headless Chrome s vlastním dočasným profilem, dva běhy: první zjistí výšku stránky (šablona ji zapíše
 do <title>), druhý ji vyfotí v šířce 540 px a dvojnásobném rozlišení. Funguje stejně z Bashe i PowerShellu
@@ -28,7 +28,7 @@ def vykresli(html, png):
     prohlizec = chrome()
     if os.path.exists(png):
         os.remove(png)  # starý obrázek nesmí projít jako nový, když Chrome selže
-    profil = tempfile.mkdtemp(prefix="oponent-")
+    profil = tempfile.mkdtemp(prefix="kritik-")
     url = pathlib.Path(html).resolve().as_uri()
     zaklad = [prohlizec, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--user-data-dir=" + profil]
     try:

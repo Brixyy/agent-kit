@@ -19,7 +19,7 @@ Pro uživatele (Brixyy) a AI agenty, kteří pro něj pracují: Claude Code, Ant
 4. Agent mi ukáže obrázek nebo soubor → ve vlákně ho vidím a otevřu kliknutím.
 5. Spustím vlákno v cloudu → sandbox má sám aktuální agent-kit.
 6. Sloučí se změna pravidel → do hodiny ji mají všechny nové sessions a běžící vlákna dostanou upozornění.
-7. Řeknu „audit“ nebo „oponent“ → dostanu nezávislý posudek projektu, nic se nemění bez mého souhlasu.
+7. Řeknu „audit“ nebo „kritik“ → dostanu nezávislý posudek projektu, nic se nemění bez mého souhlasu.
 8. Řeknu „převeď projekt“ → projekt dostane společná pravidla, pojistku a CI.
 
 ## Co cílem není
