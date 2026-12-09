@@ -3,8 +3,9 @@
 Uživatel 5. 12. 2026 (Brixyy/agent-kit#224, #226): místo tabulky karta – štítek stavu jedním slovem, výsledek,
 kroky práce jako zaškrtávací seznam (fajfky přibývají) a vždy čtyři barevné pruhy Na tobě, Dělám dál, Příležitost,
 Archivace. Agent kartu nekreslí sám, aby vypadala pokaždé stejně: pošle data jako JSON na stdin a skript zapíše HTML
-do složky vlákna ($ROOM_THREAD_STORAGE/karty/) a vypíše řádek `::inline-vis{…}`, který agent vloží jako poslední
-řádek odpovědi. Bez Cloudroomu (bez ROOM_THREAD_STORAGE) vypíše náhradní Markdown tabulku se stejným obsahem.
+do složky vlákna ($ROOM_THREAD_STORAGE/karty/) a vypíše řádek `::inline-vis{…}` (případně nad ním odkazy na vlákna),
+který agent vloží na konec odpovědi; řádek karty je poslední. Bez Cloudroomu (bez ROOM_THREAD_STORAGE) vypíše
+náhradní Markdown tabulku se stejným obsahem.
 Vnější prvek má pozadí, tenký obrys a odsazení schválně, i když návod `inline-vis` doporučuje bez rámečku: kartu
 uživatel vybral ze vzorů. JSON posílej z Bashe (heredoc); roura z Windows PowerShell 5.1 pošle diakritiku jako „?“.
 
@@ -23,13 +24,19 @@ Data (povinné `vysledek` a `archivace`, ostatní nepovinná):
   dela_dal     konkrétní běžící věc a na co se čeká (prázdné = nic)
   prilezitost  rychlejší nebo levnější cesta s doporučením (prázdné = nic)
   archivace    „ano: …“ nebo „ne: …“
+Odkaz na vlákno `@thread:thr_…` v kterémkoli poli karta ukáže jako jeho název z Cloudroomu (uživatel 9. 12. 2026: číslo
+vlákna nic neřekne) a skript vypíše nad řádek karty klikací `↗ @thread:thr_…`; uvnitř karty odkaz na vlákno nejde
+(odkazy z vizuálu se otevřou v prohlížeči). Agent vloží celý výstup skriptu.
 Test: python -I tests/test_karta.py
 """
 import datetime
 import html
 import json
 import os
+import re
 import secrets
+import shutil
+import subprocess
 import sys
 
 FIALOVA = "color-mix(in oklch,var(--chart-2) 45%,var(--destructive))"
@@ -54,6 +61,47 @@ CSS = """<style>
 .k-p b{color:var(--b)}
 .k-p .nic{background:var(--surface-recessed);color:var(--muted-foreground)}.k-p .nic b{color:var(--muted-foreground)}
 </style>"""
+
+
+VLAKNO = re.compile(r"@thread:(thr_[A-Za-z0-9_-]+)")
+
+
+def nazev_vlakna(id_vlakna):
+    """Název vlákna z Cloudroomu (`room-cli thread show --json`); None, když ho nejde zjistit."""
+    prikaz = shutil.which("room-cli") or os.environ.get("ROOM_CLI_CMD") or os.environ.get("ROOM_CLI")
+    if not prikaz:
+        return None
+    try:
+        p = subprocess.run([prikaz, "thread", "show", id_vlakna, "--json"], capture_output=True, text=True,
+                           encoding="utf-8", timeout=15)
+        if p.returncode:
+            return None
+        return text(json.loads(p.stdout)["thread"].get("title")) or None
+    except Exception:
+        return None
+
+
+def pojmenuj_vlakna(d):
+    """Nahradí `@thread:thr_…` v textech karty názvem vlákna; vrátí upravená data a seznam ID v pořadí výskytu."""
+    ids = []
+    for hodnota in [d.get(k) for k in ("vysledek", "na_tobe", "dela_dal", "prilezitost", "archivace")] + \
+            seznam(d, "body")[:3] + [k.get("nazev") for k in d.get("postup") or [] if isinstance(k, dict)]:
+        for i in VLAKNO.findall(str(hodnota or "")):
+            if i not in ids:
+                ids.append(i)
+    nazvy = {i: nazev_vlakna(i) for i in ids}
+
+    def nahrad(hodnota):
+        if not isinstance(hodnota, str):
+            return hodnota
+        return VLAKNO.sub(lambda m: f"„{nazvy[m.group(1)]}“" if nazvy.get(m.group(1)) else m.group(0), hodnota)
+
+    d = dict(d)
+    for k in ("vysledek", "na_tobe", "dela_dal", "prilezitost", "archivace"):
+        d[k] = nahrad(d.get(k))
+    d["body"] = [nahrad(b) for b in d.get("body") or []]
+    d["postup"] = [dict(k, nazev=nahrad(k.get("nazev"))) for k in d.get("postup") or []]
+    return d, ids
 
 
 def text(hodnota):
@@ -152,11 +200,14 @@ def main():
     if not slozka:
         print(tabulka(d))
         return 0
+    d, vlakna = pojmenuj_vlakna(d)
     nazev = f"karty/karta-{datetime.datetime.now():%Y%m%d-%H%M%S}-{secrets.token_hex(2)}.html"
     cesta = os.path.join(slozka, *nazev.split("/"))
     os.makedirs(os.path.dirname(cesta), exist_ok=True)
     with open(cesta, "w", encoding="utf-8", newline="\n") as f:
         f.write(karta_html(d))
+    for id_vlakna in vlakna:  # klikací odkaz nad kartou; v kartě samotné je název
+        print(f"↗ @thread:{id_vlakna}")
     print(f'::inline-vis{{source="thread-storage" file="{nazev}"}}')
     return 0
 
