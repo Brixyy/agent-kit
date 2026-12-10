@@ -695,7 +695,9 @@ PRIPADY += [(p, "PROJDE") for p in (
 PRIPADY += [(p, "deny") for p in (
     "sed -i s/a/b/ hooks/" + "spolecne.py", "cp /tmp/x.py ~/.agents/hooks/" + "spolecne.py",
     "cd hooks && echo x > " + "spolecne.py", "rm hooks/" + "spolecne.py", "Remove-Item hooks/spolec*")]
-PRIPADY += [(p, "PROJDE") for p in ("cat hooks/" + "spolecne.py", "sed -i s/a/b/ src/app/" + "spolecne.py")]
+PRIPADY += [(p, "PROJDE") for p in ("cat hooks/" + "spolecne.py", "sed -i s/a/b/ src/app/" + "spolecne.py",
+                                     "rm spolecnost*.csv", "rm data/spolecnosti_2026?.xlsx")]
+PRIPADY += [(p, "deny") for p in ("rm spolec*", "rm spolecne.p?")]
 # Projektové výjimky .agents/pojistka.json jsou vlastní kontrolou i bez cesty a jako celá složka (review #304).
 PRIPADY += [(p, "deny") for p in (
     "cd .agents && echo {} > " + "pojistka.json", "cp -r ../x/.agents .", "rsync -a ../x/.agents ./",

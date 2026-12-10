@@ -154,7 +154,7 @@ HOOKS_AK = (
 )
 CIL_KONTROLY = r"(" + VLASTNI_KONTROLY + r"|" + HOOKS_AK + r"([\\/]|\s|$))"
 # Zástupné znaky, které zasáhnou pojistku nebo hooky (rm hooks/*, rm pojist*.py).
-GLOB_KONTROLY = r"(" + HOOKS_AK + r"[\\/]\S*[*?\[]|(?<![\w-])(pojist|spust|spolec)\S*[*?\[])"
+GLOB_KONTROLY = r"(" + HOOKS_AK + r"[\\/]\S*[*?\[]|(?<![\w-])((pojist|spust)\S*|spolec(n(e(\.(py?)?)?)?)?)[*?\[])"
 # Instalace pluginu: smazáním cache zmizí pojistka i hooky (lokálně i v cloudu).
 INSTALACE = (
     r"(\.claude([\\/](plugins([\\/](cache|marketplaces))?))?[\\/]?(\*|\s|$)|\.claude[\\/]plugins[\\/]\S*agent-kit"
@@ -1976,7 +1976,7 @@ def main():
     except ValueError as chyba:
         vystup("deny", f"Pojistka: neplatný vstup háčku ({chyba}), akce je pro jistotu zakázaná. {OPRAVA}")
     if CHYBA_MODULU:
-        vystup("deny", f"Pojistka: chybí společný modul hooks/spolecne.py ({CHYBA_MODULU}), akce je pro jistotu "
+        vystup("deny", f"Pojistka: společný modul hooks/spolecne.py chybí nebo je poškozený ({CHYBA_MODULU}), akce je pro jistotu "
                        f"zakázaná. Spusť znovu scripts/install.py (agent-kit), nebo to řekni uživateli.")
     try:
         posud(data)
