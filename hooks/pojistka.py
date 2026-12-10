@@ -485,6 +485,8 @@ RIZIKOVE_PRIKAZY = [
     # Díry z auditu Brixyy/agent-kit#125: tajné hodnoty, vydání, databáze, HTTP zápis, svazky dockeru.
     (r"\bgh\s+(secret|variable)\s+(set|delete|remove)\b", "změna tajných hodnot nebo proměnných na GitHubu"),
     (r"\bgh\s+release\s+(delete|delete-asset)\b", "mazání vydání na GitHubu"),
+    # Zveřejnění nebo skrytí repozitáře (audit Brixyy/agent-kit#275, nález 3).
+    (r"\bgh\s+repo\s+edit\b[^\n;&|]*\s--visibility\b", "změna viditelnosti repozitáře (gh repo edit --visibility)"),
     (ZACATEK_SUDO + r"(\w+=\S*\s+)*(\S*[\\/])?(dropdb|dropuser)(\.exe)?\b", "mazání databáze"),
     (ZACATEK_SUDO + r"(\w+=\S*\s+)*(\S*[\\/])?pg_restore(\.exe)?\b(?![^\n;&|]*\s(-l|--list)\b)",
      "obnova databáze ze zálohy (pg_restore přepíše data)"),
@@ -608,6 +610,11 @@ VOLNE_MCP = re.compile(r"^scheduled_tasks$")
 MISTNI_MCP = re.compile(r"^ccd_")
 
 
+# Zápis souborů přes MCP GitHubu (i GitLabu) do hlavní větve obchází PR (audit Brixyy/agent-kit#275, nález 3).
+# Bez větve jde zápis do výchozí větve. Sloučení PR (merge_pull_request) je trvale povolené jako gh pr merge.
+MCP_ZAPIS_SOUBORU = {"push_files", "create_or_update_file", "delete_file"}
+
+
 def mcp_riziko(nastroj, vstup):
     """Popis rizika volání nástroje MCP (mcp__server__nástroj), nebo None."""
     casti = nastroj.split("__", 2)
@@ -618,6 +625,10 @@ def mcp_riziko(nastroj, vstup):
     slova = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", casti[2]).lower().replace("-", "_")
     if VOLNE_MCP.search(server):
         return None
+    if nazev in MCP_ZAPIS_SOUBORU:
+        vetev = re.sub(r"^refs/heads/", "", str(vstup.get("branch") or "").strip())
+        if not vetev or vetev in HLAVNI_VETVE:
+            return f"zápis do {vetev or 'výchozí větve'} přes {casti[2]} (mimo PR)"
     if nazev == "execute_sql":
         sql = vstup.get("query") or vstup.get("sql")
         if isinstance(sql, str) and _sql_jen_cte(sql, transakce_plati=False):
@@ -770,6 +781,61 @@ def cli_riziko(text):
         cli = "vercel" if m.group("vercel") else "railway"
         if m.start(cli) not in rozebrane:
             return f"změna přes {cli} (příkaz, který pojistka nerozebrala)"
+    return None
+
+
+# Zápis přes HTTP do API produkčních služeb (audit Brixyy/agent-kit#275, nález 3): curl, wget a PowerShell
+# s daty nebo metodou zápisu na Supabase (Management API i REST projektu), Vercel a Railway. Railway má jen GraphQL
+# (vždy POST): projde dotaz bez „mutation“ zapsaný přímo v příkazu.
+PRODUKCNI_API = re.compile(r"^(https?://)?([^/@\s]*@)?(?P<host>api\.supabase\.com|[\w-]+\.supabase\.co"
+                           r"|api\.vercel\.com|backboard\.railway\.(app|com))(?=[:/?]|$)", re.I)
+HTTP_VOLANI = _volani(r"(?P<nazev>curl|wget|Invoke-RestMethod|irm|Invoke-WebRequest|iwr)(\.exe)?")
+# Data těla (curl, wget; PowerShell -Body a -InFile bez ohledu na velikost písmen). U curl je -x proxy, ne metoda.
+HTTP_DATA = {"-d", "--data", "--data-raw", "--data-binary", "--data-urlencode", "--data-ascii", "--json", "-F", "--form",
+             "--form-string", "-T", "--upload-file", "--post-data", "--post-file", "--body-data", "--body-file"}
+
+
+def http_zapis_riziko(text):
+    """Popis rizika zápisu přes HTTP do API Supabase, Vercelu nebo Railway, nebo None."""
+    text = re.sub(r"[\\`]\r?\n", lambda m: " " * len(m.group(0)), _bez_presmerovani(text))
+    maskovany = _maskuj(text)
+    for m in HTTP_VOLANI.finditer(maskovany):
+        ps = m.group("nazev").lower() not in ("curl", "wget")
+        slova = _slova(text[m.end():_konec_prikazu(maskovany, m.end())])
+        hosty, metoda, data, ziskej, i = [], None, [], False, 0
+        while i < len(slova):
+            s, prom = slova[i]
+            dalsi = slova[i + 1] if i + 1 < len(slova) else ("", False)
+            nazev, rovna, za = s.partition("=") if s.startswith("--") else (s, "", "")
+            mala = nazev.lower()
+            hodnota = (za, prom) if rovna else dalsi
+            if not ps and s.startswith("-X") and len(s) > 2:  # curl -XPOST
+                metoda = s[2:]
+            elif (not ps and (s == "-X" or nazev in ("--request", "--method"))
+                  or ps and len(mala) > 2 and "-method".startswith(mala)):
+                metoda = hodnota[0]
+                i += 0 if rovna else 1
+            elif not ps and nazev in HTTP_DATA or ps and mala in ("-body", "-infile"):
+                data.append(hodnota)
+                i += 0 if rovna else 1
+            elif not ps and re.match(r"-[dFT]\S", s):  # curl -d@soubor, -Fx=y
+                data.append((s[2:], prom))
+            elif not ps and s in ("-G", "--get"):
+                ziskej = True
+            elif not s.startswith("-"):
+                h = PRODUKCNI_API.match(s)
+                if h:
+                    hosty.append(h.group("host").lower())
+            i += 1
+        if not hosty:
+            continue
+        metoda = (metoda or ("POST" if data and not ziskej else "GET")).upper()
+        if metoda in ("GET", "HEAD", "OPTIONS"):
+            continue
+        if metoda == "POST" and all(h.startswith("backboard.railway.") for h in hosty) and data and all(
+                not prom and not d.startswith("@") and not re.search(r"\bmutation\b", d, re.I) for d, prom in data):
+            continue  # Railway GraphQL: dotaz bez mutation jen čte
+        return f"zápis přes HTTP do API {hosty[0]} ({metoda})"
     return None
 
 
@@ -1427,7 +1493,7 @@ def rozbor_prikazu(prikaz):
     if zapis_interpretem(prikaz):
         return "úprava pojistky nebo hooků"
     for text in (bez_heredocu(prikaz), *obsah_spusteni(prikaz)):
-        popis = cli_riziko(text) or room_riziko(text)
+        popis = cli_riziko(text) or room_riziko(text) or http_zapis_riziko(text)
         if popis:
             return popis
     # Vzdálený příkaz bývá v uvozovkách: hledá se v textu s maskovanými uvozovkami, posuzuje v původním.
