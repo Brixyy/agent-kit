@@ -28,10 +28,13 @@ import bisect
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import time
+
+# Společný modul háčků (hooks/spolecne.py; install.py ho kopíruje vedle pojistky do ~/.agents/hooks).
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from spolecne import program_room_cli, zabij_strom  # noqa: E402
 
 POTVRZENI = os.path.join(os.path.expanduser("~"), ".agents", "potvrzeno.txt")
 EXIT_KOD = "--exit-code" in sys.argv
@@ -1052,28 +1055,13 @@ MRTVY_BUDIK_PO_MS = 60 * 60 * 1000  # mrtvý budík jde smazat bez potvrzení a�
 _room_cli = {"konec": None, "odpovedi": {}}
 
 
-def _zabij_strom(proces):
-    """Ukončí proces i s potomky: room-cli.cmd na Windows spouští node, který drží roury i po konci cmd."""
-    try:
-        if os.name == "nt":
-            subprocess.run(["taskkill", "/T", "/F", "/PID", str(proces.pid)], capture_output=True, timeout=2)
-        else:
-            os.killpg(proces.pid, 9)
-    except (OSError, subprocess.TimeoutExpired):
-        pass
-    try:
-        proces.kill()
-    except OSError:
-        pass
-
-
 def _room_cli_json(argumenty):
     """Odpověď room-cli jako JSON, nebo None (program není k dispozici, selhal nebo nestihl).
     Odpovědi se pamatují po dobu rozboru a všechny dotazy sdílejí společný časový rozpočet."""
     klic = tuple(argumenty)
     if klic in _room_cli["odpovedi"]:
         return _room_cli["odpovedi"][klic]
-    program = shutil.which("room-cli") or os.environ.get("ROOM_CLI_CMD") or os.environ.get("ROOM_CLI")
+    program = program_room_cli()
     if _room_cli["konec"] is None:
         _room_cli["konec"] = time.monotonic() + CAS_ROOM_CLI_CELKEM_S
     zbyva = min(CAS_ROOM_CLI_S, _room_cli["konec"] - time.monotonic())
@@ -1087,7 +1075,7 @@ def _room_cli_json(argumenty):
                 vystup, _ = proces.communicate(timeout=zbyva)
                 odpoved = json.loads(vystup.decode("utf-8", "replace")) if proces.returncode == 0 else None
             except subprocess.TimeoutExpired:
-                _zabij_strom(proces)
+                zabij_strom(proces, cas=2)
                 try:
                     proces.communicate(timeout=1)
                 except (subprocess.TimeoutExpired, OSError):

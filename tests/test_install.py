@@ -42,6 +42,12 @@ with tempfile.TemporaryDirectory() as domov:
     over("skills zkopírovány", os.path.isfile(os.path.join(agents, "skills", "prace-workflow", "SKILL.md")))
     over("pojistka zkopírovaná jako aktuální kopie",
          stejne(os.path.join(KIT, "hooks", "pojistka.py"), os.path.join(agents, "hooks", "pojistka.py")))
+    over("společný modul háčků zkopírovaný vedle pojistky",
+         stejne(os.path.join(KIT, "hooks", "spolecne.py"), os.path.join(agents, "hooks", "spolecne.py")))
+    # Kopie pojistky musí běžet sama (Codex): import společného modulu z ~/.agents/hooks.
+    beh = subprocess.run([sys.executable, "-I", os.path.join(agents, "hooks", "pojistka.py")], input=json.dumps(
+        {"tool_name": "Bash", "tool_input": {"command": "ls"}}), capture_output=True, text=True, encoding="utf-8", timeout=30)
+    over("kopie pojistky běží v ~/.agents/hooks", beh.returncode == 0 and "deny" not in beh.stdout)
     over("úklid procesů zkopírován",
          stejne(os.path.join(KIT, "scripts", "uklid.py"), os.path.join(agents, "scripts", "uklid.py")))
     over("úklid větví a kopií zkopírován",
