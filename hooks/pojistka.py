@@ -1726,8 +1726,9 @@ def jednotne(text):
 
 def konkretni_krok(krok):
     """Krok dávky: aspoň 10 znaků a buď víc slov s písmeny (supabase db push, vercel --prod), nebo jedno slovo
-    s cestou či názvem nástroje (execute_sql, hooks/pojistka.py). Samotný název programu nebo program s jedním
-    obecným slovem (git, vercel.cmd, git push, gh api, rm -rf) by pustil skoro cokoli (audit Brixyy/agent-kit#275)."""
+    s cestou či názvem nástroje (execute_sql, hooks/pojistka.py). Odmítne jen zjevně obecné kroky (git, vercel.cmd,
+    git push, gh api, rm -rf); význam nehodnotí, takže „git push origin“ projde a pustí i --force. Krok proto piš
+    celý, včetně přepínačů (audit Brixyy/agent-kit#275)."""
     krok = krok.strip()
     if len(krok) < 10:
         return False
