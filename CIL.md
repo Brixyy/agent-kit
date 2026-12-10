@@ -33,8 +33,9 @@ Pro uživatele (Brixyy) a AI agenty, kteří pro něj pracují: Claude Code, Ant
 - Sloučená změna musí být bezpečná hned, cloud bere `main` okamžitě.
 - Vlastní kontroly (pojistka, hooky) se mění jen po souhlasu uživatele.
 - Jádro pravidel do 8 500 znaků, podrobnosti v `global/podrobnosti/`.
+- Mapa projektu pro Hub (`hub/jak-funguje.json`, návod Brixyy/hub `docs/mapa-projektu.md`) odpovídá skutečnosti: při změně architektury (nový hook, skill, služba, brána nebo jiný tok) se upraví ve stejném PR; stav k 2026-12-10 zahrnuje hook koordinátora, kritika a audit, kartu a pojistku.
 - Změny vzhledu (tvar odpovědí, karta, Telegram) nejdřív odladit na vzorech (ukázky a obrázky s uživatelem), do pravidel jednou; ne přepisovat pravidla po každé výhradě. Důvod: za prvních 10 dní prosince se styl odpovědí změnil 18× a Telegram 11× (i tam a zpět; audit Brixyy/agent-kit#275).
 
 Zdroj: README.md (Co obsahuje, Úpravy, testy, verze), AUDIT.md (Měřítka projektu), KOORDINACE.md, ~/.claude/CLAUDE.md (PR s povinnými testy od 18. 11. 2026), Brixyy/agent-kit#236, #137, PR #225–#250.
 Schváleno uživatelem: 2026-12-08
-Doplněno 2026-12-10 o strop podrobností a o měření a zásadu ladění vzhledu podle kroků 14 a 15 auditu Brixyy/agent-kit#275 (uživatel zvolil „Udělat vše“).
+Doplněno 2026-12-10 o strop podrobností, o měření a zásadu ladění vzhledu a o mapu pro Hub podle kroků 14, 15 a 26 auditu Brixyy/agent-kit#275 (uživatel zvolil „Udělat vše“).
