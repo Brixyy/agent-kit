@@ -83,7 +83,7 @@ Pevný tvar, aby šly zprávy porovnat týden po týdnu:
 - **Ověřená technická chyba s reprodukcí** (díra ve čtecím přístupu, funkce hlášená jako hotová, která v datech nic nedělá) = běžný ticket se štítky `chyba`, `kritik` a `k práci`; koordinátor ho vezme bez schválení. Zkušební běh 7. 12. 2026 ukázal, že tyhle nálezy jsou nejcennější.
 - **Záměrné chování není chyba:** co kód nebo rozhodnutí projektu výslovně zamýšlí (komentář u kódu, zapsané rozhodnutí, pojistka), je i se škodlivým dopadem návrh k rozhodnutí, ne ticket `k práci`.
 - **Strop otevřených issues** projektu (z `KRITIK.md`): nad ním kritik technické tickety nezakládá a dá je jen do deníku; výjimkou je chyba ohrožující provoz, data nebo spotřebu AI.
-- Uživatel rozhodne: **schválí** (štítek `čeká na uživatele` pryč, stav `k práci`) nebo **zamítne** (zavřít jako „not planned“ s důvodem); z Telegramu tlačítky, jinak na GitHubu.
+- Uživatel rozhodne: **schválí** (štítek `čeká na uživatele` pryč, stav `k práci`) nebo **zamítne** (zavřít jako „not planned“ s důvodem); z Telegramu tlačítky, jinak ve vlákně.
 
 ## Strop šumu
 - Návrhy k rozhodnutí: denně nejvýš **1** (jen kritický nebo vysoký), týdně nejvýš **3**. Rozpor s cílem a chybějící scénáře v `CIL.md` se hlásí vždy.
@@ -120,7 +120,7 @@ Pevný tvar, aby šly zprávy porovnat týden po týdnu:
 1. Kopii šablony ulož do `$ROOM_THREAD_STORAGE` (`kritik-<projekt>-<datum>.html`), texty «…» nahraď, nepotřebné bloky smaž (značky ZAČÁTEK / KONEC). Na vzhledu nic neměň.
 2. PNG: `python -I "$HOME/.agents/skills/kritik/obrazek.py" <kopie>.html <kopie>.png` (headless Chrome s vlastním dočasným profilem; stejně z Bashe i PowerShellu). Obrázek si před odesláním prohlédni (nic nepřetéká, žádné «…» nezůstalo).
 3. **Chat:** obrázek vlož do poslední zprávy vlákna jako `![Kritik](<C:/…/kritik-<projekt>-<datum>.png>)` (celá absolutní cesta i s příponou ve špičatých závorkách, lomítka `/`), pod něj kartu shrnutí (globální tvar odpovědí). Plný text do chatu nepatří.
-4. **Telegram** podle `KRITIK.md` (když chybí, bot asistenta) a `podrobnosti/telegram.md` (skill `telegram-zprava`, žádné odkazy na GitHub, tedy ani na deník): hotový obrázek z kroku 2 jako fotka: `python -I <asistent>/nastroje/telegram_zprava.py posli-obrazek <kopie>.png [karta.json]` (JSON jen s `detail` a `detail_text`; tlačítko Detail jen na stránku mimo GitHub, aplikace projektu nebo Telegraph, jinak JSON vynech a fotka jde bez tlačítka). Každá věc k rozhodnutí jako samostatná zpráva s tlačítky Schválit / Zamítnout / Probrat navázaná na ticket návrhu (pole `rozhodnuti`; rozhodovací tlačítka umí jen bot asistenta).
+4. **Telegram** podle `KRITIK.md` (když chybí, bot asistenta) a `podrobnosti/telegram.md` (skill `telegram-zprava`, žádné odkazy na GitHub, tedy ani na deník): hotový obrázek z kroku 2 jako fotka: `python -I <asistent>/nastroje/telegram_zprava.py posli-obrazek <kopie>.png [karta.json]` (JSON jen s `detail` a `detail_text`; tlačítko Detail jen na stránku mimo GitHub, aplikace projektu nebo Telegraph, jinak JSON vynech a fotka jde bez tlačítka). Telegram je jen souhrn rutiny (otázky k rozběhlé práci patří do vlákna, `podrobnosti/telegram.md`). Každá věc k rozhodnutí z týdenního pohledu jako samostatná zpráva s tlačítky Schválit / Zamítnout / Probrat navázaná na ticket návrhu (pole `rozhodnuti`; rozhodovací tlačítka umí jen bot asistenta).
 
 ## Vztah k `audit` a `reviewer`
 - **`audit`** = hloubková kontrola kódu, testů, bezpečnosti a provozu, v termínu podle rizika projektu. Kritik ji nedělá, jen se na výsledek odkáže.
