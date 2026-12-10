@@ -20,6 +20,17 @@ os.environ.update(HOME=DOMOV, USERPROFILE=DOMOV)
 PROSTREDI = dict(os.environ)
 
 HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hooks", "pojistka.py")
+# Projektové výjimky (audit Brixyy/agent-kit#275, krok 17): pojistka je čte z .agents/pojistka.json v pracovní
+# složce; testy běží ve složce „mimo“ (mimo repozitář) s nastavením jako u Elyonu a Prove Statiky.
+KOREN = tempfile.mkdtemp()
+MIMO = os.path.join(KOREN, "mimo").replace("\\", "/")
+NASTAVENI = {"ssh_cteni": [{"host": "vps", "prikaz": "sudo -u elyon /opt/elyon/cteni.sh", "rezimy": ["sql", "py"]},
+                           {"host": "vps", "prikaz": "sudo -u elyon /opt/elyon/api-cteni.sh", "cesta_api": True}],
+             "nejsou_kontroly": ["src/prove_statika/pojistka.py"]}
+os.makedirs(os.path.join(MIMO, ".agents"))
+with open(os.path.join(MIMO, ".agents", "pojistka.json"), "w", encoding="utf-8") as f:
+    json.dump(NASTAVENI, f)
+os.chdir(MIMO)
 _spec = importlib.util.spec_from_file_location("pojistka", HOOK)
 pojistka = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(pojistka)
@@ -31,9 +42,6 @@ assert pojistka.POTVRZENI.startswith(DOMOV), "testy nesmí sahat na skutečné p
 def _git(slozka, *args):
     subprocess.run(["git", "-C", slozka, "-c", "user.name=t", "-c", "user.email=t@t", *args],
                    check=True, capture_output=True)
-
-
-KOREN = tempfile.mkdtemp()
 
 
 def _repo(nazev, vetev, commit=True):
@@ -55,8 +63,6 @@ _git(UPSTREAM, "config", "branch.feat/y.remote", "origin")
 _git(UPSTREAM, "config", "branch.feat/y.merge", "refs/heads/main")
 _git(UPSTREAM, "config", "push.default", "upstream")
 BEZ_COMMITU = _repo("novy", "main", commit=False)
-MIMO = os.path.join(KOREN, "mimo").replace("\\", "/")
-os.makedirs(MIMO)
 
 PUSH = "git push origin " + "main"
 MERGE = "gh pr " + "merge 5"
