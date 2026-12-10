@@ -37,3 +37,4 @@ Pro uživatele (Brixyy) a AI agenty, kteří pro něj pracují: Claude Code, Ant
 
 Zdroj: README.md (Co obsahuje, Úpravy, testy, verze), AUDIT.md (Měřítka projektu), KOORDINACE.md, ~/.claude/CLAUDE.md (PR s povinnými testy od 18. 11. 2026), Brixyy/agent-kit#236, #137, PR #225–#250.
 Schváleno uživatelem: 2026-12-08
+Doplněno 2026-12-10 o strop podrobností a o měření a zásadu ladění vzhledu podle kroků 14 a 15 auditu Brixyy/agent-kit#275 (uživatel zvolil „Udělat vše“).
