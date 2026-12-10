@@ -4,7 +4,8 @@
 name: testy
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    # labeled/unlabeled: kontrola štítku rizika (audit Brixyy/agent-kit#275, krok 7); testy stromu, který už prošel, se přeskočí.
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
   push:
     branches: [main]
 # Stav konceptu ve skupině: přeskočený běh z pushe do konceptu nesmí zrušit kontrolu po `gh pr ready`.
@@ -20,6 +21,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # Každé PR má právě jeden štítek rizika (global/podrobnosti/riziko-a-slouceni.md; audit Brixyy/agent-kit#275, krok 7:
+      # 54 z 94 sloučených PR bylo bez něj). Štítky z události, bez checkoutu a API; chybějící štítek shodí běh hned.
+      - name: Štítek rizika
+        if: github.event_name == 'pull_request'
+        env:
+          STITKY: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          pocet=$(jq '[.[] | select(IN("riziko: nízké", "riziko: střední", "riziko: vysoké"))] | length' <<< "$STITKY")
+          if [ "$pocet" -ne 1 ]; then
+            echo "::error::PR potřebuje právě jeden štítek rizika (riziko: nízké / střední / vysoké), má $pocet. Pravidlo: global/podrobnosti/riziko-a-slouceni.md. Po přidání štítku se kontrola spustí sama."
+            exit 1
+          fi
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2 # HEAD^1 = základní větev slučovacího commitu PR, na main předchozí commit
@@ -35,7 +48,8 @@ jobs:
           strom=$(git rev-parse 'HEAD^{tree}')
           echo "strom=$strom" >> "$GITHUB_OUTPUT"
           hotovo=false
-          if [ "${{ github.event_name }}" = push ]; then
+          # Na main a při změně štítků PR: strom, který už prošel, se znovu netestuje.
+          if [ "${{ github.event_name }}" = push ] || [ "${{ github.event.action }}" = labeled ] || [ "${{ github.event.action }}" = unlabeled ]; then
             if pocet=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=otestovano-$strom" --jq '[.artifacts[] | select(.expired == false)] | length'); then
               if [ "$pocet" -gt 0 ]; then hotovo=true; fi
             else
