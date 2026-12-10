@@ -1,4 +1,6 @@
 """Úklid cache pluginu agent-kit (scripts/uklid_lokalni.py, uklid_cache): python -I tests/test_uklid_cache.py"""
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -144,6 +146,19 @@ dite.wait()
 over("skončený proces nežije", not u._bezi(dite.pid, None))
 if os.name == "nt":
     over("jiný čas vzniku procesu = jiný proces (znovu použité PID)", not u._bezi(os.getpid(), 1))
+
+# main: cache se uklízí jen bez zadaných cest (je společná pro celý počítač, ne pro jedno repo).
+volano = []
+u.uklid_cache = lambda provest: volano.append(provest) or u.Vysledek("cache")
+u.room_vlakna, u.room_prostredi = (lambda: []), (lambda: [])
+os.makedirs(os.path.join(TMP, "Dev"))
+os.makedirs(os.path.join(TMP, "repo"))
+with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+    u.main(["--provest", os.path.join(TMP, "repo")])
+over("úklid jen jednoho repa cache nesmaže", volano == [])
+with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+    u.main(["--provest"])
+over("úklid všech repí uklidí i cache (s --provest)", volano == [True])
 
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"\n{'Vše OK' if not chyby else f'Chyb: {chyby}'}")

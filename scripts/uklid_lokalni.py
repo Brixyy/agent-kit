@@ -38,13 +38,13 @@ Značky `archiv/*` jen lokálně (žádný push); existující značka na jiném
 Nakonec prázdné složky `host-data/worktrees/thr_*` Cloudroomu (bez jediného souboru), jejichž vlákno je v seznamu
 Cloudroomu archivované a žádné neuzavřené vlákno v nich nemá prostředí, smaže (`os.rmdir`, neprázdnou složku smazat nejde).
 Cache pluginu agent-kit v Claude Code (`<kořen pluginů>/cache/agent-kit/agent-kit/<verze>/`; kořen je `~/.claude/plugins`,
-`CLAUDE_CODE_PLUGIN_CACHE_DIR` a profily Cloudroomu `~/.gui-cloudroom/plugins/accounts/profiles/*/plugins`): Claude Code
+`CLAUDE_CODE_PLUGIN_CACHE_DIR`, `$CLAUDE_CONFIG_DIR/plugins` a profily Cloudroomu `~/.gui-cloudroom/plugins/accounts/profiles/*/plugins`): Claude Code
 sám maže staré verze až po 14 dnech a nikdy ty, které mají ve značkách `.in_use` zapomenuté záznamy skončených sessions,
 proto jich bývají desítky (~1 MB každá).
 Zůstane vždy: 3 nejnovější verze; verze, kterou používá běžící session (v `.in_use/` je značka s PID a časem vzniku
 procesu, který ještě běží; nečitelná značka = používá se); verze z `installed_plugins.json` pro uživatele a pro projekt,
 jehož složka ještě existuje (nejde-li soubor přečíst, nesmaže se nic). Ostatní verze s číslem `X.Y.Z` se smažou; jiné
-složky v cache se nedotkne. Verzi se před smazáním znovu zkontrolují značky.
+složky v cache se nedotkne. Uklízí se jen bez zadaných cest (cache je společná pro celý počítač, ne pro jedno repo). Značky se před smazáním znovu zkontrolují.
 Návratový kód: 0 hotovo, 2 chyba nebo špatné argumenty (výsledek je pak neúplný, ostatní repa proběhla).
 Pravidlo: global/podrobnosti/uklid.md (Pracovní složky a větve), Brixyy/agent-kit#169.
 """
@@ -654,7 +654,10 @@ def _smaz_strom(slozka):
     def uvolni(fce, cesta, _info):
         os.chmod(cesta, 0o700)
         fce(cesta)
-    shutil.rmtree(slozka, onerror=uvolni)
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(slozka, onexc=lambda fce, cesta, _e: uvolni(fce, cesta, None))
+    else:
+        shutil.rmtree(slozka, onerror=uvolni)
 
 
 def uklid_cache(provest):
@@ -711,6 +714,7 @@ def main(argv):
     if neznamy or any(not os.path.isdir(c) for c in cesty):
         print(__doc__, file=sys.stderr)
         return 2
+    cesty_zadane = bool(cesty)
     try:
         cesty = cesty or repozitare()
     except Chyba as e:
@@ -736,10 +740,11 @@ def main(argv):
     if v.radky:
         print(souhrn(v, provest, podrobne))
     chyba |= bool(v.chyby)
-    v = uklid_cache(provest)
-    if v.radky:
-        print(souhrn(v, provest, podrobne))
-    chyba |= bool(v.chyby)
+    if not cesty_zadane:
+        v = uklid_cache(provest)
+        if v.radky:
+            print(souhrn(v, provest, podrobne))
+        chyba |= bool(v.chyby)
     if chyba:
         print("Výsledek je neúplný: některé kroky selhaly (viz CHYBA a řádky „chyba“).", file=sys.stderr)
     return 2 if chyba else 0
