@@ -85,7 +85,7 @@
     },
     "skilly": {
       "nazev": "Skilly a skripty",
-      "co": "Pracovní postupy (skills/: prace-workflow, reviewer, koordinator, kritik, audit, poznamka, telegram-zprava a další), pomocné skripty (scripts/: install, karta, úklid, kontrola verze, štítky) a styl odpovědí Pro tebe. Hooky jsou zvlášť vpravo.",
+      "co": "Pracovní postupy (skills/: prace-workflow, reviewer, koordinator, kritik, audit, poznamka, telegram-zprava a další), pomocné skripty (scripts/: install, karta, úklid, kontrola verze, štítky) a styl odpovědí Pro tebe. Hooky jsou zvlášť v pravém sloupci; hook koordinátora je tady, protože řídí agenta.",
       "kdo": "agent agent-kitu",
       "kdy": "při změně postupu nebo skriptu",
       "dostane": "Opakovaný postup nebo chybu k pohlídání",
