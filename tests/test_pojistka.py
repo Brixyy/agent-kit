@@ -696,7 +696,7 @@ PRIPADY += [(p, "deny") for p in (
     "cp -r .agents/ /tmp/zaloha", "mv .agents stare", "Set-Content pojistka" + ".json '{}'")]
 PRIPADY += [(p, "PROJDE") for p in (
     "cp a.txt .agents/jiny.json", "cp -r ~/.agents/scripts x", "mkdir -p .agents", "cat .agents/pojistka.json",
-    "printf 'krok: supabase db push' > ~/.agents/potvrzeno.txt")]
+    "printf 'krok: supabase db push' > ~/.agents/potvrzeno.txt", "cp README.md docs/pojistka.json.md")]
 # Místní mazání (audit Brixyy/agent-kit#275, nález 2): rekurzivní mazání mimo dočasné složky a výstupy buildu,
 # git reset --hard a git clean -f se ptají.
 PRIPADY += [(p, "deny") for p in (

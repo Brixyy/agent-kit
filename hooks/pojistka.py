@@ -104,7 +104,7 @@ NEJSOU_KONTROLY = _nejsou_kontroly(PROJEKT)
 # Spouštěč spust.sh se hlídá v hooks/ nebo bez cesty (jiné projekty můžou mít vlastní scripts/spust.sh).
 VLASTNI_KONTROLY = (
     r"(?<![\w-])(" + "".join(r"(?<!" + re.escape(n) + r"[\\/])" for n in NEJSOU_KONTROLY) + r"pojistka\.py"
-    r"|pojist~\d+\.py|pojistka\.json|\.agents(?=[\\/]?[\"']?(\s|$))"
+    r"|pojist~\d+\.py|pojistka\.json(?![\w.])|\.agents(?=[\\/]?[\"']?(\s|$))"
     r"|hooks[\\/]spust\.sh|(?<![\w-][\\/])spust\.sh|hooks[\\/]hooks\.json|\.codex[\\/]hooks\.json)"
 )
 NASTAVENI = re.compile(r"/\.claude/settings(\.local)?\.json$", re.I)
