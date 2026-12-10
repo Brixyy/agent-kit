@@ -8,11 +8,15 @@ zůstane na issues i PR), ostatní výchozí anglické smaže (SMAZAT); uživate
 právě jeden štítek stavu. Návratový kód: 0 v pořádku, 1 nález, 2 chyba gh nebo neznámý přepínač.
 Pravidlo a význam štítků: global/podrobnosti/stitky.md.
 """
+import functools
 import json
+import os
 import subprocess
 import sys
 
-UCET = "Brixyy"
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks"))
+from spolecne import ucet  # noqa: E402
+
 
 # Stav: každé otevřené issue má právě jeden.
 STAVY = {
@@ -54,6 +58,15 @@ PREJMENOVAT = {"bug": "chyba", "enhancement": "vylepšení", "documentation": "d
 SMAZAT = {"duplicate", "good first issue", "help wanted", "invalid", "question", "wontfix", "accessibility"}
 # Výchozí štítky Dependabota (nahrazuje je „závislosti“ v dependabot.yml; Brixyy/asistent#317).
 SMAZAT |= {"dependencies", "github_actions", "javascript", "python", "python:uv", "docker", "npm"}
+
+
+@functools.cache
+def _ucet():
+    """Účet GitHubu ($AGENT_KIT_UCET, jinak přihlášený gh); natvrdo se nebere (audit Brixyy/agent-kit#275, krok 21)."""
+    u = ucet()
+    if not u:
+        raise SystemExit("Účet GitHubu nejde zjistit: přihlas gh (gh auth login), nebo nastav AGENT_KIT_UCET.")
+    return u
 
 
 def plan(existujici):
@@ -98,13 +111,13 @@ def _gh(*args):
 
 
 def repozitare():
-    data = json.loads(_gh("repo", "list", UCET, "--limit", "200", "--json", "name,isArchived,hasIssuesEnabled"))
+    data = json.loads(_gh("repo", "list", _ucet(), "--limit", "200", "--json", "name,isArchived,hasIssuesEnabled"))
     return sorted(r["name"] for r in data
                   if r["hasIssuesEnabled"] and not r["isArchived"])
 
 
 def srovnej(repo, nanecisto):
-    existujici = json.loads(_gh("label", "list", "-R", f"{UCET}/{repo}", "--limit", "200",
+    existujici = json.loads(_gh("label", "list", "-R", f"{_ucet()}/{repo}", "--limit", "200",
                                 "--json", "name,color,description"))
     kroky = plan(existujici)
     for akce, jmeno, barva, popis, puvodni in kroky:
@@ -115,13 +128,13 @@ def srovnej(repo, nanecisto):
         if akce == "smazat":
             print(f"{repo}: smazat „{jmeno}“ #{puvodni[0]} „{puvodni[1]}“, zmizí z {pouziti(repo, jmeno)} issues a PR")
             if not nanecisto:
-                _gh("label", "delete", jmeno, "--yes", "-R", f"{UCET}/{repo}")
+                _gh("label", "delete", jmeno, "--yes", "-R", f"{_ucet()}/{repo}")
             continue
         if akce == "přejmenovat":
             print(f"{repo}: přejmenovat „{puvodni[0]}“ #{puvodni[1]} „{puvodni[2]}“ → „{jmeno}“ #{barva}")
             if not nanecisto:
                 _gh("label", "edit", puvodni[0], "--name", jmeno, "--color", barva, "--description", popis,
-                    "-R", f"{UCET}/{repo}")
+                    "-R", f"{_ucet()}/{repo}")
             continue
         if akce == "upravit":
             print(f"{repo}: upravit „{jmeno}“ #{puvodni[0]} „{puvodni[1]}“ → #{barva} „{popis}“")
@@ -129,7 +142,7 @@ def srovnej(repo, nanecisto):
             print(f"{repo}: založit „{jmeno}“ #{barva}")
         if not nanecisto:
             _gh("label", "create", jmeno, "--color", barva, "--description", popis, "--force",
-                "-R", f"{UCET}/{repo}")
+                "-R", f"{_ucet()}/{repo}")
     if not kroky:
         print(f"{repo}: beze změny")
 
@@ -148,7 +161,7 @@ def pouziti(repo, jmeno):
     """Kolik issues a PR (otevřených i zavřených) štítek nese; přiřazení se smazáním ztratí."""
     pocet = 0
     for druh in ("issue", "pr"):
-        vystup = _gh(druh, "list", "-R", f"{UCET}/{repo}", "--label", jmeno, "--state", "all",
+        vystup = _gh(druh, "list", "-R", f"{_ucet()}/{repo}", "--label", jmeno, "--state", "all",
                      "--limit", "1000", "--json", "number")
         pocet += len(json.loads(vystup)) if vystup.strip() else 0
     return pocet
@@ -156,7 +169,7 @@ def pouziti(repo, jmeno):
 
 def zkontroluj(repo):
     """Vypíše otevřená issues bez právě jednoho stavu; vrátí jejich počet."""
-    issues = json.loads(_gh("issue", "list", "-R", f"{UCET}/{repo}", "--state", "open", "--limit", "1000",
+    issues = json.loads(_gh("issue", "list", "-R", f"{_ucet()}/{repo}", "--state", "open", "--limit", "1000",
                             "--json", "number,title,labels"))
     spatne = chybny_stav(issues)
     for cislo, nazev, stavy in spatne:
