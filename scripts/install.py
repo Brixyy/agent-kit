@@ -1,6 +1,6 @@
 """Nainstaluje agent-kit na tento počítač pro agenty mimo Claude Code (Antigravity, Cursor, Pi a další).
 
-Použití (z kořene agent-kitu): python -I scripts/install.py [--bez-pojistky]
+Použití (z kořene agent-kitu): python -I scripts/install.py [--cloud]
 Pouští se po sloučení PR, které mění global/, skills/, hooks/pojistka.py, hooks/spolecne.py, scripts/karta.py, scripts/uklid.py nebo scripts/uklid_lokalni.py:
 kopie se sama neobnovuje.
 - globální pravidla  global/AGENTS.md a složka global/podrobnosti/ → ~/.agents/
@@ -11,7 +11,9 @@ kopie se sama neobnovuje.
 - úklid procesů      scripts/uklid.py  → ~/.agents/scripts/uklid.py (ruční úklid sirotků; hook úklidu má jen Claude Code)
 - karta shrnutí     scripts/karta.py  → ~/.agents/scripts/karta.py (konec odpovědi ve stylu „Pro tebe“)
 - úklid větví a kopií scripts/uklid_lokalni.py → ~/.agents/scripts/uklid_lokalni.py (lokální větve a staré pracovní kopie)
---bez-pojistky vynechá pojistku (cloud sandbox Cloudroomu, cloudroom/sandbox.sh).
+--cloud: cloud sandbox Cloudroomu (cloudroom/sandbox.sh). Nainstaluje jen pravidla, skills a kartu; pojistku, společný
+modul háčků a úklid vynechá. Pojistku a háčky tam má Claude Code z pluginu, úklid procesů a pracovních kopií je jen pro PC.
+Neznámý přepínač skončí chybou (kód 2), ať starý název nic tiše nezmění.
 Claude Code dostává totéž přes plugin agent-kit@agent-kit (marketplace Brixyy/agent-kit).
 Existující soubory s jiným obsahem nejdřív zazálohuje jako *.bak. Opakované spuštění je bezpečné.
 """
@@ -87,6 +89,10 @@ def smaz_zrusene(skilly, v_repu):
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
+    nezname = [a for a in sys.argv[1:] if a != "--cloud"]
+    if nezname:
+        print(f"Neznámý přepínač: {' '.join(nezname)} (povolený jen --cloud).", file=sys.stderr)
+        sys.exit(2)
     print("Globální pravidla:")
     soubory = ["AGENTS.md"] + [os.path.join("podrobnosti", n) for n in sorted(os.listdir(os.path.join(KIT, "global", "podrobnosti")))]
     for nazev in soubory:
@@ -105,8 +111,8 @@ def main():
 
     print("Karta shrnutí:")
     kopiruj(os.path.join(KIT, "scripts", "karta.py"), os.path.join(AGENTS, "scripts", "karta.py"))
-    if "--bez-pojistky" in sys.argv[1:]:
-        print("Pojistka: vynechána (--bez-pojistky).")
+    if "--cloud" in sys.argv[1:]:
+        print("Pojistka a úklid: vynechány (--cloud).")
         print("Hotovo. Claude Code: plugin agent-kit@agent-kit.")
         return
     print("Pojistka:")

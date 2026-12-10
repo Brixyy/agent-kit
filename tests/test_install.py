@@ -64,10 +64,18 @@ with tempfile.TemporaryDirectory() as domov:
          and os.path.isfile(os.path.join(agents, "AGENTS.md.bak")))
 
 with tempfile.TemporaryDirectory() as domov:
-    r = spust(domov, "--bez-pojistky")
-    over("--bez-pojistky: pravidla ano, pojistka ne",
+    r = spust(domov, "--cloud")
+    over("--cloud: pravidla a karta ano, pojistka, modul háčků a úklid ne",
          r.returncode == 0 and os.path.isfile(os.path.join(domov, ".agents", "AGENTS.md"))
-         and not os.path.exists(os.path.join(domov, ".agents", "hooks", "pojistka.py")))
+         and os.path.isfile(os.path.join(domov, ".agents", "scripts", "karta.py"))
+         and not os.path.exists(os.path.join(domov, ".agents", "hooks"))
+         and not os.path.exists(os.path.join(domov, ".agents", "scripts", "uklid.py"))
+         and not os.path.exists(os.path.join(domov, ".agents", "scripts", "uklid_lokalni.py")))
+
+with tempfile.TemporaryDirectory() as domov:
+    r = spust(domov, "--neznamy")
+    over("neznámý přepínač skončí kódem 2 a nic nenainstaluje",
+         r.returncode == 2 and not os.path.exists(os.path.join(domov, ".agents")))
 
 # Zrušené skilly: maže se jen to, co agent-kit sám nainstaloval (značka) nebo co je jeho zrušená kopie (první běh bez značky).
 with tempfile.TemporaryDirectory() as domov:
