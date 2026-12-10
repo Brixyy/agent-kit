@@ -27,6 +27,11 @@
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/spust.sh\" hlavni_vetev.py",
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/spust.sh\" instrukce.py",
+            "timeout": 5
           }
         ]
       }

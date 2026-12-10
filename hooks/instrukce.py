@@ -5,7 +5,7 @@ Audit Brixyy/agent-kit#275, krok 6: Cloudroom vkládá do všech agentů text z 
 zastaraly a nikdo si toho nevšiml. Háček proto při startu session v Cloudroomu porovná:
 - `room-cli instructions get --json` (co Cloudroom opravdu vkládá),
 - `cloudroom/instrukce.md` na main (`gh api …/contents`; bez sítě kopie v tomto pluginu).
-Porovnává se text bez okrajových mezer. Při rozdílu vloží do session výzvu: nastavení mění koordinátor agent-kitu,
+Porovnává se text bez okrajových mezer a s jednotnými konci řádků (gh na Windows může dát CRLF). Při rozdílu vloží do session výzvu: nastavení mění koordinátor agent-kitu,
 ostatní to jen ohlásí. Mimo Cloudroom (bez ROOM_THREAD_ID), bez room-cli nebo při chybě tiše nic.
 Šetrnost: výsledek drží mezipaměť ~/.agents/stav/instrukce.json hodinu (i neúspěch), strop celého háčku ~3 s.
 Pro testy: AGENT_KIT_STAV mění složku mezipaměti, AGENT_KIT_ROOM_CLI a AGENT_KIT_GH jsou cesty k Python skriptům
@@ -64,11 +64,15 @@ def zdroj():
         return None
 
 
+def radky(text):
+    return text.strip().splitlines()
+
+
 def prvni_rozdil(a, b):
     """Číslo prvního řádku, kde se texty liší (od 1)."""
-    ra, rb = a.strip().splitlines(), b.strip().splitlines()
+    ra, rb = radky(a), radky(b)
     for i, (x, y) in enumerate(zip(ra, rb), 1):
-        if x.rstrip() != y.rstrip():
+        if x != y:
             return i
     return min(len(ra), len(rb)) + 1
 
@@ -82,7 +86,7 @@ def zjisti():
     if not nalez:
         return None
     soubor, odkud = nalez
-    shoda = text.strip() == soubor.strip()
+    shoda = radky(text) == radky(soubor)
     return {"shoda": shoda, "radek": 0 if shoda else prvni_rozdil(text, soubor), "odkud": odkud}
 
 
