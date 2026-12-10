@@ -25,6 +25,9 @@ open(prazdny, "w").close()
 os.environ.update(GIT_CONFIG_GLOBAL=prazdny, GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="Test",
                   GIT_AUTHOR_EMAIL="t@example.invalid", GIT_COMMITTER_NAME="Test",
                   GIT_COMMITTER_EMAIL="t@example.invalid", HOME=TMP, USERPROFILE=TMP)
+# Úklid cache pluginu nesmí sahat do skutečné cache na počítači.
+os.environ.pop("CLAUDE_CONFIG_DIR", None)
+os.environ.pop("CLAUDE_CODE_PLUGIN_CACHE_DIR", None)
 
 
 def over(nazev, ok):
