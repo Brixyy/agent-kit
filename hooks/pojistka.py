@@ -1115,7 +1115,7 @@ def _gh_api_slova(slova):
     if metoda_prom:
         return "zápis přes GitHub API (metoda v proměnné, nejde ověřit, že jen čte)"
     metoda = (metoda or ("POST" if pole or vstup else "GET")).upper()
-    cesta = re.sub(r"^https?://[^/]+/|^/|\?.*$", "", cesta or "")
+    cesta = re.sub(r"^https?://[^/]+/|^/|\?.*$|/+$", "", cesta or "")
     if cesta.lower() == "graphql":
         for hodnota, prom in pole:
             nazev, _, obsah = (hodnota or "").partition("=")
@@ -1165,9 +1165,15 @@ def _ma(prep, *nazvy):
 GIT_NASTAVENI_SPOUSTI = re.compile(
     r"^(core\.(pager|editor|sshcommand|hookspath|fsmonitor|askpass|gitproxy|alternaterefscommand)|pager\.|alias\."
     r"|sequence\.editor|credential\.|gpg\.|diff\..+\.(textconv|command)|merge\..+\.driver|filter\."
-    r"|uploadpack\.|receive\.|remote\..+\.(uploadpack|receivepack|proxy)|protocol\.|url\.|include)", re.I)
+    r"|uploadpack\.|receive\.|remote\..+\.(uploadpack|receivepack|proxy)|protocol\.|url\.|include"
+    r"|diff\.external|(diff|merge)tool\.|submodule\..+\.update|init\.templatedir|browser\.|web\.browser|man\.)", re.I)
+# Proměnné prostředí se stejným účinkem (GIT_PAGER=x git log; review #312, kolo 3); PAGER a EDITOR jen u gitu.
+GIT_PROMENNE = re.compile(r"GIT_(PAGER|EDITOR|SEQUENCE_EDITOR|SSH|SSH_COMMAND|EXTERNAL_DIFF|CONFIG\w*|ASKPASS"
+                          r"|EXEC_PATH|TEMPLATE_DIR|PROXY_COMMAND)$", re.I)
+PROMENNE_PROGRAMU = re.compile(r"(PAGER|EDITOR|VISUAL|LESSOPEN|LESSCLOSE)$", re.I)
 # Přepínače podpříkazů, které spustí zadaný příkaz (--upload-pack, difftool -x, grep -O, archive --exec).
-GIT_SPOUSTI = {"--upload-pack", "--receive-pack", "--exec", "--extcmd", "--open-files-in-pager", "--exec-path"}
+GIT_SPOUSTI = {"--upload-pack", "--receive-pack", "--exec", "--extcmd", "--open-files-in-pager", "--exec-path",
+               "--template"}
 GIT_SPOUSTI_KRATKE = {"clone": "u", "ls-remote": "u", "difftool": "x", "grep": "O"}
 
 
@@ -1179,8 +1185,16 @@ def _git_spousti(pod, arg, globalni):
             if a == "--config-env" and k + 1 < len(globalni) else None
         if a.split("=", 1)[0] == "--exec-path" or hodnota and GIT_NASTAVENI_SPOUSTI.match(hodnota):
             return f"git s nastavením, které spouští jiný program ({hodnota or a})"
-    if pod == "config" and any(GIT_NASTAVENI_SPOUSTI.match(a) for a in arg if not a.startswith("-")) and not any(
-            a in ("--get", "--get-all", "--get-regexp", "-l", "--list", "--unset", "--show-origin") for a in arg):
+    if pod == "clone":
+        for k, a in enumerate(arg):
+            hodnota = a.split("=", 1)[1] if a.startswith("--config=") else arg[k + 1] if a in ("-c", "--config") \
+                and k + 1 < len(arg) else a[2:] if a.startswith("-c") and len(a) > 2 else None
+            if hodnota and GIT_NASTAVENI_SPOUSTI.match(hodnota):
+                return f"git clone s nastavením, které spouští jiný program ({hodnota})"
+    pozice = [a for a in arg if not a.startswith("-")]
+    if pod == "config" and pozice[:1] not in (["get"], ["list"]) and any(GIT_NASTAVENI_SPOUSTI.match(a) for a in pozice) \
+            and not any(a in ("--get", "--get-all", "--get-regexp", "-l", "--list", "--unset", "--show-origin")
+                        for a in arg):
         return "git config s nastavením, které spouští jiný program (pager, editor, alias, hooky…)"
     kratke = GIT_SPOUSTI_KRATKE.get(pod, "")
     for a in arg:
@@ -1295,7 +1309,7 @@ def _gh_slova(slova):
     sloveso = pozice[1][0] if len(pozice) > 1 else ""
     if skupina == "pr" and sloveso == "merge" and any(s.split("=")[0] == "--admin" for s, _ in slova):
         return "sloučení PR mimo povinné kontroly (gh pr merge --admin)"
-    if skupina == "auth" and any(s in ("-t", "--show-token") or re.fullmatch(r"-[a-zA-Z]*t[a-zA-Z]*", s)
+    if skupina == "auth" and any(s.split("=")[0] in ("-t", "--show-token") or re.fullmatch(r"-[a-zA-Z]*t[a-zA-Z]*", s)
                                  for s, _ in slova):
         return "gh auth s výpisem tokenu (-t, --show-token)"
     if skupina == "repo" and sloveso == "edit":  # nastavení repa je vratné; zveřejnění ne (#275, nález 3)
@@ -1410,6 +1424,13 @@ def _jmena(slovo):
     return jmena
 
 
+def _jen_ssh(promenna, hodnota):
+    """GIT_SSH_COMMAND="ssh -i klíč -o …" (běžné nastavení klíče) projde; ProxyCommand a LocalCommand spouští program."""
+    return promenna.upper() in ("GIT_SSH_COMMAND", "GIT_SSH") and bool(
+        re.fullmatch(r"(\S*[\\/])?ssh(\.exe)?(\s+[^;&|`$()<>]*)?", hodnota.strip(), re.I)) and not re.search(
+        r"(proxy|local)command|permitlocalcommand|knownhostscommand|match\s+exec", hodnota, re.I)
+
+
 def tabulka_riziko(seznam, cwd=None):
     """Rozbor po příkazech (audit Brixyy/agent-kit#275, krok 4): git, gh, vercel, railway, curl a spol., mazání a find.
     Vrátí popis rizika, nebo None."""
@@ -1419,7 +1440,16 @@ def tabulka_riziko(seznam, cwd=None):
         if not p.slova:
             continue
         slova = p.argumenty
-        for jmeno in _jmena(p.slova[0][0]):
+        jmena = _jmena(p.slova[0][0])
+        nastavene = list(p.prirazeni)
+        if jmena & {"export", "declare", "typeset", "set", "setx", "set-item", "set-variable"}:
+            nastavene += [(re.sub(r"^(env:|\$env:)", "", s.split("=", 1)[0], flags=re.I), s.partition("=")[2])
+                          for s, _ in slova if not s.startswith("-")]
+        for promenna, hodnota in nastavene:
+            if (GIT_PROMENNE.match(promenna) or "git" in jmena and PROMENNE_PROGRAMU.match(promenna)) \
+                    and not _jen_ssh(promenna, hodnota):
+                return f"proměnná {promenna}, kterou git spustí jiný program"
+        for jmeno in jmena:
             popis = None
             if jmeno == "git":
                 popis = _git_slova(slova, cwd)

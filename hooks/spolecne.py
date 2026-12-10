@@ -117,11 +117,13 @@ def ucet(cas=5):
 class Prikaz:
     """slova: [(text, proměnná)], proměnná = slovo obsahuje $X, $( ) nebo `…` (hodnota nejde ověřit);
     z_roury: argumenty dostane z roury nebo xargs; telo: text heredocu nebo here-stringu na vstupu;
-    vystupy: cíle přesměrování > a >>; skryty: obsah, který nejde rozebrat (pwsh -EncodedCommand, eval $X)."""
-    __slots__ = ("slova", "z_roury", "telo", "vystupy", "skryty")
+    vystupy: cíle přesměrování > a >>; skryty: obsah, který nejde rozebrat (pwsh -EncodedCommand, eval $X);
+    prirazeni: proměnné nastavené pro příkaz [(název, hodnota)] (GIT_PAGER=x git log, env A=1 …, $env:A = …)."""
+    __slots__ = ("slova", "z_roury", "telo", "vystupy", "skryty", "prirazeni")
 
     def __init__(self):
         self.slova, self.z_roury, self.telo, self.vystupy, self.skryty = [], False, None, [], False
+        self.prirazeni = []
 
     @property
     def program(self):
@@ -439,8 +441,14 @@ class _Rozbor:
             s, prom = slova[i]
             jmeno = nazev_programu(s) if not prom else ""
             if re.fullmatch(r"[A-Za-z_]\w*\+?=.*", s, re.S) and not (i == 0 and self.ps):
+                nazev, _, hodnota = s.partition("=")
+                p.prirazeni.append((nazev.rstrip("+"), hodnota))
                 i += 1  # PROMENNA=hodnota
-            elif self.ps and prom and s.startswith("$") and (s.endswith("=") or i + 1 < len(slova) and slova[i + 1][0] == "="):
+            elif (self.ps or s.lower().startswith("$env:")) and prom and s.startswith("$") and (
+                    s.endswith("=") or i + 1 < len(slova) and slova[i + 1][0] == "="):
+                hodnota = slova[i + 1][0] if s.endswith("=") and i + 1 < len(slova) else slova[i + 2][0] \
+                    if i + 2 < len(slova) else ""
+                p.prirazeni.append((re.sub(r"^\$(env:)?", "", s.rstrip("=").strip()), hodnota))
                 i += 1 if s.endswith("=") else 2  # $x = …
             elif jmeno in KLICOVA or s in ("{", "}"):
                 i += 1
@@ -451,6 +459,8 @@ class _Rozbor:
             elif jmeno == "env":
                 i += 1
                 while i < len(slova) and (slova[i][0].startswith("-") or "=" in slova[i][0]):
+                    if not slova[i][0].startswith("-"):
+                        p.prirazeni.append(tuple(slova[i][0].split("=", 1)))
                     i += 2 if slova[i][0] in ("-u", "-C", "--unset", "--chdir", "-S") else 1
             elif jmeno in ("nohup", "exec", "command", "setsid", "stdbuf", "nice", "ionice", "call", "start-process",
                            "busybox") \
@@ -467,8 +477,10 @@ class _Rozbor:
                 i += 1
                 z_roury = True
                 while i < len(slova) and slova[i][0].startswith("-"):
-                    i += 2 if re.fullmatch(r"-[0prtx]*[IidLnPsEa]|--(arg-file|delimiter|max-args|max-procs|max-chars"
-                                           r"|max-lines|eof|replace|process-slot-var)", slova[i][0]) else 1
+                    # Jen přepínače s povinnou samostatnou hodnotou (-i, --replace, --eof a --max-lines mají hodnotu
+                    # jen připojenou; review #312, kolo 3); -J a -R jsou z BSD/macOS.
+                    i += 2 if re.fullmatch(r"-[0prtx]*[IdLnPsEaJR]|--(arg-file|delimiter|max-args|max-procs|max-chars"
+                                           r"|process-slot-var)", slova[i][0]) else 1
             elif jmeno in ("npx", "bunx", "pnpx"):
                 i += 1
                 while i < len(slova) and slova[i][0].startswith("-"):
