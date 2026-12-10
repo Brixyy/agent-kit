@@ -123,7 +123,7 @@ Pevný tvar, aby šly zprávy porovnat týden po týdnu:
 4. **Telegram** podle `KRITIK.md` (když chybí, bot asistenta) a `podrobnosti/telegram.md` (skill `telegram-zprava`, žádné odkazy na GitHub, tedy ani na deník): hotový obrázek z kroku 2 jako fotka: `python -I <asistent>/nastroje/telegram_zprava.py posli-obrazek <kopie>.png [karta.json]` (JSON jen s `detail` a `detail_text`; tlačítko Detail jen na stránku mimo GitHub, aplikace projektu nebo Telegraph, jinak JSON vynech a fotka jde bez tlačítka). Každá věc k rozhodnutí jako samostatná zpráva s tlačítky Schválit / Zamítnout / Probrat navázaná na ticket návrhu (pole `rozhodnuti`; rozhodovací tlačítka umí jen bot asistenta).
 
 ## Vztah k `audit` a `reviewer`
-- **`audit`** = hloubková kontrola kódu, testů, bezpečnosti a provozu, 2× měsíčně (1. a 15.). Kritik ji nedělá, jen se na výsledek odkáže.
+- **`audit`** = hloubková kontrola kódu, testů, bezpečnosti a provozu, každých 14 dní (10. a 24.). Kritik ji nedělá, jen se na výsledek odkáže.
 - **`reviewer`** = každé PR v běžném provozu, před sloučením. Kritik nečte diff.
 - **`kritik`** = průběžný nezávislý pohled na směr a celek proti `CIL.md`: děláme správné věci a vedou k cíli?
 - Hlídání provozu projektu (že věci běží) zůstává jinde; kritik hlídá, jestli se dělají správné věci.
