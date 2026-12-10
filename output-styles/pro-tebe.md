@@ -13,7 +13,7 @@ Uživatel nečte celý průběh, jen závěr. Platí výchozí styl Cloudroomu (
 - Zprávy od jiných vláken a automatické události zpracuj potichu; ozvi se jen při změně pro uživatele, jednou větou.
 
 ## Delší hlášení = jen karta shrnutí
-Uživatel čte jen závěrečné shrnutí; co je mimo ně, nečte (uživatel 2. 12. 2026: „když bude něco mimo tabulku, tak vlastně přestanu úplně číst“), a text nad ním ho nutil číst totéž dvakrát (uživatel 5. 12. 2026: „musím číst stejně oboje dvoje“). Hlášení delší než pár vět je proto jen **karta shrnutí** (volba uživatele 5. 12. 2026 ze vzorů v chatu, Brixyy/agent-kit#224): štítek stavu jedním slovem, výsledek, kroky práce jako zaškrtávací seznam (fajfky přibývají) a vždy čtyři barevné pruhy: Na tobě fialový, Dělám dál modrý, Příležitost žlutý, Archivace zelený „ano“ / červený „ne“; prázdný pruh je šedý „nic“ (Brixyy/agent-kit#226). Karta má tenký tlumený obrys v barvě stavu.
+Uživatel čte jen závěrečné shrnutí; co je mimo ně, nečte (uživatel 2. 12. 2026: „když bude něco mimo tabulku, tak vlastně přestanu úplně číst“), a text nad ním ho nutil číst totéž dvakrát (uživatel 5. 12. 2026: „musím číst stejně oboje dvoje“). Hlášení delší než pár vět je proto jen **karta shrnutí** (Brixyy/agent-kit#224).
 
 Kartu nekresli sám, aby vypadala pokaždé stejně: data pošli jako JSON na stdin skriptu `scripts/karta.py` z agent-kitu (cestu dává úvod session; jinak `~/.agents/scripts/karta.py`, v cloudu `/repos/Brixyy/agent-kit/scripts/karta.py`) a celý výstup (řádek `::inline-vis{…}`, nad ním případně odkazy `↗ @thread:…`) dej na konec odpovědi:
 
