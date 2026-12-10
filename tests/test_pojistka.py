@@ -7,6 +7,7 @@ import concurrent.futures
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -1543,6 +1544,7 @@ def pad_uvnitr():
     rozbita = os.path.join(slozka, "pojistka.py")
     with open(rozbita, "w", encoding="utf-8") as f:
         f.write(kod)
+    shutil.copy(os.path.join(os.path.dirname(HOOK), "spolecne.py"), slozka)
     v = subprocess.run([sys.executable, "-I", rozbita], input=json.dumps(bash("git status")), capture_output=True,
                        text=True, encoding="utf-8", env=PROSTREDI, cwd=MIMO)
     return "deny" if v.returncode == 0 and '"deny"' in v.stdout and "RuntimeError" in v.stdout else f"PROJDE (kód {v.returncode})"
@@ -1553,6 +1555,21 @@ for popis, vstup in [("neplatný JSON", b"{x"), ("prázdný vstup", b""), ("sezn
     ulohy.append(("pád: " + popis, lambda v=vstup: surovy(v), "deny"))
     ulohy.append(("pád codex: " + popis, lambda v=vstup: surovy(v, "--exit-code"), "deny"))
 ulohy.append(("pád: chyba uvnitř posouzení", pad_uvnitr, "deny"))
+
+
+def bez_modulu(*argumenty):
+    """Kopie pojistky bez hooks/spolecne.py vedle sebe (neúplná instalace) zakáže, nespadne (krok 21)."""
+    slozka = tempfile.mkdtemp()
+    shutil.copy(HOOK, slozka)
+    v = subprocess.run([sys.executable, "-I", os.path.join(slozka, "pojistka.py"), *argumenty], input=json.dumps(bash("ls")),
+                       capture_output=True, text=True, encoding="utf-8", env=PROSTREDI, cwd=MIMO)
+    if argumenty:
+        return "deny" if v.returncode == 2 and "spolecne.py" in v.stderr else f"PROJDE (kód {v.returncode})"
+    return "deny" if v.returncode == 0 and '"deny"' in v.stdout and "spolecne.py" in v.stdout else f"PROJDE (kód {v.returncode})"
+
+
+ulohy.append(("pád: chybí společný modul", bez_modulu, "deny"))
+ulohy.append(("pád codex: chybí společný modul", lambda: bez_modulu("--exit-code"), "deny"))
 zacatek = time.time()
 with concurrent.futures.ThreadPoolExecutor(max_workers=max(2, min(8, os.cpu_count() or 2))) as pool:
     vysledky = list(pool.map(lambda u: u[1](), ulohy))

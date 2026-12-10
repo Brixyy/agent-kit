@@ -34,7 +34,11 @@ import time
 
 # Společný modul háčků (hooks/spolecne.py; install.py ho kopíruje vedle pojistky do ~/.agents/hooks).
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from spolecne import program_room_cli, zabij_strom  # noqa: E402
+try:
+    from spolecne import program_room_cli, zabij_strom  # noqa: E402
+    CHYBA_MODULU = None
+except ImportError as _chyba:  # chybějící kopie v ~/.agents/hooks: main akci zakáže, nespadne
+    CHYBA_MODULU = f"{type(_chyba).__name__}: {_chyba}"
 
 POTVRZENI = os.path.join(os.path.expanduser("~"), ".agents", "potvrzeno.txt")
 EXIT_KOD = "--exit-code" in sys.argv
@@ -1879,6 +1883,9 @@ def main():
             raise ValueError("vstup není objekt JSON")
     except ValueError as chyba:
         vystup("deny", f"Pojistka: neplatný vstup háčku ({chyba}), akce je pro jistotu zakázaná. {OPRAVA}")
+    if CHYBA_MODULU:
+        vystup("deny", f"Pojistka: chybí společný modul hooks/spolecne.py ({CHYBA_MODULU}), akce je pro jistotu "
+                       f"zakázaná. Spusť znovu scripts/install.py (agent-kit), nebo to řekni uživateli.")
     try:
         posud(data)
     except Exception as chyba:
