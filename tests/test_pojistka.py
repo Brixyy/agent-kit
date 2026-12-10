@@ -671,7 +671,8 @@ PRIPADY += [(p, "deny") for p in (
     "curl 'https://abc.supabase.co/rest/v1/users?id=eq.1&name=eq.x' -d '{\"a\":1}'",
     "Invoke-RestMethod -Uri https://api.vercel.com/v1/x -Method:Delete",
     "Invoke-RestMethod -Uri:https://api.vercel.com/v1/x -Method Delete",
-    "curl --url=https://api.vercel.com/v1/x -X POST", "curl -K nastaveni.txt https://api.vercel.com/v1/x")]
+    "curl --url=https://api.vercel.com/v1/x -X POST", "curl -K nastaveni.txt https://api.vercel.com/v1/x",
+    "curl -sBX DELETE https://api.vercel.com/v1/x", "curl -Bd x https://api.vercel.com/v1/x")]
 PRIPADY += [(p, "PROJDE") for p in (
     "gh repo edit --description x", "gh repo view --json visibility",
     f"curl {SUPA_API}", "curl -s https://api.vercel.com/v9/projects -H \"Authorization: Bearer $V\"",

@@ -808,7 +808,7 @@ HTTP_DATA = {"--data", "--data-raw", "--data-binary", "--data-urlencode", "--dat
              "--form-string", "--upload-file", "--post-data", "--post-file", "--body-data", "--body-file"}
 # Krátké přepínače curl s hodnotou (zbytek slova nebo další slovo). Spojené přepínače (-sX POST, -sd '{}') se
 # procházejí po znacích; X je metoda, d/F/T data, K nastavení ze souboru (může přidat cokoli). U curl je -x proxy.
-CURL_S_HODNOTOU = set("ABbCcDdEeFHKmoPQrTtUuwXxYyz")
+CURL_S_HODNOTOU = set("AbCcDdEeFHKmoPQrTtUuwXxYyz")
 
 
 def http_zapis_riziko(text):
