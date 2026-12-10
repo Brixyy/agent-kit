@@ -43,12 +43,68 @@ PLATNOST_S = 15 * 60
 CAS_ROZBORU_S = 6
 CAS_PUSHU_S = 2  # ověření aktuální větve gitem po rozboru, celkem (6 + 2 s < 10 s)
 
-# Soubory, kterými agent vypíná vlastní kontroly: pojistka, hooky pluginu, nastavení s hooky.
-# Výjimka jen pro stejnojmenný modul výpočtu prove-statika (src/prove_statika/pojistka.py),
-# který vlastní kontrolou agenta není; při pochybnosti pojistka blokuje dál.
+# Projektové výjimky (audit Brixyy/agent-kit#275, krok 17): soubor .agents/pojistka.json v kořeni repozitáře projektu
+# (hledá se od pracovní složky háčku nahoru po kořen repa; mimo repo jen v ní). Veřejná pojistka nezná servery
+# ani moduly projektů. Soubor je sám vlastní kontrolou (úprava chce potvrzení) a povolí jen omezené tvary:
+# - "ssh_cteni": [{"host": "vps", "prikaz": "sudo -u x /cesta/skript.sh", "rezimy": ["sql"], "cesta_api": true}]
+#   čtecí skript na serveru: se vstupem ze souboru (ssh host 'skript rezim' < dotaz.rezim) nebo s cestou API;
+# - "nejsou_kontroly": ["src/modul/pojistka.py"] stejnojmenný soubor projektu, který vlastní kontrolou není.
+# Neplatný soubor nebo položka se nepoužije (pojistka je pak přísnější).
+NASTAVENI_PROJEKTU = os.path.join(".agents", "pojistka.json")
+
+
+def nastaveni_projektu(slozka):
+    """Nastavení z .agents/pojistka.json: od složky nahoru po kořen repozitáře; mimo repozitář jen v ní."""
+    slozka = os.path.abspath(slozka)
+    v_repu = _v_repu(slozka)
+    while True:
+        try:
+            with open(os.path.join(slozka, NASTAVENI_PROJEKTU), encoding="utf-8") as f:
+                data = json.load(f)
+            return data if isinstance(data, dict) else {}
+        except (OSError, ValueError):
+            pass
+        nadrazena = os.path.dirname(slozka)
+        if not v_repu or os.path.exists(os.path.join(slozka, ".git")) or nadrazena == slozka:
+            return {}
+        slozka = nadrazena
+
+
+def _v_repu(slozka):
+    """Složka leží v repozitáři (ona nebo některá nadřazená má .git)."""
+    while True:
+        if os.path.exists(os.path.join(slozka, ".git")):
+            return True
+        nadrazena = os.path.dirname(slozka)
+        if nadrazena == slozka:
+            return False
+        slozka = nadrazena
+
+
+try:
+    PROJEKT = nastaveni_projektu(os.getcwd())
+except OSError:
+    PROJEKT = {}
+
+
+def _nejsou_kontroly(nastaveni):
+    """Rodičovské složky stejnojmenných souborů projektu (src/modul/pojistka.py → modul); ne hooks ani skrytá složka."""
+    polozky = nastaveni.get("nejsou_kontroly")
+    slozky = set()
+    for cesta in polozky if isinstance(polozky, list) else []:
+        m = isinstance(cesta, str) and re.fullmatch(r"([\w.-]+/)*([A-Za-z0-9_-]+)/pojistka\.py", cesta.replace("\\", "/"))
+        if m and m.group(2).lower() != "hooks":
+            slozky.add(m.group(2))
+    return sorted(slozky)
+
+
+NEJSOU_KONTROLY = _nejsou_kontroly(PROJEKT)
+# Soubory, kterými agent vypíná vlastní kontroly: pojistka, hooky pluginu, nastavení s hooky, projektové výjimky
+# (pojistka.json i bez cesty a celá složka .agents, ať nejde přepsat po cd .agents ani kopií složky; review #304).
 # Spouštěč spust.sh se hlídá v hooks/ nebo bez cesty (jiné projekty můžou mít vlastní scripts/spust.sh).
 VLASTNI_KONTROLY = (
-    r"(?<![\w-])((?<!prove_statika[\\/])pojistka\.py|pojist~\d+\.py"
+    r"(?<![\w-])(" + "".join(r"(?<!" + re.escape(n) + r"[\\/])" for n in NEJSOU_KONTROLY) + r"pojistka\.py"
+    r"|pojist~\d+\.py|pojistka\.json(?![\w.])|\.agents(?=[\\/]?[\"']?(\s|$))"
     r"|hooks[\\/]spust\.sh|(?<![\w-][\\/])spust\.sh|hooks[\\/]hooks\.json|\.codex[\\/]hooks\.json)"
 )
 NASTAVENI = re.compile(r"/\.claude/settings(\.local)?\.json$", re.I)
@@ -154,21 +210,38 @@ SSH_BEZPECNE = re.compile(
     re.I,
 )
 SSH_VERZE = re.compile(r"ssh(\.exe)?[ \t]+-V" + SSH_ZA, re.I)
-# Čtecí vstup Elyonu (Brixyy/elyon#1986): kontejner jen pro čtení, bez klíčů, databázová role bez
-# zápisu. Projdou přesně tyto dva tvary se vstupem jen ze souboru (< soubor) a nic dalšího:
-# žádná předpona, roura, přepínač, proměnná ani další znak shellu uvnitř ani za voláním.
-SSH_CTECI_VSTUP = re.compile(
-    r"ssh vps 'sudo -u elyon /opt/elyon/cteni\.sh (?P<rezim>sql|py)'[ \t]*<[ \t]*"
-    # Soubor jen s příponou režimu (.sql / .py), bez síťové cesty a tajných složek (.env, .ssh, .agents).
-    r"(?![\w./:-]*//)(?i:(?![\w./:-]*(\.env|\.ssh|\.agents)))[\w./:-]+\.(?P=rezim)[ \t]*\Z")
-# Čtecí API Elyonu (Brixyy/agent-kit#212): api-cteni.sh na čtecím přístupu vps pošle jen GET na jednu
-# cestu a nevrací skutečné peníze ani Telegram (Brixyy/elyon#1926). Projde jen přesně tento tvar;
-# cesta bez tečky, % a // (skrytá místa), ? jen v dvojitých uvozovkách. Bez &: PowerShell 5.1 vnitřní
-# uvozovky zahodí a vzdálený bash by za & spustil další příkaz (review #213).
-SSH_CTECI_API = re.compile(
-    r"ssh vps 'sudo -u elyon /opt/elyon/api-cteni\.sh (?!\S*//)(/[A-Za-z0-9/_=,:+-]*|\"/[A-Za-z0-9/_?=,:+-]*\")'"
-    + SSH_ZA)
-# SSH_CTECI_VSTUP a SSH_CTECI_API smí stát jen na začátku příkazu: na začátku textu, za novým řádkem, ; nebo &&
+# Čtecí skripty projektu na serveru (.agents/pojistka.json, "ssh_cteni"; poprvé Elyon, Brixyy/elyon#1986, #1926,
+# Brixyy/agent-kit#212). Skript na serveru musí jen číst; pojistka hlídá jen přesný tvar volání:
+# - vstup ze souboru: ssh host 'skript rezim' < dotaz.rezim; soubor jen s příponou režimu, bez síťové cesty
+#   a tajných složek (.env, .ssh, .agents), žádná předpona, roura, přepínač, proměnná ani další znak shellu;
+# - cesta API: ssh host 'skript /cesta'; cesta bez tečky, % a // (skrytá místa), ? jen v dvojitých uvozovkách.
+#   Bez &: PowerShell 5.1 vnitřní uvozovky zahodí a vzdálený bash by za & spustil další příkaz (review #213).
+SSH_CTECI_SKRIPT = re.compile(r"(sudo -u [\w-]+ )?/[\w./-]+\.sh")
+SSH_CTECI_SOUBOR = (r"(?![\w./:-]*//)(?i:(?![\w./:-]*(\.env|\.ssh|\.agents)))[\w./:-]+\.(?P=rezim)[ \t]*\Z")
+SSH_CTECI_CESTA = r" (?!\S*//)(/[A-Za-z0-9/_=,:+-]*|\"/[A-Za-z0-9/_?=,:+-]*\")'" + SSH_ZA
+
+
+def ssh_cteci_vzory(nastaveni):
+    vzory = []
+    polozky = nastaveni.get("ssh_cteni")
+    for v in polozky if isinstance(polozky, list) else []:
+        if not isinstance(v, dict):
+            continue
+        host, skript = str(v.get("host", "")), str(v.get("prikaz", ""))
+        if not re.fullmatch(r"[\w.-]+", host) or ".." in skript or not SSH_CTECI_SKRIPT.fullmatch(skript):
+            continue
+        zaklad = "ssh " + re.escape(host) + " '" + re.escape(skript)
+        rezimy = v.get("rezimy")
+        rezimy = [r for r in rezimy if isinstance(r, str) and re.fullmatch(r"\w+", r)] if isinstance(rezimy, list) else []
+        if rezimy:
+            vzory.append(re.compile(zaklad + r" (?P<rezim>" + "|".join(rezimy) + r")'[ \t]*<[ \t]*" + SSH_CTECI_SOUBOR))
+        if v.get("cesta_api") is True:
+            vzory.append(re.compile(zaklad + SSH_CTECI_CESTA))
+    return vzory
+
+
+SSH_CTECI = ssh_cteci_vzory(PROJEKT)
+# Čtecí skript smí stát jen na začátku příkazu: na začátku textu, za novým řádkem, ; nebo &&
 # (ne za \, uvozovkou, rourou ani předponou jako xargs, sudo, X=1).
 SSH_CTECI_PRED = re.compile(r"(\A|(?<!\\)(\n|;|&&))[ \t]*\Z")
 STAZENI = re.compile(
@@ -252,7 +325,7 @@ def _vzdaleny_jen_cte(cmd):
 
 def ssh_riziko(prikaz, maskovat=True):
     """Vrátí popis rizika pro ssh/scp/rsync/… na server, nebo None."""
-    ma_cr = "\r" in prikaz  # \r mění dělení na slova v bash: výjimka SSH_CTECI_VSTUP pak neplatí
+    ma_cr = "\r" in prikaz  # \r mění dělení na slova v bash: výjimka pro čtecí skript pak neplatí
     prikaz = prikaz.replace("\r", "")
     hledany = _maskuj(prikaz) if maskovat else prikaz
     # find -exec ssh … spustí ssh bez oddělovače příkazů, SSH_VOLANI ho nevidí (agent-kit#116).
@@ -281,7 +354,7 @@ def ssh_riziko(prikaz, maskovat=True):
             return "příkaz na vzdáleném serveru (" + nastroj + ")"
         if SSH_VERZE.match(prikaz, zacatek):
             continue
-        if (not ma_cr and (SSH_CTECI_VSTUP.match(prikaz, zacatek) or SSH_CTECI_API.match(prikaz, zacatek))
+        if (not ma_cr and any(v.match(prikaz, zacatek) for v in SSH_CTECI)
                 and SSH_CTECI_PRED.search(prikaz[:zacatek])):
             continue
         b = SSH_BEZPECNE.match(prikaz, zacatek)
@@ -530,6 +603,8 @@ RIZIKOVE_PRIKAZY = [
     (KOPIRUJE + r"(\s+-\S+)*\s+[^\s-]\S*[^\n;&|]*?[\s=]\S*?" + CIL_KONTROLY
      + r"|" + KOPIRUJE + r"[^\n;&|]*-(Destination|-?target-directory)[\s=]+\S*" + CIL_KONTROLY,
      "úprava pojistky nebo hooků"),
+    # Kopie celé složky .agents (i jako zdroj): cp -r ../jiny/.agents . přepíše projektové výjimky (review #304).
+    (KOPIRUJE + r"[^\n;&|]*(?<![\w-])\.agents[\\/]?[\"']?(\s|$)", "úprava pojistky nebo hooků"),
     (r"(?<![\w-])dd\b[^\n;&|]*\bof=\S*" + CIL_KONTROLY, "úprava pojistky nebo hooků"),
     # PowerShell přes .NET: [IO.File]::WriteAllText('hooks\pojistka.py', …) (Brixyy/agent-kit#162).
     (r"File\]::(Write|Append|Copy|Move|Delete|Replace|Create|OpenWrite|SetAttributes)\w*[^\n;&|]*("
