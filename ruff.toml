@@ -1,0 +1,15 @@
+# Ruff: jen kontrola chyb, žádné formátování ani styl. Pouští se ručně (`uvx ruff check .`), v CI není.
+target-version = "py310"
+
+[lint]
+select = ["E", "F", "W", "B"]
+ignore = [
+    "E501",  # dlouhé řádky: české texty a tabulky testů
+    "B905",  # zip bez strict
+]
+
+[lint.per-file-ignores]
+# Háčky se mění jen po souhlasu uživatele, proto se jejich styl nehlídá.
+"hooks/*" = ["E731", "E741", "B007"]
+# Testy jsou skripty: importy uprostřed, nepoužité počítadlo smyčky.
+"tests/*" = ["E401", "E402", "B007"]

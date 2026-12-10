@@ -1,0 +1,359 @@
+{
+  "postupy": [
+    {
+      "id": "funkce",
+      "nazev": "Nová funkce",
+      "vysledek": "Od nápadu po ověřený web",
+      "sirka": 1460,
+      "vyska": 800,
+      "uvod": "Velký blok řídí, menší bloky jsou jeho kroky. Teplé kosočtverce jsou brány, kde rozhoduješ ty. Čárkovaně: co nastane jen někdy.",
+      "bloky": [
+        {"id": "ty", "x": 30, "y": 330, "w": 120, "h": 64, "druh": "pill you", "nazev": "Ty", "popis": "nápad v chatu"},
+        {"id": "lead", "x": 200, "y": 70, "w": 380, "h": 470, "druh": "box"},
+        {"id": "koord", "x": 222, "y": 100, "w": 336, "h": 84, "druh": "lead", "nazev": "Hlavní vlákno projektu", "popis": "koordinátor: vede celou práci a mluví jen s tebou", "skill": "koordinator"},
+        {"id": "triaz", "x": 222, "y": 220, "w": 160, "h": 104, "druh": "", "nazev": "Třídění a volby", "popis": "přijmout, zmenšit, odmítnout; 1–3 otázky", "skill": "nez-zacnes-stavet", "cislo": "1"},
+        {"id": "nahled", "x": 398, "y": 220, "w": 160, "h": 104, "druh": "", "nazev": "Klikací náhled", "popis": "vzhled s vymyšlenými daty, PC i mobil", "skill": "nez-zacnes-stavet", "cislo": "2"},
+        {"id": "spec", "x": 222, "y": 410, "w": 336, "h": 96, "druh": "", "nazev": "Specifikace", "popis": "zapíše se do docs/ a úkolu; kód až po schválení", "skill": "docs · ADR", "cislo": "3"},
+        {"id": "ukol", "x": 640, "y": 250, "w": 150, "h": 92, "druh": "", "nazev": "Úkol a větev", "popis": "1 úkol = 1 větev = 1 PR", "skill": "prace-workflow", "cislo": "4"},
+        {"id": "workers", "x": 840, "y": 70, "w": 230, "h": 430, "druh": "box"},
+        {"id": "w1", "x": 860, "y": 104, "w": 190, "h": 96, "druh": "", "nazev": "Pod-vlákno A", "popis": "vlastní kopie kódu", "skill": "Claude Code", "cislo": "5"},
+        {"id": "w2", "x": 860, "y": 226, "w": 190, "h": 96, "druh": "", "nazev": "Pod-vlákno B", "popis": "vlastní kopie kódu", "skill": "Codex"},
+        {"id": "w3", "x": 860, "y": 348, "w": 190, "h": 96, "druh": "", "nazev": "Pod-vlákno C", "popis": "jen když se práce dá rozdělit", "skill": "…"},
+        {"id": "kontrola", "x": 1120, "y": 70, "w": 200, "h": 330, "druh": "box"},
+        {"id": "review", "x": 1138, "y": 100, "w": 164, "h": 120, "druh": "", "nazev": "Review", "popis": "jiný model PR jen čte a hledá chyby", "skill": "reviewer", "cislo": "6"},
+        {"id": "ci", "x": 1138, "y": 250, "w": 164, "h": 120, "druh": "", "nazev": "Testy CI", "popis": "GitHub Actions: testy, lint, typy", "skill": "GitHub", "cislo": "7"},
+        {"id": "merge", "x": 1138, "y": 450, "w": 164, "h": 84, "druh": "", "nazev": "Sloučení", "popis": "Vercel pak nasadí sám", "skill": "koordinator", "cislo": "8"},
+        {"id": "over", "x": 900, "y": 600, "w": 220, "h": 92, "druh": "", "nazev": "Ověření jako ty", "popis": "proklikání na PC i mobilu, i přihlášená část", "skill": "overovatel-ui", "cislo": "9"},
+        {"id": "karta", "x": 600, "y": 610, "w": 200, "h": 72, "druh": "pill you", "nazev": "Karta shrnutí → ty", "popis": "co je hotové a kde to uvidíš"},
+        {"id": "rules", "x": 30, "y": 730, "w": 1290, "h": 46, "druh": "side rule", "nazev": "agent-kit · pravidla, skilly a pojistky platí v každém kroku"},
+        {"id": "director", "x": 1350, "y": 90, "w": 96, "h": 120, "druh": "side", "nazev": "Director", "popis": "hlídá, jestli vlákno nestojí"},
+        {"id": "loops", "x": 1350, "y": 250, "w": 96, "h": 120, "druh": "side", "nazev": "Loopy", "popis": "hlídání webů, ranní kontroly"}
+      ],
+      "boxy": {
+        "lead": "ŘÍDÍ · hlavní vlákno",
+        "workers": "STAVÍ · pod-vlákna paralelně",
+        "kontrola": "KONTROLUJE · nikdo nehodnotí sám sebe"
+      },
+      "sipky": [
+        ["ty", "koord", "", "zadání"],
+        ["koord", "triaz", ""],
+        ["triaz", "nahled", ""],
+        ["nahled", "spec", "w", "tvoje volba"],
+        ["spec", "ukol", "w", "schválíš"],
+        ["ukol", "w1", ""],
+        ["ukol", "w2", ""],
+        ["ukol", "w3", "d"],
+        ["w1", "review", ""],
+        ["w2", "review", ""],
+        ["review", "ci", ""],
+        ["ci", "merge", ""],
+        ["ci", "w2", "d", "selhalo → oprava"],
+        ["merge", "over", ""],
+        ["over", "karta", ""],
+        ["karta", "ty", "w"],
+        ["director", "koord", "d"],
+        ["loops", "ci", "d"]
+      ],
+      "zvlastni": {
+        "ci>w2": {"d": "M1138,330 L1090,330 Q1080,330 1080,320 L1080,284 Q1080,274 1070,274 L1050,274", "popisek": [1086, 300]},
+        "karta>ty": {"d": "M600,646 L100,646 Q90,646 90,636 L90,394"},
+        "over>karta": {"d": "M900,646 L800,646"},
+        "merge>over": {"d": "M1220,534 L1220,580 Q1220,590 1210,590 L1020,590 Q1010,590 1010,600 L1010,600"},
+        "director>koord": {"d": "M1350,150 L1335,150 Q1330,150 1330,140 L1330,40 Q1330,30 1320,30 L400,30 Q390,30 390,40 L390,100"},
+        "loops>ci": {"d": "M1350,310 L1302,310"},
+        "spec>ukol": {"d": "M558,458 L600,458 Q610,458 610,448 L610,306 Q610,296 620,296 L640,296", "popisek": [616, 382]},
+        "nahled>spec": {"d": "M478,324 L478,410", "popisek": [484, 361]}
+      },
+      "brany": [
+        [478, 367],
+        [610, 388],
+        [221, 646]
+      ],
+      "info": {
+        "ty": {"nazev": "Ty", "co": "Do továrny vstupuješ ty jednou větou v chatu a vystupuje k tobě karta shrnutí.", "kdo": "Ty", "kdy": "kdykoli", "dostane": "Nápad hlasem nebo textem", "vrati": "Odpovědi na otázky a schválení", "kazi": "Věta se při diktování usekne; otázka zapadne."},
+        "koord": {"nazev": "Hlavní vlákno projektu", "co": "Vede celou práci, rozděluje ji a hlídá do konce. Mluvíš jen s ním.", "kdo": "Claude Code v Cloudroomu, skill koordinator", "kdy": "když řekneš „jdeme na…“", "dostane": "Tvoje zadání", "vrati": "Zadání pro pod-vlákna, karta", "kazi": "Stojí a čeká, i když nemusí; ptá se na technické volby."},
+        "triaz": {"nazev": "Třídění a volby", "co": "Rozhodne přijmout / zmenšit / odmítnout a položí 1–3 zásadní otázky s doporučením.", "kdo": "skill nez-zacnes-stavet", "kdy": "hned na začátku", "dostane": "Nápad", "vrati": "Klikací otázky", "kazi": "Moc otázek naslepo místo náhledu."},
+        "nahled": {"nazev": "Klikací náhled", "co": "Ukáže vzhled s vymyšlenými daty dřív, než se cokoli staví.", "kdo": "skill nez-zacnes-stavet", "kdy": "po volbách", "dostane": "Odpovědi", "vrati": "Náhled v prohlížeči, snímky v chatu", "kazi": "Varianty jsou si moc podobné."},
+        "spec": {"nazev": "Specifikace", "co": "Zapíše přesně, co se postaví, do docs/ a úkolu. Kód až po tvém schválení.", "kdo": "koordinátor", "kdy": "po výběru náhledu", "dostane": "Vybraný náhled", "vrati": "Schválená specifikace", "kazi": "Chybí okrajové případy."},
+        "ukol": {"nazev": "Úkol a větev", "co": "Každá práce má úkol na GitHubu, vlastní větev a jedno malé PR.", "kdo": "skill prace-workflow", "kdy": "před stavbou", "dostane": "Specifikace", "vrati": "Úkol, větev", "kazi": "Dvě vlákna na stejném úkolu."},
+        "w1": {"nazev": "Pod-vlákno", "co": "Staví svůj díl ve vlastní kopii kódu, aby si vlákna nešlapala do práce.", "kdo": "Claude Code / Codex v Cloudroomu", "kdy": "když koordinátor rozdělí práci", "dostane": "Úplné zadání", "vrati": "PR jako koncept", "kazi": "Chybí přihlášení modelu; zasekne se a nikdo to neví."},
+        "review": {"nazev": "Review", "co": "Jiný model PR jen čte a hledá chyby. Nic nemění.", "kdo": "skill reviewer", "kdy": "před sloučením", "dostane": "PR", "vrati": "Nálezy, nebo v pořádku", "kazi": "Projde, ale chyba je vidět až v prohlížeči."},
+        "ci": {"nazev": "Testy CI", "co": "Testy, lint a typy na GitHubu, až u PR připraveného ke sloučení.", "kdo": "GitHub Actions", "kdy": "po „ready“", "dostane": "PR", "vrati": "prošly / selhaly", "kazi": "Sloučí se na přeskočeném běhu."},
+        "merge": {"nazev": "Sloučení", "co": "Po review a zeleném CI se PR sloučí; Vercel nasadí produkci sám.", "kdo": "koordinátor", "kdy": "po kontrolách", "dostane": "Schválené PR", "vrati": "Nová verze na webu", "kazi": "Limit 100 nasazení denně."},
+        "over": {"nazev": "Ověření jako ty", "co": "Agent proklikne výsledek na PC i mobilu, i přihlášenou část, a zapíše výsledek do úkolu.", "kdo": "skill overovatel-ui", "kdy": "po nasazení", "dostane": "Nasazená verze", "vrati": "Chyby se snímky, nebo hotovo", "kazi": "Hotovo bez ověření."},
+        "karta": {"nazev": "Karta shrnutí", "co": "Na konci dostaneš kartu: co je hotové, co čeká na tebe, kde to uvidíš.", "kdo": "styl Pro tebe", "kdy": "na konci", "dostane": "Výsledek", "vrati": "Karta v chatu, případně Telegram", "kazi": "Otázka zapadne v dlouhém textu."},
+        "director": {"nazev": "Director", "co": "Pravidelně kontroluje vlákna a popostrčí to, které zbytečně stojí.", "kdo": "Cloudroom", "kdy": "každých pár minut", "dostane": "Stav vláken", "vrati": "Popostrčení, poznámka", "kazi": "Popostrčí vlákno, které čeká oprávněně."},
+        "loops": {"nazev": "Loopy", "co": "Plánované kontroly, které běží samy a hlásí jen problém.", "kdo": "Cloudroom Loops", "kdy": "podle jízdního řádu", "dostane": "Čas", "vrati": "Hlášení, nový úkol", "kazi": "Loop selže potichu."},
+        "rules": {"nazev": "agent-kit", "co": "Společná pravidla, skilly a pojistky pro všechny agenty. Platí v každém kroku.", "kdo": "plugin agent-kit", "kdy": "při startu každé session", "dostane": "—", "vrati": "Chování agentů", "kazi": "Stará verze pravidel v běžící session."},
+        "w2": {"nazev": "Pod-vlákno", "co": "Staví svůj díl ve vlastní kopii kódu, aby si vlákna nešlapala do práce.", "kdo": "Claude Code / Codex v Cloudroomu", "kdy": "když koordinátor rozdělí práci", "dostane": "Úplné zadání", "vrati": "PR jako koncept", "kazi": "Chybí přihlášení modelu; zasekne se a nikdo to neví."},
+        "w3": {"nazev": "Pod-vlákno", "co": "Staví svůj díl ve vlastní kopii kódu, aby si vlákna nešlapala do práce.", "kdo": "Claude Code / Codex v Cloudroomu", "kdy": "když koordinátor rozdělí práci", "dostane": "Úplné zadání", "vrati": "PR jako koncept", "kazi": "Chybí přihlášení modelu; zasekne se a nikdo to neví."}
+      },
+      "blokKroku": {
+        "koordinator": "koord",
+        "testy": "ci",
+        "slouceni": "merge",
+        "stavba": ["w1", "w2"]
+      }
+    },
+    {
+      "id": "vzhled",
+      "nazev": "Ladění vzhledu",
+      "vysledek": "Od připomínky po vzhled, který sedí",
+      "sirka": 1290,
+      "vyska": 560,
+      "uvod": "Ladí se na tvém PC: agent upraví vzhled, sám se podívá na PC i mobilu a ukáže ti to. Kolečka se opakují, dokud to nesedí; slučuje se až na tvoje slovo.",
+      "bloky": [
+        {"id": "ty", "x": 30, "y": 244, "w": 130, "h": 76, "druh": "pill you", "nazev": "Ty", "popis": "připomínka, klidně hlasem"},
+        {"id": "lead", "x": 200, "y": 60, "w": 560, "h": 300, "druh": "box"},
+        {"id": "koord", "x": 222, "y": 90, "w": 516, "h": 84, "druh": "lead", "nazev": "Hlavní vlákno", "popis": "upravuje vzhled ve vlastní kopii kódu a drží se DESIGN.md", "skill": "koordinator"},
+        {"id": "uprava", "x": 222, "y": 210, "w": 160, "h": 104, "druh": "", "nazev": "Úprava", "popis": "změna vzhledu ve větvi úkolu", "skill": "DESIGN.md", "cislo": "1"},
+        {"id": "localhost", "x": 400, "y": 210, "w": 160, "h": 104, "druh": "", "nazev": "Localhost", "popis": "server na tvém PC se skutečnými daty", "skill": "next dev", "cislo": "2"},
+        {"id": "snimky", "x": 578, "y": 210, "w": 160, "h": 104, "druh": "", "nazev": "Snímky PC a mobil", "popis": "agent se podívá sám, než ti to ukáže", "skill": "headless Chrome", "cislo": "3"},
+        {"id": "posudek", "x": 820, "y": 250, "w": 170, "h": 72, "druh": "pill you", "nazev": "Tvůj posudek", "popis": "sedí, nebo další kolo"},
+        {"id": "dokonci", "x": 1050, "y": 60, "w": 200, "h": 420, "druh": "box"},
+        {"id": "review", "x": 1068, "y": 90, "w": 164, "h": 110, "druh": "", "nazev": "Review a testy", "popis": "jiný model + GitHub Actions", "skill": "reviewer", "cislo": "4"},
+        {"id": "merge", "x": 1068, "y": 230, "w": 164, "h": 100, "druh": "", "nazev": "Sloučení", "popis": "Vercel pak nasadí sám", "skill": "koordinator", "cislo": "5"},
+        {"id": "over", "x": 1068, "y": 360, "w": 164, "h": 100, "druh": "", "nazev": "Ověření jako ty", "popis": "PC i mobil, i přihlášená část", "skill": "overovatel-ui", "cislo": "6"},
+        {"id": "rules", "x": 30, "y": 500, "w": 1220, "h": 46, "druh": "side rule", "nazev": "agent-kit · při ladění vzhledu se nic neslučuje ani nenasazuje, dokud neřekneš"}
+      ],
+      "boxy": {
+        "lead": "LADÍ · hlavní vlákno na tvém PC",
+        "dokonci": "DOKONČÍ · až řekneš"
+      },
+      "sipky": [
+        ["ty", "koord", "", "připomínka"],
+        ["koord", "uprava", ""],
+        ["uprava", "localhost", ""],
+        ["localhost", "snimky", ""],
+        ["snimky", "posudek", "", "ukáže ti"],
+        ["posudek", "uprava", "d", "další kolo"],
+        ["posudek", "review", "w", "až řekneš"],
+        ["review", "merge", ""],
+        ["merge", "over", ""]
+      ],
+      "zvlastni": {
+        "ty>koord": {"d": "M160,282 L170,282 Q180,282 180,272 L180,142 Q180,132 190,132 L222,132", "popisek": [186, 210]},
+        "posudek>uprava": {"d": "M905,322 L905,400 Q905,410 895,410 L312,410 Q302,410 302,400 L302,314", "popisek": [560, 404]},
+        "posudek>review": {"d": "M990,286 L1030,286 Q1040,286 1040,276 L1040,155 Q1040,145 1050,145 L1068,145", "popisek": [996, 252]}
+      },
+      "brany": [
+        [1040, 215]
+      ],
+      "info": {
+        "ty": {"nazev": "Ty", "co": "Řekneš, co ti na vzhledu vadí. Klidně hlasem a klidně víc věcí najednou.", "kdo": "Ty", "kdy": "kdykoli", "dostane": "Tvoje připomínka", "vrati": "Posudek po každém kole", "kazi": "Agent si připomínku vyloží jinak, než jsi myslel."},
+        "koord": {"nazev": "Hlavní vlákno", "co": "Upravuje vzhled ve vlastní kopii kódu (worktree) a drží se DESIGN.md a tvého vkusu.", "kdo": "Claude Code v Cloudroomu", "kdy": "po tvé připomínce", "dostane": "Připomínka", "vrati": "Upravený vzhled na localhostu", "kazi": "Změní i to, co nikdo nechtěl (nejmenší zásah)."},
+        "snimky": {"nazev": "Snímky PC a mobil", "co": "Agent si výsledek sám prohlédne na PC i mobilu, než ti ho ukáže.", "kdo": "vlastní headless Chrome", "kdy": "po každé úpravě", "dostane": "Běžící localhost", "vrati": "Snímky v chatu", "kazi": "Snímek je z cache nebo před načtením dat."},
+        "posudek": {"nazev": "Tvůj posudek", "co": "Rozhodneš: sedí, nebo další kolo. Slučuje se až na tvoje slovo.", "kdo": "Ty", "kdy": "po každém kole", "dostane": "Snímky a běžící localhost", "vrati": "Další připomínky, nebo „sluč“", "kazi": "Kolečka se točí, protože zadání není jasné."}
+      },
+      "blokKroku": {}
+    },
+    {
+      "id": "oprava",
+      "nazev": "Oprava chyby",
+      "vysledek": "Od hlášení po ověřenou opravu",
+      "sirka": 1290,
+      "vyska": 700,
+      "uvod": "Chyba přijde od tebe, z Loopu nebo z auditu. Hlavní vlákno ji nejdřív vyvolá jako uživatel, opraví u kořene a přidá test. Po dvou nepovedených opravách se zastaví a zeptá se tě.",
+      "bloky": [
+        {"id": "zdroje", "x": 30, "y": 60, "w": 170, "h": 330, "druh": "box"},
+        {"id": "ty", "x": 45, "y": 92, "w": 140, "h": 60, "druh": "pill you", "nazev": "Ty", "popis": "„nefunguje…“"},
+        {"id": "loop", "x": 45, "y": 180, "w": 140, "h": 86, "druh": "side", "nazev": "Loop hlídání", "popis": "web nedostupný, ranní kontrola"},
+        {"id": "audit", "x": 45, "y": 286, "w": 140, "h": 86, "druh": "side", "nazev": "Audit", "popis": "nález jako úkol"},
+        {"id": "lead", "x": 250, "y": 60, "w": 520, "h": 300, "druh": "box"},
+        {"id": "koord", "x": 272, "y": 90, "w": 476, "h": 84, "druh": "lead", "nazev": "Hlavní vlákno projektu", "popis": "převezme hlášení a drží ho až do ověření", "skill": "koordinator"},
+        {"id": "reprodukce", "x": 272, "y": 210, "w": 150, "h": 110, "druh": "", "nazev": "Reprodukce", "popis": "nejdřív chybu vyvolat jako uživatel", "skill": "prohlížeč", "cislo": "1"},
+        {"id": "pricina", "x": 438, "y": 210, "w": 150, "h": 110, "druh": "", "nazev": "Příčina", "popis": "kořen, ne příznak; poslední funkční stav v gitu", "skill": "git", "cislo": "2"},
+        {"id": "oprava", "x": 604, "y": 210, "w": 144, "h": 110, "druh": "", "nazev": "Oprava a test", "popis": "všude, kde se opakuje; test hlídá návrat", "skill": "koordinator", "cislo": "3"},
+        {"id": "kontrola", "x": 820, "y": 60, "w": 200, "h": 310, "druh": "box"},
+        {"id": "review", "x": 838, "y": 90, "w": 164, "h": 110, "druh": "", "nazev": "Review", "popis": "jiný model PR jen čte", "skill": "reviewer", "cislo": "4"},
+        {"id": "ci", "x": 838, "y": 230, "w": 164, "h": 110, "druh": "", "nazev": "Testy CI", "popis": "testy, lint a typy", "skill": "GitHub Actions", "cislo": "5"},
+        {"id": "otazka", "x": 1090, "y": 200, "w": 170, "h": 84, "druh": "pill you", "nazev": "Otázka na tebe", "popis": "po 2 nepovedených opravách"},
+        {"id": "merge", "x": 838, "y": 430, "w": 164, "h": 84, "druh": "", "nazev": "Sloučení", "popis": "Vercel nasadí sám", "skill": "koordinator", "cislo": "6"},
+        {"id": "over", "x": 560, "y": 530, "w": 220, "h": 84, "druh": "", "nazev": "Ověření v produkci", "popis": "a zápis výsledku do úkolu", "skill": "overovatel-ui", "cislo": "7"},
+        {"id": "karta", "x": 250, "y": 536, "w": 200, "h": 72, "druh": "pill you", "nazev": "Karta shrnutí → ty", "popis": "co bylo špatně a že je opraveno"},
+        {"id": "rules", "x": 30, "y": 640, "w": 1230, "h": 46, "druh": "side rule", "nazev": "agent-kit · podezření → reprodukce → oprava → ověřený výsledek; zelený test není důkaz"}
+      ],
+      "boxy": {
+        "zdroje": "HLÁŠENÍ",
+        "lead": "OPRAVUJE · hlavní vlákno",
+        "kontrola": "KONTROLUJE"
+      },
+      "sipky": [
+        ["ty", "koord", ""],
+        ["loop", "koord", ""],
+        ["audit", "koord", "d"],
+        ["koord", "reprodukce", ""],
+        ["reprodukce", "pricina", ""],
+        ["pricina", "oprava", ""],
+        ["oprava", "review", ""],
+        ["review", "ci", ""],
+        ["ci", "oprava", "d", "znovu"],
+        ["ci", "otazka", "w", "2× neúspěch"],
+        ["ci", "merge", ""],
+        ["merge", "over", ""],
+        ["over", "karta", ""]
+      ],
+      "zvlastni": {
+        "ty>koord": {"d": "M185,122 L225,122 Q235,122 235,128 L235,132 L272,132"},
+        "loop>koord": {"d": "M185,223 L225,223 Q235,223 235,213 L235,142 Q235,132 245,132 L272,132"},
+        "audit>koord": {"d": "M185,329 L225,329 Q235,329 235,319 L235,142 Q235,132 245,132 L272,132"},
+        "oprava>review": {"d": "M748,250 L790,250 Q800,250 800,240 L800,155 Q800,145 810,145 L838,145"},
+        "ci>oprava": {"d": "M838,300 L748,300", "popisek": [776, 294]},
+        "ci>otazka": {"d": "M1002,285 L1040,285 Q1050,285 1050,275 L1050,252 Q1050,242 1060,242 L1090,242", "popisek": [1010, 316]},
+        "merge>over": {"d": "M920,514 L920,562 Q920,572 910,572 L780,572"}
+      },
+      "brany": [
+        [1050, 262]
+      ],
+      "info": {
+        "koord": {"nazev": "Hlavní vlákno projektu", "co": "Převezme hlášení, chybu nejdřív vyvolá, opraví u kořene a drží ji až do ověření v produkci.", "kdo": "Claude Code v Cloudroomu, skill koordinator", "kdy": "po hlášení", "dostane": "Hlášení", "vrati": "Opravu, test, kartu", "kazi": "Opraví příznak, ne příčinu."},
+        "reprodukce": {"nazev": "Reprodukce", "co": "Chybu nejdřív vyvolá tak, jak ji vidíš ty, jinak neví, jestli oprava zabrala.", "kdo": "prohlížeč, testy", "kdy": "před opravou", "dostane": "Hlášení", "vrati": "Postup, jak chybu vyvolat", "kazi": "Oprava naslepo bez reprodukce."},
+        "otazka": {"nazev": "Otázka na tebe", "co": "Po dvou nepovedených opravách agent zastaví, popíše hypotézy a zeptá se.", "kdo": "pravidlo agent-kitu", "kdy": "2× neúspěch", "dostane": "Hypotézy", "vrati": "Tvoje rozhodnutí", "kazi": "Zkouší potřetí místo otázky."},
+        "loop": {"nazev": "Loop hlídání", "co": "Plánované kontroly (dostupnost webů, ranní hlídání) založí hlášení samy.", "kdo": "Cloudroom Loops", "kdy": "podle jízdního řádu", "dostane": "Čas", "vrati": "Úkol s chybou", "kazi": "Loop selže potichu."}
+      },
+      "blokKroku": {
+        "hlaseni": "loop"
+      }
+    },
+    {
+      "id": "audit",
+      "nazev": "Audit",
+      "vysledek": "Nezávislý pohled na projekt",
+      "sirka": 1400,
+      "vyska": 560,
+      "uvod": "Audit se dívá na projekt z gruntu, jako by ho přinesl cizí zákazník. Jen čte; nálezy zapíše jako úkoly a co opravit, vybereš ty.",
+      "bloky": [
+        {"id": "loop", "x": 30, "y": 180, "w": 150, "h": 90, "druh": "side", "nazev": "Loop auditu", "popis": "1. a 15. v měsíci", "skill": "Cloudroom"},
+        {"id": "ty", "x": 30, "y": 310, "w": 150, "h": 64, "druh": "pill you", "nazev": "Ty", "popis": "„udělej audit“"},
+        {"id": "auditor", "x": 240, "y": 60, "w": 420, "h": 380, "druh": "box"},
+        {"id": "lead", "x": 262, "y": 90, "w": 376, "h": 84, "druh": "lead", "nazev": "Audit z gruntu", "popis": "jako by projekt přinesl cizí zákazník", "skill": "audit"},
+        {"id": "smer", "x": 262, "y": 200, "w": 180, "h": 100, "druh": "", "nazev": "Směr a výsledky", "popis": "míří projekt k cíli?"},
+        {"id": "kod", "x": 458, "y": 200, "w": 180, "h": 100, "druh": "", "nazev": "Kód a testy", "popis": "architektura, kvalita, testy"},
+        {"id": "bezpecnost", "x": 262, "y": 316, "w": 180, "h": 100, "druh": "", "nazev": "Bezpečnost a provoz", "popis": "klíče, přístupy, nasazení"},
+        {"id": "ui", "x": 458, "y": 316, "w": 180, "h": 100, "druh": "", "nazev": "UI a proces", "popis": "obrazovky, mobil, způsob práce"},
+        {"id": "nalezy", "x": 720, "y": 200, "w": 180, "h": 110, "druh": "", "nazev": "Nálezy jako úkoly", "popis": "štítek audit-projektu", "skill": "GitHub Issues", "cislo": "2"},
+        {"id": "hub", "x": 720, "y": 360, "w": 180, "h": 84, "druh": "side", "nazev": "Hub", "popis": "plocha Vývoj ukáže otevřené nálezy"},
+        {"id": "vyber", "x": 960, "y": 219, "w": 170, "h": 72, "druh": "pill you", "nazev": "Vybereš", "popis": "co opravit a kdy"},
+        {"id": "oprava", "x": 1190, "y": 200, "w": 180, "h": 110, "druh": "", "nazev": "Oprava chyby", "popis": "každý nález jde postupem Oprava chyby", "skill": "postup", "cislo": "3"},
+        {"id": "rules", "x": 30, "y": 500, "w": 1340, "h": 46, "druh": "side rule", "nazev": "agent-kit · audity a průzkumy jen čtou: nic neopravují, nenasazují ani nemění data"}
+      ],
+      "boxy": {
+        "auditor": "AUDITUJE · jen čte"
+      },
+      "sipky": [
+        ["loop", "lead", ""],
+        ["ty", "lead", "d"],
+        ["auditor", "nalezy", ""],
+        ["nalezy", "vyber", "w"],
+        ["vyber", "oprava", ""],
+        ["nalezy", "hub", "d"]
+      ],
+      "zvlastni": {
+        "loop>lead": {"d": "M180,225 L210,225 Q220,225 220,215 L220,142 Q220,132 230,132 L262,132"},
+        "ty>lead": {"d": "M180,342 L210,342 Q220,342 220,332 L220,142 Q220,132 230,132 L262,132"},
+        "auditor>nalezy": {"d": "M660,255 L720,255"}
+      },
+      "brany": [
+        [930, 255]
+      ],
+      "info": {
+        "lead": {"nazev": "Audit z gruntu", "co": "Nezávislý pohled na celý projekt: směr, kód, testy, bezpečnost, provoz, data, UI a proces.", "kdo": "skill audit", "kdy": "1. a 15. v měsíci, nebo na tvoje přání", "dostane": "Projekt", "vrati": "Nálezy jako úkoly", "kazi": "Rovnou opravuje, místo aby jen četl."},
+        "vyber": {"nazev": "Vybereš", "co": "Z nálezů vybereš, co se opraví a kdy.", "kdo": "Ty", "kdy": "po auditu", "dostane": "Seznam nálezů", "vrati": "Pořadí oprav", "kazi": "Nálezy zapadnou bez rozhodnutí."}
+      },
+      "blokKroku": {}
+    },
+    {
+      "id": "podnet",
+      "nazev": "Podnět a pravidla",
+      "vysledek": "Od podnětu po pravidlo pro všechny agenty",
+      "sirka": 1400,
+      "vyska": 500,
+      "uvod": "Podnět nebo stížnost se zapíše do schránky asistenta. Koordinátor asistenta z něj udělá fakt do paměti, nebo změnu pravidel v agent-kitu; nová verze pak platí ve všech nových sessions.",
+      "bloky": [
+        {"id": "ty", "x": 30, "y": 194, "w": 140, "h": 76, "druh": "pill you", "nazev": "Ty", "popis": "„poznamenej si“, stížnost"},
+        {"id": "zapis", "x": 210, "y": 60, "w": 300, "h": 320, "druh": "box"},
+        {"id": "poznamka", "x": 230, "y": 90, "w": 260, "h": 96, "druh": "", "nazev": "Zápis podnětu", "popis": "z kteréhokoli vlákna", "skill": "poznamka", "cislo": "1"},
+        {"id": "schranka", "x": 230, "y": 220, "w": 260, "h": 110, "druh": "", "nazev": "Schránka asistenta", "popis": "issue v Brixyy/asistent", "skill": "GitHub", "cislo": "2"},
+        {"id": "zpracuje", "x": 560, "y": 60, "w": 300, "h": 320, "druh": "box"},
+        {"id": "koord", "x": 580, "y": 90, "w": 260, "h": 96, "druh": "lead", "nazev": "Koordinátor asistenta", "popis": "rozhodne: fakt do paměti, nebo pravidlo", "skill": "koordinator"},
+        {"id": "pamet", "x": 580, "y": 220, "w": 120, "h": 110, "druh": "", "nazev": "Paměť", "popis": "fakt o tobě, vkus"},
+        {"id": "pravidlo", "x": 716, "y": 220, "w": 124, "h": 110, "druh": "", "nazev": "Pravidlo", "popis": "změna agent-kitu"},
+        {"id": "agentkit", "x": 910, "y": 60, "w": 240, "h": 320, "druh": "box"},
+        {"id": "pr", "x": 930, "y": 90, "w": 200, "h": 96, "druh": "", "nazev": "PR do agent-kitu", "popis": "povinné testy bez výjimky", "skill": "GitHub", "cislo": "3"},
+        {"id": "merge", "x": 930, "y": 220, "w": 200, "h": 110, "druh": "", "nazev": "Samo se sloučí", "popis": "auto-merge po zelených testech", "cislo": "4"},
+        {"id": "verze", "x": 1200, "y": 140, "w": 170, "h": 110, "druh": "", "nazev": "Nová verze", "popis": "plugin ji dá každé nové session", "skill": "plugin agent-kit", "cislo": "5"},
+        {"id": "rules", "x": 30, "y": 430, "w": 1340, "h": 46, "druh": "side rule", "nazev": "výtah z paměti a pravidla dostane každá session při startu"}
+      ],
+      "boxy": {
+        "zapis": "ZAPISUJE · schránka",
+        "zpracuje": "ZPRACUJE · asistent",
+        "agentkit": "agent-kit · PR"
+      },
+      "sipky": [
+        ["ty", "poznamka", ""],
+        ["poznamka", "schranka", ""],
+        ["schranka", "koord", ""],
+        ["koord", "pamet", ""],
+        ["koord", "pravidlo", ""],
+        ["pravidlo", "pr", ""],
+        ["pr", "merge", ""],
+        ["merge", "verze", ""]
+      ],
+      "zvlastni": {},
+      "brany": [],
+      "info": {
+        "koord": {"nazev": "Koordinátor asistenta", "co": "Projde schránku a rozhodne, jestli jde o fakt do paměti, nebo o změnu pravidel.", "kdo": "vlákno asistenta v Cloudroomu", "kdy": "průběžně", "dostane": "Podněty ze schránky", "vrati": "Zápis do paměti nebo PR do agent-kitu", "kazi": "Podnět zůstane ležet ve schránce."},
+        "verze": {"nazev": "Nová verze", "co": "Po sloučení vyjde nová verze pluginu; každá nová session ji načte při startu.", "kdo": "plugin agent-kit", "kdy": "po sloučení", "dostane": "Sloučená změna", "vrati": "Nová pravidla ve všech sessions", "kazi": "Běžící session jede na staré verzi."}
+      },
+      "blokKroku": {}
+    },
+    {
+      "id": "knihovny",
+      "nazev": "Aktualizace knihoven",
+      "vysledek": "Knihovny aktuální a bezpečné",
+      "sirka": 1040,
+      "vyska": 530,
+      "uvod": "Dependabot přináší nové verze knihoven jako PR. Session je podle agent-kitu vyřídí: když testy projdou, sloučí; když selžou, opraví nebo odloží. Kritické knihovny (next-auth) jdou jednotlivě a s kontrolou.",
+      "bloky": [
+        {"id": "dep", "x": 30, "y": 180, "w": 170, "h": 96, "druh": "side", "nazev": "Dependabot", "popis": "PR s novou verzí knihovny", "skill": "Dependabot", "cislo": "1"},
+        {"id": "kontrola", "x": 250, "y": 60, "w": 220, "h": 330, "druh": "box"},
+        {"id": "ci", "x": 268, "y": 90, "w": 184, "h": 110, "druh": "", "nazev": "Testy CI", "popis": "testy, lint a typy", "skill": "GitHub Actions", "cislo": "2"},
+        {"id": "kriticke", "x": 268, "y": 230, "w": 184, "h": 130, "druh": "", "nazev": "Kritická knihovna?", "popis": "např. next-auth: jednotlivě a s kontrolou"},
+        {"id": "session", "x": 520, "y": 60, "w": 260, "h": 330, "druh": "box"},
+        {"id": "slouceni", "x": 540, "y": 90, "w": 220, "h": 110, "druh": "", "nazev": "Sloučení", "popis": "když testy projdou", "skill": "koordinator", "cislo": "3"},
+        {"id": "oprava", "x": 540, "y": 230, "w": 220, "h": 110, "druh": "", "nazev": "Oprava nebo odklad", "popis": "když testy selžou", "skill": "koordinator"},
+        {"id": "vercel", "x": 830, "y": 90, "w": 180, "h": 110, "druh": "", "nazev": "Nasazení", "popis": "Vercel nasadí sám", "skill": "Vercel", "cislo": "4"},
+        {"id": "ty", "x": 830, "y": 250, "w": 180, "h": 72, "druh": "pill you", "nazev": "Ty", "popis": "jen u PR s vysokým rizikem"},
+        {"id": "rules", "x": 30, "y": 470, "w": 980, "h": 46, "druh": "side rule", "nazev": "agent-kit · PR od Dependabota vyřizuje session; vysoké riziko až po tvém „ano“"}
+      ],
+      "boxy": {
+        "kontrola": "KONTROLUJE",
+        "session": "VYŘÍDÍ · session"
+      },
+      "sipky": [
+        ["dep", "ci", ""],
+        ["ci", "slouceni", "", "prošly"],
+        ["ci", "oprava", "d", "selhaly"],
+        ["oprava", "slouceni", "d"],
+        ["slouceni", "vercel", ""],
+        ["kriticke", "ty", "w", "riziko: vysoké"]
+      ],
+      "zvlastni": {
+        "dep>ci": {"d": "M200,228 L230,228 Q240,228 240,218 L240,155 Q240,145 250,145 L268,145"},
+        "ci>oprava": {"d": "M452,175 L490,175 Q500,175 500,185 L500,275 Q500,285 510,285 L540,285", "popisek": [506, 250]},
+        "kriticke>ty": {"d": "M360,360 L360,410 Q360,420 370,420 L910,420 Q920,420 920,410 L920,322", "popisek": [650, 414]}
+      },
+      "brany": [
+        [620, 420]
+      ],
+      "info": {
+        "kriticke": {"nazev": "Kritická knihovna?", "co": "Knihovny, na kterých stojí přihlášení (next-auth), se aktualizují jednotlivě a s kontrolou, ne ve skupině.", "kdo": "pravidlo projektu (Dependabot)", "kdy": "u každého PR", "dostane": "PR od Dependabota", "vrati": "Samostatné PR", "kazi": "Kritická knihovna proklouzne ve skupině."},
+        "oprava": {"nazev": "Oprava nebo odklad", "co": "Když testy selžou, session upraví kód podle nové verze, nebo aktualizaci odloží a zapíše proč.", "kdo": "session podle agent-kitu", "kdy": "po selhání testů", "dostane": "Selhané PR", "vrati": "Opravené PR nebo zápis", "kazi": "PR leží měsíce s červenými testy."}
+      },
+      "blokKroku": {
+        "testy": "ci",
+        "slouceni": "slouceni"
+      }
+    }
+  ]
+}
