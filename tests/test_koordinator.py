@@ -18,12 +18,12 @@ ZASOBNIK = [(3, "První"), (12, "Druhý")]
 REPO = lambda cwd: "Brixyy/test"  # noqa: E731
 
 
-def rozhodni(vstup=None, volne=lambda v: True, zasobnik=lambda r: ZASOBNIK, repo=REPO):
-    return k.rozhodni(vstup or {}, volne=volne, zasobnik=zasobnik, repo=repo)
+def rozhodni(vstup=None, bezi=lambda v: 0, zasobnik=lambda r: ZASOBNIK, repo=REPO, strop=lambda c: 1):
+    return k.rozhodni(vstup or {}, bezi=bezi, zasobnik=zasobnik, repo=repo, strop_cwd=strop)
 
 
 def vlakno(deti, rodic=None, **navic):
-    """Odpovědi room-cli (list, show) pro volne_vlakno."""
+    """Odpovědi room-cli (list, show) pro bezici_pracovnici."""
     def room_cli(prikaz):
         if prikaz[2] == "list":
             return json.dumps(deti)
@@ -32,7 +32,17 @@ def vlakno(deti, rodic=None, **navic):
 
 
 def volne(deti, **k_):
-    return k.volne_vlakno("thr_k", room_cli=vlakno(deti, **k_))
+    return k.bezici_pracovnici("thr_k", room_cli=vlakno(deti, **k_))
+
+
+def strop_ve_slozce():
+    """Strop z KOORDINACE.md v kořeni repozitáře, když cwd je podsložka."""
+    koren = tempfile.mkdtemp(prefix="koord-")
+    os.makedirs(os.path.join(koren, ".git"))
+    os.makedirs(os.path.join(koren, "web", "src"))
+    with open(os.path.join(koren, "KOORDINACE.md"), "w", encoding="utf-8") as f:
+        f.write("# Koordinace\n- Zásobník: issues. Strop souběhu: Local 2, Cloud 3.\n")
+    return k.strop(os.path.join(koren, "web", "src")), k.strop(tempfile.mkdtemp(prefix="bez-"))
 
 
 def dve(*navic):
@@ -62,14 +72,14 @@ def volani_show():
     def room_cli(prikaz):
         zaznam.append(prikaz)
         return json.dumps(dve()) if prikaz[2] == "list" else json.dumps({"thread": {}})
-    k.volne_vlakno("thr_k", room_cli=room_cli)
+    k.bezici_pracovnici("thr_k", room_cli=room_cli)
     return [p for p in zaznam if p[2] == "show"][-1]
 
 
 def volne_volani():
     """Která volání room-cli proběhla, když dítě nemá název `#<č>` (kandidát to není)."""
     zaznam = []
-    k.volne_vlakno("thr_k", room_cli=lambda p: zaznam.append(p[2]) or json.dumps([dite("idle", "Review PR #1")]))
+    k.bezici_pracovnici("thr_k", room_cli=lambda p: zaznam.append(p[2]) or json.dumps([dite("idle", "Review PR #1")]))
     return zaznam
 
 
@@ -116,25 +126,36 @@ pripady = [
     ("prázdný zásobník pustí", rozhodni(zasobnik=lambda r: []) is None),
     ("chyba zásobníku (None) pustí", rozhodni(zasobnik=lambda r: None) is None),
     ("neznámý repozitář pustí", rozhodni(repo=lambda cwd: None) is None),
-    ("není koordinátor pustí", rozhodni(volne=lambda v: False) is None),
+    ("není koordinátor pustí", rozhodni(bezi=lambda v: None) is None),
+    ("pod stropem (1 z 6) blokuje", bool(rozhodni(bezi=lambda v: 1, strop=lambda c: 6))),
+    ("důvod říká, kolik běží ze stropu", "běží ti 1 pracovníků ze stropu 6" in rozhodni(bezi=lambda v: 1, strop=lambda c: 6)["reason"]),
+    ("strop plný pustí", rozhodni(bezi=lambda v: 6, strop=lambda c: 6) is None),
+    ("bez stropu (1) a jeden běží pustí", rozhodni(bezi=lambda v: 1) is None),
+    ("strop: Local + Cloud", k.strop_z_textu("- Zásobník: x. Strop souběhu: Local 2, Cloud 3.") == 5),
+    ("strop: jen Local", k.strop_z_textu("- Strop souběhu: Local 4; těžké testy jen v CI") == 4),
+    ("strop: Cloud 0 nepřičte", k.strop_z_textu("Strop souběhu: Local 2, Cloud 0 (Free plán)") == 2),
+    ("strop: číslo bez Local", k.strop_z_textu("- Strop souběhu: 6 pod-sessions najednou (koordinátor, 23. 11. 2026)") == 6),
+    ("strop: datum před řádkem se nebere", k.strop_z_textu("Uživatel 23. 11. 2026: Strop souběhu: 3 vlákna") == 3),
+    ("strop: chybí", k.strop_z_textu("# Koordinace\nnic") == 1 and k.strop_z_textu(None) == 1),
+    ("strop: KOORDINACE.md v kořeni, bez souboru 1", strop_ve_slozce() == (5, 1)),
     ("přes limit ticketů jen výpis a počet", "a dalších 2" in rozhodni(zasobnik=lambda r: [(i, "T") for i in range(1, 8)])["reason"]),
     ("pořadí: naléhavé, priorita, pak číslo", poradi() == [3, 2, 1, 4]),
-    # volne_vlakno
-    ("koordinátor se dvěma hotovými dětmi: volný", volne(dve()) is True),
-    ("jen jedno dítě `#<č>`: běžné vlákno", volne([dite("idle")]) is False),
-    ("běží dítě: nenaléhat", volne(dve(dite("active"))) is False),
-    ("archivované dítě nezáleží na stavu", volne(dve(dite("active", archivedAt=1))) is True),
-    ("název `#` bez čísla se nepočítá", volne([dite("idle", "#nic"), dite("idle", "#bez čísla")]) is False),
-    ("review se nepočítá", volne([dite("idle", "Review PR #3"), dite("idle", "Ověření UI #4")]) is False),
-    ("bez dětí vůbec", volne([]) is False),
-    ("pod-vlákno (má rodiče)", volne(dve(), rodic="thr_r") is False),
-    ("vlákno spuštěné Loopem", volne(dve(), originPluginId="automations") is False),
-    ("běží úloha na pozadí", volne(dve(), activeBackgroundCommandCount=1) is False),
-    ("běží workflow", volne(dve(), activeWorkflowCount=2) is False),
-    ("čeká zpráva od uživatele", volne(dve(), queuedMessageCount=1) is False),
-    ("room-cli selhal", k.volne_vlakno("thr_k", room_cli=lambda p: None) is False),
-    ("thread show selhal", k.volne_vlakno("thr_k", room_cli=lambda p: json.dumps(dve()) if p[2] == "list" else None) is False),
-    ("room-cli vrátil nesmysl", k.volne_vlakno("thr_k", room_cli=lambda p: "ne json") is False),
+    # bezici_pracovnici
+    ("koordinátor se dvěma hotovými dětmi: běží 0", volne(dve()) == 0),
+    ("jen jedno dítě `#<č>`: běžné vlákno", volne([dite("idle")]) is None),
+    ("běží jedno dítě: 1", volne(dve(dite("active"))) == 1),
+    ("běžící review se do pracovníků nepočítá", volne(dve(dite("active", "Review PR #3"))) == 0),
+    ("archivované dítě nezáleží na stavu", volne(dve(dite("active", archivedAt=1))) == 0),
+    ("název `#` bez čísla se nepočítá", volne([dite("idle", "#nic"), dite("idle", "#bez čísla")]) is None),
+    ("review se nepočítá", volne([dite("idle", "Review PR #3"), dite("idle", "Ověření UI #4")]) is None),
+    ("bez dětí vůbec", volne([]) is None),
+    ("pod-vlákno (má rodiče)", volne(dve(), rodic="thr_r") is None),
+    ("koordinátor dne spuštěný Loopem se počítá", volne(dve(), originPluginId="automations") == 0),
+    ("úloha na pozadí kapacitu neomlouvá", volne(dve(), activeBackgroundCommandCount=1) == 0),
+    ("čeká zpráva od uživatele", volne(dve(), queuedMessageCount=1) is None),
+    ("room-cli selhal", k.bezici_pracovnici("thr_k", room_cli=lambda p: None) is None),
+    ("thread show selhal", k.bezici_pracovnici("thr_k", room_cli=lambda p: json.dumps(dve()) if p[2] == "list" else None) is None),
+    ("room-cli vrátil nesmysl", k.bezici_pracovnici("thr_k", room_cli=lambda p: "ne json") is None),
     ("levná kontrola dětí jde před `thread show`", volne_volani() == ["list"]),
     ("`thread show` bez dotazu na PR", "--no-pr" in volani_show()),
     ("stavové štítky: jiný stav issue vyřadí", [c for c, _ in zasobnik_gh([{"number": 1, "title": "a", "labels": [{"name": "k práci"}, {"name": "rozpracováno"}]},
