@@ -1338,6 +1338,36 @@ ulohy.append(("hook: python čtení pojistky", lambda: hook(bash(f"python -c \"p
 ulohy.append(("hook: room-cli thread archive --self",lambda: hook(bash("room-cli thread archive --self")), "PROJDE"))
 ulohy.append(("codex: room-cli instructions set", lambda: hook({"tool_input": {"command": "room-cli instructions set x"}}, "--exit-code"), "deny"))
 ulohy.append(("hook: tool_input není slovník", lambda: hook({"tool_name": SQL, "tool_input": "x"}), "deny"))
+
+
+# Pojistka při vlastní chybě zakazuje (audit Brixyy/agent-kit#275, krok 5): neplatný vstup i pád uvnitř.
+def surovy(vstup, *argumenty):
+    v = subprocess.run([sys.executable, "-I", HOOK, *argumenty], input=vstup, capture_output=True,
+                       env=PROSTREDI, cwd=MIMO)
+    if "--exit-code" in argumenty:
+        return "deny" if v.returncode == 2 else f"PROJDE (kód {v.returncode})"
+    return "deny" if v.returncode == 0 and b'"deny"' in v.stdout else f"PROJDE (kód {v.returncode})"
+
+
+def pad_uvnitr():
+    """Pojistka s chybou v posouzení (riziko_nastroje vyhodí výjimku) musí zakázat, ne spadnout s kódem 1."""
+    slozka = tempfile.mkdtemp()
+    with open(HOOK, encoding="utf-8") as f:
+        kod = f.read().replace("def riziko_nastroje(data, v_podprocesu=True):\n",
+                               "def riziko_nastroje(data, v_podprocesu=True):\n    raise RuntimeError('test')\n", 1)
+    rozbita = os.path.join(slozka, "pojistka.py")
+    with open(rozbita, "w", encoding="utf-8") as f:
+        f.write(kod)
+    v = subprocess.run([sys.executable, "-I", rozbita], input=json.dumps(bash("git status")), capture_output=True,
+                       text=True, encoding="utf-8", env=PROSTREDI, cwd=MIMO)
+    return "deny" if v.returncode == 0 and '"deny"' in v.stdout and "RuntimeError" in v.stdout else f"PROJDE (kód {v.returncode})"
+
+
+for popis, vstup in [("neplatný JSON", b"{x"), ("prázdný vstup", b""), ("seznam místo objektu", b"[1, 2]"),
+                     ("text místo objektu", b'"git push"'), ("neplatné UTF-8", b'{"tool_name": "\xff"}')]:
+    ulohy.append(("pád: " + popis, lambda v=vstup: surovy(v), "deny"))
+    ulohy.append(("pád codex: " + popis, lambda v=vstup: surovy(v, "--exit-code"), "deny"))
+ulohy.append(("pád: chyba uvnitř posouzení", pad_uvnitr, "deny"))
 zacatek = time.time()
 with concurrent.futures.ThreadPoolExecutor(max_workers=max(2, min(8, os.cpu_count() or 2))) as pool:
     vysledky = list(pool.map(lambda u: u[1](), ulohy))
