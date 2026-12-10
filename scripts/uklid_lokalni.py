@@ -37,6 +37,14 @@ mezitím některá kopie, nechá se. Smaže se i její oddíl `[branch]` v .git/
 Značky `archiv/*` jen lokálně (žádný push); existující značka na jiném commitu → přípona `-2`, `-3`…
 Nakonec prázdné složky `host-data/worktrees/thr_*` Cloudroomu (bez jediného souboru), jejichž vlákno je v seznamu
 Cloudroomu archivované a žádné neuzavřené vlákno v nich nemá prostředí, smaže (`os.rmdir`, neprázdnou složku smazat nejde).
+Cache pluginu agent-kit v Claude Code (`<kořen pluginů>/cache/agent-kit/agent-kit/<verze>/`; kořen je `~/.claude/plugins`,
+`CLAUDE_CODE_PLUGIN_CACHE_DIR` a profily Cloudroomu `~/.gui-cloudroom/plugins/accounts/profiles/*/plugins`): Claude Code
+sám maže staré verze až po 14 dnech a nikdy ty, které mají ve značkách `.in_use` zapomenuté záznamy skončených sessions,
+proto jich bývají desítky (~1 MB každá).
+Zůstane vždy: 3 nejnovější verze; verze, kterou používá běžící session (v `.in_use/` je značka s PID a časem vzniku
+procesu, který ještě běží; nečitelná značka = používá se); verze z `installed_plugins.json` pro uživatele a pro projekt,
+jehož složka ještě existuje (nejde-li soubor přečíst, nesmaže se nic). Ostatní verze s číslem `X.Y.Z` se smažou; jiné
+složky v cache se nedotkne. Verzi se před smazáním znovu zkontrolují značky.
 Návratový kód: 0 hotovo, 2 chyba nebo špatné argumenty (výsledek je pak neúplný, ostatní repa proběhla).
 Pravidlo: global/podrobnosti/uklid.md (Pracovní složky a větve), Brixyy/agent-kit#169.
 """
@@ -514,7 +522,7 @@ def slozky_cloudroomu(provest, vlakna):
     return v
 
 
-DRUHY = {"kopie": "kopie", "vetev": "větve", "prostredi": "záznamy prostředí", "slozka": "složky", "repo": "repo"}
+DRUHY = {"kopie": "kopie", "vetev": "větve", "prostredi": "záznamy prostředí", "slozka": "složky", "cache": "cache pluginu", "repo": "repo"}
 SLOVA = {False: {"smazat": "smazat", "archivovat": "archivovat a smazat", "prune": "pročistit (git worktree prune)",
                  "nechat": "ponechat", "chyba": "chyba", "varovani": "varování"},
          True: {"smazat": "smazáno", "archivovat": "archivováno a smazáno", "prune": "pročištěno",
@@ -548,6 +556,144 @@ def souhrn(v, provest, podrobne):
         for druh, co, akce, duvod, detail in sorted(radky, key=lambda r: (PORADI.index(r[2]), r[0], r[1])):
             out.append(f"| {DRUHY[druh]} `{co}` | {slova[akce]} | {duvod} | {detail} |")
     return "\n".join(out) + "\n"
+
+
+CACHE_ZACHOVAT = 3
+VERZE_CACHE = re.compile(r"\d+\.\d+\.\d+")
+
+
+def _koreny_pluginu():
+    domov = os.path.expanduser("~")
+    kandidati = [os.environ.get("CLAUDE_CODE_PLUGIN_CACHE_DIR") or os.path.join(domov, ".claude", "plugins")]
+    if os.environ.get("CLAUDE_CONFIG_DIR"):
+        kandidati.append(os.path.join(os.environ["CLAUDE_CONFIG_DIR"], "plugins"))
+    profily = os.path.join(domov, ".gui-cloudroom", "plugins", "accounts", "profiles")
+    if os.path.isdir(profily):
+        kandidati += [os.path.join(profily, n, "plugins") for n in sorted(os.listdir(profily))]
+    videno, koreny = set(), []
+    for k in kandidati:
+        if os.path.isdir(k) and os.path.realpath(k).lower() not in videno:
+            videno.add(os.path.realpath(k).lower())
+            koreny.append(k)
+    return koreny
+
+
+def _bezi(pid, start):
+    """Žije proces `pid` a vznikl v čase `start` (Windows FILETIME; None = čas se nekontroluje)?
+    Nejde-li to zjistit, vrací True (raději nechat)."""
+    if os.name != "nt":
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        except OSError:
+            return True
+        return True
+    import ctypes
+    from ctypes import wintypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.OpenProcess.restype = wintypes.HANDLE
+    h = k.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return ctypes.get_last_error() == 5  # odepřen přístup = proces existuje
+    try:
+        kod = wintypes.DWORD()
+        if k.GetExitCodeProcess(h, ctypes.byref(kod)) and kod.value != 259:  # STILL_ACTIVE
+            return False
+        casy = [wintypes.FILETIME() for _ in range(4)]
+        if start is None or not k.GetProcessTimes(h, *[ctypes.byref(c) for c in casy]):
+            return True
+        return ((casy[0].dwHighDateTime << 32) | casy[0].dwLowDateTime) == start
+    finally:
+        k.CloseHandle(h)
+
+
+def _pouziva(slozka):
+    """PID běžících sessions, které mají verzi ve značkách `.in_use/`; nečitelná značka se bere jako živá ("?")."""
+    znacky = os.path.join(slozka, ".in_use")
+    zive = []
+    if not os.path.isdir(znacky):
+        return zive
+    for jmeno in sorted(os.listdir(znacky)):
+        try:
+            with open(os.path.join(znacky, jmeno), encoding="utf-8") as f:
+                z = json.load(f)
+            pid, start = int(z["pid"]), z.get("procStartFt")
+            start = int(start) if start is not None else None
+        except (OSError, ValueError, KeyError, TypeError):
+            zive.append("?")
+            continue
+        if _bezi(pid, start):
+            zive.append(str(pid))
+    return zive
+
+
+def _instalace(koren):
+    """(verze pro uživatele, verze pro existující projekty) z installed_plugins.json, nebo None, když ho nejde přečíst."""
+    try:
+        with open(os.path.join(koren, "installed_plugins.json"), encoding="utf-8") as f:
+            zaznamy = json.load(f)["plugins"].get("agent-kit@agent-kit", [])
+        uzivatel, projekty = set(), set()
+        for z in zaznamy:
+            verze = re.split(r"[\\/]", z["installPath"].rstrip("\\/"))[-1]
+            if z.get("scope") == "user":
+                uzivatel.add(verze)
+            elif os.path.isdir(z.get("projectPath") or ""):
+                projekty.add(verze)
+        return uzivatel, projekty
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def _velikost(slozka):
+    return sum(os.path.getsize(os.path.join(k, n)) for k, _d, soubory in os.walk(slozka) for n in soubory
+               if os.path.isfile(os.path.join(k, n)))
+
+
+def _smaz_strom(slozka):
+    def uvolni(fce, cesta, _info):
+        os.chmod(cesta, 0o700)
+        fce(cesta)
+    shutil.rmtree(slozka, onerror=uvolni)
+
+
+def uklid_cache(provest):
+    """Staré verze pluginu agent-kit v cache Claude Code (viz začátek souboru)."""
+    v = Vysledek("Cache pluginu agent-kit")
+    for koren in _koreny_pluginu():
+        cache = os.path.join(koren, "cache", "agent-kit", "agent-kit")
+        if not os.path.isdir(cache):
+            continue
+        verze = sorted((n for n in os.listdir(cache) if VERZE_CACHE.fullmatch(n) and os.path.isdir(os.path.join(cache, n))),
+                       key=lambda n: tuple(int(c) for c in n.split(".")), reverse=True)
+        instalace = _instalace(koren)
+        for poradi, nazev in enumerate(verze):
+            co = f"{nazev} v {koren.replace(os.path.expanduser('~'), '~', 1)}"
+            slozka = os.path.join(cache, nazev)
+            mb = f"{_velikost(slozka) / 1048576:.1f} MB"
+            if poradi < CACHE_ZACHOVAT:
+                v.pridej("cache", co, "nechat", f"{CACHE_ZACHOVAT} nejnovější", mb)
+            elif instalace is None:
+                v.pridej("cache", co, "nechat", "installed_plugins.json nejde přečíst", mb)
+            elif nazev in instalace[0]:
+                v.pridej("cache", co, "nechat", "nainstalovaná pro uživatele", mb)
+            elif nazev in instalace[1]:
+                v.pridej("cache", co, "nechat", "nainstalovaná pro existující projekt", mb)
+            elif zive := _pouziva(slozka):
+                v.pridej("cache", co, "nechat", "používá běžící session", "PID " + ", ".join(zive))
+            else:
+                if provest:
+                    if _pouziva(slozka):  # těsně před smazáním: mezitím mohla začít session
+                        v.pridej("cache", co, "nechat", "používá běžící session", "začala během úklidu")
+                        continue
+                    try:
+                        _smaz_strom(slozka)
+                    except OSError as e:
+                        v.chyby.append(f"{slozka}: {e}")
+                        v.pridej("cache", co, "chyba", "složku nejde smazat", str(e))
+                        continue
+                v.pridej("cache", co, "smazat", f"starší než {CACHE_ZACHOVAT} nejnovější, nikdo ji nepoužívá", mb)
+    return v
 
 
 def repozitare():
@@ -587,6 +733,10 @@ def main(argv):
         print(souhrn(v, provest, podrobne))
         chyba |= bool(v.chyby)
     v = slozky_cloudroomu(provest, room_vlakna())
+    if v.radky:
+        print(souhrn(v, provest, podrobne))
+    chyba |= bool(v.chyby)
+    v = uklid_cache(provest)
     if v.radky:
         print(souhrn(v, provest, podrobne))
     chyba |= bool(v.chyby)
