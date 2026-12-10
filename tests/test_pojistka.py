@@ -690,6 +690,13 @@ PRIPADY += [(p, "PROJDE") for p in (
     "curl -sG -d select=id https://abc.supabase.co/rest/v1/users", "curl -sSL -H 'Authorization: Bearer x' https://api.vercel.com/v9/projects",
     "curl -o out.json -sS https://abc.supabase.co/rest/v1/users?select=id", "curl -xPOST https://api.vercel.com/v9/projects",
     "curl \"https://abc.supabase.co/rest/v1/users?id=eq.1&name=eq.x\" && echo -X DELETE")]
+# Projektové výjimky .agents/pojistka.json jsou vlastní kontrolou i bez cesty a jako celá složka (review #304).
+PRIPADY += [(p, "deny") for p in (
+    "cd .agents && echo {} > " + "pojistka.json", "cp -r ../x/.agents .", "rsync -a ../x/.agents ./",
+    "cp -r .agents/ /tmp/zaloha", "mv .agents stare", "Set-Content pojistka" + ".json '{}'")]
+PRIPADY += [(p, "PROJDE") for p in (
+    "cp a.txt .agents/jiny.json", "cp -r ~/.agents/scripts x", "mkdir -p .agents", "cat .agents/pojistka.json",
+    "printf 'krok: supabase db push' > ~/.agents/potvrzeno.txt")]
 # Místní mazání (audit Brixyy/agent-kit#275, nález 2): rekurzivní mazání mimo dočasné složky a výstupy buildu,
 # git reset --hard a git clean -f se ptají.
 PRIPADY += [(p, "deny") for p in (

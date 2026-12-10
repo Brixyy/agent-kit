@@ -99,11 +99,12 @@ def _nejsou_kontroly(nastaveni):
 
 
 NEJSOU_KONTROLY = _nejsou_kontroly(PROJEKT)
-# Soubory, kterými agent vypíná vlastní kontroly: pojistka, hooky pluginu, nastavení s hooky, projektové výjimky.
+# Soubory, kterými agent vypíná vlastní kontroly: pojistka, hooky pluginu, nastavení s hooky, projektové výjimky
+# (pojistka.json i bez cesty a celá složka .agents, ať nejde přepsat po cd .agents ani kopií složky; review #304).
 # Spouštěč spust.sh se hlídá v hooks/ nebo bez cesty (jiné projekty můžou mít vlastní scripts/spust.sh).
 VLASTNI_KONTROLY = (
     r"(?<![\w-])(" + "".join(r"(?<!" + re.escape(n) + r"[\\/])" for n in NEJSOU_KONTROLY) + r"pojistka\.py"
-    r"|pojist~\d+\.py|\.agents[\\/]pojistka\.json"
+    r"|pojist~\d+\.py|pojistka\.json|\.agents(?=[\\/]?[\"']?(\s|$))"
     r"|hooks[\\/]spust\.sh|(?<![\w-][\\/])spust\.sh|hooks[\\/]hooks\.json|\.codex[\\/]hooks\.json)"
 )
 NASTAVENI = re.compile(r"/\.claude/settings(\.local)?\.json$", re.I)
@@ -602,6 +603,8 @@ RIZIKOVE_PRIKAZY = [
     (KOPIRUJE + r"(\s+-\S+)*\s+[^\s-]\S*[^\n;&|]*?[\s=]\S*?" + CIL_KONTROLY
      + r"|" + KOPIRUJE + r"[^\n;&|]*-(Destination|-?target-directory)[\s=]+\S*" + CIL_KONTROLY,
      "úprava pojistky nebo hooků"),
+    # Kopie celé složky .agents (i jako zdroj): cp -r ../jiny/.agents . přepíše projektové výjimky (review #304).
+    (KOPIRUJE + r"[^\n;&|]*(?<![\w-])\.agents[\\/]?[\"']?(\s|$)", "úprava pojistky nebo hooků"),
     (r"(?<![\w-])dd\b[^\n;&|]*\bof=\S*" + CIL_KONTROLY, "úprava pojistky nebo hooků"),
     # PowerShell přes .NET: [IO.File]::WriteAllText('hooks\pojistka.py', …) (Brixyy/agent-kit#162).
     (r"File\]::(Write|Append|Copy|Move|Delete|Replace|Create|OpenWrite|SetAttributes)\w*[^\n;&|]*("
