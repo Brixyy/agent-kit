@@ -45,7 +45,7 @@ delka = len(text) - len(cesta) + CESTA - len(cesta_karty) + CESTA_KARTY
 
 podrobnosti = 0
 for kor, _, soubory in os.walk(os.path.join(KOREN, "global", "podrobnosti")):
-    for soubor in soubory:
+    for soubor in (n for n in soubory if n.endswith(".md")):
         with open(os.path.join(kor, soubor), encoding="utf-8") as f:
             podrobnosti += len(f.read())  # ve znacích, ne v bajtech
 

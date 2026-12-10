@@ -8,7 +8,7 @@ Jedna sada pravidel a nástrojů, díky které všichni AI agenti ve všech proj
 Pro uživatele (Brixyy) a AI agenty, kteří pro něj pracují: Claude Code, Antigravity a další, na PC i v cloudu Cloudroomu.
 
 ## Úspěch poznáme podle
-- Pravidla vkládaná agentovi se vejdou celá: jádro do 8 500 znaků, celý vložený text pod 9 000; podrobnosti `global/podrobnosti/` do 100 tis. znaků (dnes ~96 tis., cíl pod 80 tis.; hlídá `tests/test_kontext.py`).
+- Pravidla vkládaná agentovi se vejdou celá: jádro do 8 500 znaků, celý vložený text pod 9 000; podrobnosti `global/podrobnosti/` do 100 tis. znaků, cíl pod 80 tis. (aktuální velikost měří `tests/test_kontext.py`).
 - Všechny počítače i cloud běží na aktuální verzi pluginu.
 - Opakovaná chyba agenta vede k pravidlu, kontrole nebo skriptu a přestane se opakovat (měření doplnit).
 
