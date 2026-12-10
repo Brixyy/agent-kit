@@ -1056,7 +1056,8 @@ GH_API_HODNOTA = {"-H", "--header", "-q", "--jq", "-t", "--template", "--hostnam
 GH_API_KRATKE_HODNOTA = "XfFHqtp"
 CESTA_REPA = r"^repos/([^/\s]+/[^/\s]+|[^/\s]*\$[^/\s]*)"
 GH_API_VRATNE = [  # (cesta, povolené metody; None = všechny)
-    (re.compile(CESTA_REPA + r"/(issues(/|$)|pulls/[^/\s]+/merge$)", re.I), None),
+    (re.compile(CESTA_REPA + r"/issues/comments/\d+$", re.I), {"POST", "PATCH"}),  # komentář ne smazat
+    (re.compile(CESTA_REPA + r"/(issues(/(?!comments/\d+$)|$)|pulls/[^/\s]+/merge$)", re.I), None),
     (re.compile(CESTA_REPA + r"/pulls(/|$)", re.I), {"POST", "PATCH"}),
     (re.compile(CESTA_REPA + r"/labels$", re.I), {"POST"}),
     (re.compile(CESTA_REPA + r"/actions/runs/\d+/(rerun|rerun-failed-jobs|cancel)$", re.I), {"POST"}),
@@ -1156,8 +1157,37 @@ def _prepinace(arg):
 
 def _ma(prep, *nazvy):
     """Přepínač z `nazvy`, i zkrácený dlouhý (git přijímá jednoznačné zkratky: --har → --hard)."""
-    return any(p in nazvy or p.startswith("--") and len(p) >= 4 and any(n.startswith(p) for n in nazvy if
+    return any(p in nazvy or p.startswith("--") and len(p) >= 3 and any(n.startswith(p) for n in nazvy if
                                                                        n.startswith("--")) for p in prep)
+
+
+# Nastavení, kterým git spustí jiný program (pager, editor, ssh, alias, hooky, filtry, ovladače diffu a merge).
+GIT_NASTAVENI_SPOUSTI = re.compile(
+    r"^(core\.(pager|editor|sshcommand|hookspath|fsmonitor|askpass|gitproxy|alternaterefscommand)|pager\.|alias\."
+    r"|sequence\.editor|credential\.|gpg\.|diff\..+\.(textconv|command)|merge\..+\.driver|filter\."
+    r"|uploadpack\.|receive\.|remote\..+\.(uploadpack|receivepack|proxy)|protocol\.|url\.|include)", re.I)
+# Přepínače podpříkazů, které spustí zadaný příkaz (--upload-pack, difftool -x, grep -O, archive --exec).
+GIT_SPOUSTI = {"--upload-pack", "--receive-pack", "--exec", "--extcmd", "--open-files-in-pager", "--exec-path"}
+GIT_SPOUSTI_KRATKE = {"clone": "u", "ls-remote": "u", "difftool": "x", "grep": "O"}
+
+
+def _git_spousti(pod, arg, globalni):
+    """Spustí git přes přepínač nebo nastavení jiný program? Vrátí popis, nebo None."""
+    for k, a in enumerate(globalni):
+        hodnota = a[2:] if a.startswith("-c") and len(a) > 2 else globalni[k + 1] if a == "-c" and k + 1 < len(
+            globalni) else a.split("=", 1)[1] if a.startswith("--config-env=") else globalni[k + 1] \
+            if a == "--config-env" and k + 1 < len(globalni) else None
+        if a.split("=", 1)[0] == "--exec-path" or hodnota and GIT_NASTAVENI_SPOUSTI.match(hodnota):
+            return f"git s nastavením, které spouští jiný program ({hodnota or a})"
+    if pod == "config" and any(GIT_NASTAVENI_SPOUSTI.match(a) for a in arg if not a.startswith("-")) and not any(
+            a in ("--get", "--get-all", "--get-regexp", "-l", "--list", "--unset", "--show-origin") for a in arg):
+        return "git config s nastavením, které spouští jiný program (pager, editor, alias, hooky…)"
+    kratke = GIT_SPOUSTI_KRATKE.get(pod, "")
+    for a in arg:
+        if a.startswith("--") and any(n.startswith(a.split("=", 1)[0]) for n in GIT_SPOUSTI) and len(a.split("=")[0]) > 3 \
+                or kratke and re.match(r"-[a-zA-Z]*" + kratke, a):
+            return f"git {pod} {a.split('=', 1)[0]} spouští zadaný příkaz"
+    return None
 
 
 def _git_slova(slova, cwd):
@@ -1165,6 +1195,7 @@ def _git_slova(slova, cwd):
     i = 0
     while i < len(slova) and slova[i][0].startswith("-"):
         i += 2 if slova[i][0] in GIT_HODNOTA else 1
+    globalni = [s for s, _ in slova[:i]]
     if i >= len(slova):
         return None
     if slova[i][1]:
@@ -1174,6 +1205,9 @@ def _git_slova(slova, cwd):
     pozice = [a for a in arg if not a.startswith("-")]
     if pod not in GIT_PROJDE:
         return f"git {pod} (bez potvrzení projde jen čtení a běžná vratná práce)"
+    popis = _git_spousti(pod, arg, globalni)
+    if popis:
+        return popis
     # Podpříkazy, které spustí libovolný příkaz shellu (review #312): obsah se nedá ověřit tabulkou gitu.
     if pod == "bisect" and pozice[:1] == ["run"] or pod == "submodule" and "foreach" in pozice[:2] \
             or pod == "rebase" and _ma(prep, "-x", "--exec"):
@@ -1261,6 +1295,9 @@ def _gh_slova(slova):
     sloveso = pozice[1][0] if len(pozice) > 1 else ""
     if skupina == "pr" and sloveso == "merge" and any(s.split("=")[0] == "--admin" for s, _ in slova):
         return "sloučení PR mimo povinné kontroly (gh pr merge --admin)"
+    if skupina == "auth" and any(s in ("-t", "--show-token") or re.fullmatch(r"-[a-zA-Z]*t[a-zA-Z]*", s)
+                                 for s, _ in slova):
+        return "gh auth s výpisem tokenu (-t, --show-token)"
     if skupina == "repo" and sloveso == "edit":  # nastavení repa je vratné; zveřejnění ne (#275, nález 3)
         return "změna viditelnosti repozitáře (gh repo edit --visibility)" if any(
             s.split("=")[0] == "--visibility" for s, _ in slova) else None

@@ -467,7 +467,8 @@ class _Rozbor:
                 i += 1
                 z_roury = True
                 while i < len(slova) and slova[i][0].startswith("-"):
-                    i += 2 if re.fullmatch(r"-[IidLnPsEa]|--arg-file|--delimiter|--max-args", slova[i][0]) else 1
+                    i += 2 if re.fullmatch(r"-[0prtx]*[IidLnPsEa]|--(arg-file|delimiter|max-args|max-procs|max-chars"
+                                           r"|max-lines|eof|replace|process-slot-var)", slova[i][0]) else 1
             elif jmeno in ("npx", "bunx", "pnpx"):
                 i += 1
                 while i < len(slova) and slova[i][0].startswith("-"):
