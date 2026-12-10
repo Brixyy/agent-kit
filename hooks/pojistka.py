@@ -498,6 +498,14 @@ RIZIKOVE_PRIKAZY = [
     (r"\bgit\s+reset\b[^\n;&|]*\s--hard\b", "zahození neuložených změn (git reset --hard)"),
     (r"\bgit\s+clean\b(?![^\n;&|]*\s(-[a-zA-Z]*n[a-zA-Z]*|--dry-run)\b)[^\n;&|]*\s(-[a-zA-Z]*f[a-zA-Z]*|--force)\b",
      "smazání nesledovaných souborů (git clean -f)"),
+    # Stejný účinek jako reset --hard (review #297): zahození změn v souborech a pracovní kopie s neuloženými změnami.
+    # git restore --staged jen vrací soubory z přípravy; git stash drop maže jednu vybranou položku (vědomě, projde).
+    (r"\bgit\s+restore\b(?![^\n;&|]*\s(-S|--staged)\b(?![^\n;&|]*\s(-W|--worktree)\b))",
+     "zahození neuložených změn (git restore)"),
+    (r"\bgit\s+checkout\b[^\n;&|]*\s(-f|--force|--|\.)(?=[\s;&|)]|$)", "zahození neuložených změn (git checkout -- / -f)"),
+    (r"\bgit\s+stash\s+clear\b", "smazání všech uložených změn (git stash clear)"),
+    (r"\bgit\s+worktree\s+remove\b[^\n;&|]*\s(-f|--force)(?=[\s;&|)]|$)",
+     "smazání pracovní kopie i s neuloženými změnami (git worktree remove --force)"),
     # Sloučení přes administrátora obchází povinné kontroly (audit Brixyy/agent-kit#96).
     (r"\bgh\s+pr\s+merge\b[^\n;&|]*\s--admin\b", "sloučení PR mimo povinné kontroly (gh pr merge --admin)"),
     # gh api posuzuje gh_api_riziko (rozbor po slovech).
@@ -789,14 +797,18 @@ PS_HODNOTA = {"erroraction", "ea", "include", "exclude", "filter", "credential",
 
 
 def _smazatelna_cesta(cesta):
-    """Cesta v dočasné složce (ne celá dočasná složka) nebo uvnitř výstupu buildu, bez „..“."""
+    """Cesta v dočasné složce (ne celá dočasná složka) nebo výstup buildu, bez „..“. Výstup buildu musí být
+    poslední část cesty (dist, apps/web/.next, node_modules/.cache, dist/*), ne složka uprostřed (~/Dev/build/x)."""
     c = cesta.replace("\\", "/")
     casti = [x for x in c.split("/") if x not in ("", ".")]
     if not casti or ".." in casti:
         return False
     if DOCASNA_SLOZKA.match(c):
         return bool(DOCASNA_SLOZKA.sub("", c).strip("/*"))
-    return any(x.lower() in VYSTUPY_BUILDU or x.lower().endswith(".egg-info") for x in casti)
+    while len(casti) > 1 and casti[-1] == "*":
+        casti.pop()
+    posledni = casti[-1].lower()
+    return posledni in VYSTUPY_BUILDU or posledni.endswith(".egg-info")
 
 
 def mazani_riziko(text):
@@ -1315,7 +1327,8 @@ def riziko_smazani_vetvi(slozka, vetve, konec_casu):
             return "příliš mnoho větví ke smazání k ověření"
         sloucena = _git(slozka, "merge-tree", "--write-tree", vychozi, nazev, cas=konec_casu - time.monotonic())
         if not strom or not sloucena or sloucena.splitlines()[0] != strom:
-            return f"smazání lokální větve {nazev}, jejíž obsah není ve výchozí větvi {vychozi} (git branch -D)"
+            return (f"smazání lokální větve {nazev}, jejíž obsah není ve výchozí větvi {vychozi} (git branch -D); "
+                    "je-li PR sloučené, spusť nejdřív git fetch a zkus znovu")
     return None
 
 
@@ -1565,8 +1578,9 @@ def zapis_interpretem(prikaz):
 
 
 # Rekurzivní mazání kódem: Python a Perl rmtree, Perl remove_tree, Ruby FileUtils, Node fs.rm s recursive.
-MAZANI_KODEM = re.compile(r"\b(rmtree|remove_tree|rm_rf|rm_r|remove_dir|remove_entry(_secure)?)\s*\(?"
-                          r"|\b(rmSync|rm|rmdirSync|rmdir)\s*\((?=[^)]*\brecursive\s*:\s*true)")
+MAZANI_KODEM = re.compile(r"\b(rmtree|remove_tree|rm_rf|rm_r|remove_dir|remove_entry(_secure)?)\s*\("
+                          r"|\bFileUtils\.(rm_rf|rm_r|remove_dir|remove_entry(_secure)?)\b"
+                          r"|\b(rmSync|rm|rmdirSync|rmdir)\s*\((?=[^;\n]*\brecursive\s*:\s*true)")
 CESTA_V_KODU = re.compile(r"\s*\(?\s*[rbfu]?(['\"`])([^'\"`]*)\1")
 
 

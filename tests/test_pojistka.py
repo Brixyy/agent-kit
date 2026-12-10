@@ -660,7 +660,12 @@ PRIPADY += [(p, "deny") for p in (
     "node -e \"require('fs').rmSync('src', {recursive: true})\"", "python - <<'EOF'\nimport shutil\nshutil.rmtree('src')\nEOF",
     "ruby -e \"require 'fileutils'; FileUtils.rm_rf('src')\"",
     "git reset --hard", "git reset --hard origin/main", "git -C x reset --hard HEAD~1", "git clean -fdx", "git clean -f",
-    "git clean --force -d", "git stash && git reset --hard HEAD")]
+    "git clean --force -d", "git stash && git reset --hard HEAD",
+    # Stejný účinek jinými příkazy a přesnější výjimky (review #297).
+    "git restore .", "git restore src/a.py", "git restore --staged --worktree a.py", "git checkout -- .",
+    "git checkout main -- a.py", "git checkout -f", "git checkout .", "git stash clear", "git worktree remove --force ../x",
+    "git worktree remove -f ../x", "rm -rf ~/Dev/build/projekt", "rm -rf C:/Users/Admin/Dev/out/projekt",
+    "rm -rf node_modules/balicek", "node -e \"fs.rmSync(path.join(a, 'src'), {recursive: true})\"")]
 PRIPADY += [(p, "PROJDE") for p in (
     "rm -rf node_modules", "rm -rf dist .next", "rm -rf ./build", "rm -rf apps/web/.next", "rm -rf /tmp/x",
     'rm -rf "$TEMP/agent-x"', "rm -rf $TMPDIR/x", "rm -rf C:/Users/Admin/AppData/Local/Temp/x", "rm -rf __pycache__",
@@ -671,7 +676,10 @@ PRIPADY += [(p, "PROJDE") for p in (
     "python -c \"import shutil; shutil.rmtree('node_modules', ignore_errors=True)\"",
     "git reset --soft HEAD~1", "git reset HEAD x", "git clean -n", "git clean -fdn", "git clean --dry-run -fd",
     "git worktree remove ../x", 'git commit -m "rm -rf src a git reset --hard"', "echo 'git clean -fdx'",
-    "grep -r rmtree src")]
+    "grep -r rmtree src", "rm -rf dist/*", "rm -rf ~/Dev/projekt/target",
+    "git restore --staged a.py", "git checkout -b feat/x", "git checkout --track origin/x", "git checkout main",
+    "git stash drop stash@{0}", "git stash pop", "git worktree remove ../x",
+    "python -c \"from shutil import rmtree; rmtree('/tmp/x')\"")]
 
 PUSH_PRIPADY = [
     *[(p, MAIN, "deny") for p in (
