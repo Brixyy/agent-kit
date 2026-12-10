@@ -803,38 +803,62 @@ def cli_riziko(text):
 PRODUKCNI_API = re.compile(r"^(https?://)?([^/@\s]*@)?(?P<host>api\.supabase\.com|[\w-]+\.supabase\.co"
                            r"|api\.vercel\.com|backboard\.railway\.(app|com))(?=[:/?]|$)", re.I)
 HTTP_VOLANI = _volani(r"(?P<nazev>curl|wget|Invoke-RestMethod|irm|Invoke-WebRequest|iwr)(\.exe)?")
-# Data těla (curl, wget; PowerShell -Body a -InFile bez ohledu na velikost písmen). U curl je -x proxy, ne metoda.
-HTTP_DATA = {"-d", "--data", "--data-raw", "--data-binary", "--data-urlencode", "--data-ascii", "--json", "-F", "--form",
-             "--form-string", "-T", "--upload-file", "--post-data", "--post-file", "--body-data", "--body-file"}
+# Data těla (dlouhé přepínače curl a wget; PowerShell -Body a -InFile bez ohledu na velikost písmen).
+HTTP_DATA = {"--data", "--data-raw", "--data-binary", "--data-urlencode", "--data-ascii", "--json", "--form",
+             "--form-string", "--upload-file", "--post-data", "--post-file", "--body-data", "--body-file"}
+# Krátké přepínače curl s hodnotou (zbytek slova nebo další slovo). Spojené přepínače (-sX POST, -sd '{}') se
+# procházejí po znacích; X je metoda, d/F/T data, K nastavení ze souboru (může přidat cokoli). U curl je -x proxy.
+CURL_S_HODNOTOU = set("ABbCcDdEeFHKmoPQrTtUuwXxYyz")
 
 
 def http_zapis_riziko(text):
     """Popis rizika zápisu přes HTTP do API Supabase, Vercelu nebo Railway, nebo None."""
     text = re.sub(r"[\\`]\r?\n", lambda m: " " * len(m.group(0)), _bez_presmerovani(text))
     maskovany = _maskuj(text)
+    # Konec příkazu hledat v textu se zakrytými všemi uvozovkami, i bez mezery (adresa s & v dotazu).
+    uplne = re.sub(r"(?<![^\s=(])'[^']*'|'[^'\n]*'|\"(\\.|[^\"\\])*\"",
+                   lambda u: u.group(0)[0] + re.sub(r"[^\n]", " ", u.group(0)[1:-1]) + u.group(0)[-1], maskovany)
     for m in HTTP_VOLANI.finditer(maskovany):
-        ps = m.group("nazev").lower() not in ("curl", "wget")
-        slova = _slova(text[m.end():_konec_prikazu(maskovany, m.end())])
-        hosty, metoda, data, ziskej, i = [], None, [], False, 0
+        program = m.group("nazev").lower()
+        ps, curl = program not in ("curl", "wget"), program == "curl"
+        slova = _slova(text[m.end():_konec_prikazu(uplne, m.end())])
+        hosty, metoda, data, ziskej, konfigurace, i = [], None, [], False, False, 0
         while i < len(slova):
             s, prom = slova[i]
             dalsi = slova[i + 1] if i + 1 < len(slova) else ("", False)
-            nazev, rovna, za = s.partition("=") if s.startswith("--") else (s, "", "")
+            # PowerShell zapisuje hodnotu i dvojtečkou (-Method:Delete), curl a wget rovnítkem (--request=DELETE).
+            nazev, rovna, za = (s.partition(":") if ps and s.startswith("-") else
+                                s.partition("=") if s.startswith("--") else (s, "", ""))
             mala = nazev.lower()
             hodnota = (za, prom) if rovna else dalsi
-            if not ps and s.startswith("-X") and len(s) > 2:  # curl -XPOST
-                metoda = s[2:]
-            elif (not ps and (s == "-X" or nazev in ("--request", "--method"))
+            if rovna and PRODUKCNI_API.match(za):  # --url=https://…, -Uri:https://…
+                hosty.append(PRODUKCNI_API.match(za).group("host").lower())
+            if curl and re.match(r"-[^-]", s):  # krátké přepínače curl, i spojené (-sSX DELETE, -sd '{}')
+                for j in range(1, len(s)):
+                    if s[j] == "G":
+                        ziskej = True
+                    if s[j] in CURL_S_HODNOTOU:
+                        h = (s[j + 1:], prom) if j + 1 < len(s) else dalsi
+                        i += 0 if j + 1 < len(s) else 1
+                        if s[j] == "X":
+                            metoda = h[0]
+                        elif s[j] in "dFT":
+                            data.append(h)
+                        elif s[j] == "K":
+                            konfigurace = True
+                        break
+            elif (not ps and nazev in ("--request", "--method")
                   or ps and len(mala) > 2 and "-method".startswith(mala)):
                 metoda = hodnota[0]
                 i += 0 if rovna else 1
             elif not ps and nazev in HTTP_DATA or ps and mala in ("-body", "-infile"):
                 data.append(hodnota)
                 i += 0 if rovna else 1
-            elif not ps and re.match(r"-[dFT]\S", s):  # curl -d@soubor, -Fx=y
-                data.append((s[2:], prom))
-            elif not ps and s in ("-G", "--get"):
+            elif curl and nazev == "--get":
                 ziskej = True
+            elif curl and nazev == "--config":
+                konfigurace = True
+                i += 0 if rovna else 1
             elif not s.startswith("-"):
                 h = PRODUKCNI_API.match(s)
                 if h:
@@ -842,6 +866,8 @@ def http_zapis_riziko(text):
             i += 1
         if not hosty:
             continue
+        if konfigurace:
+            return f"zápis přes HTTP do API {hosty[0]} (nastavení curl ze souboru -K)"
         metoda = (metoda or ("POST" if data and not ziskej else "GET")).upper()
         if metoda in ("GET", "HEAD", "OPTIONS"):
             continue

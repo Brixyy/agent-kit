@@ -663,7 +663,15 @@ PRIPADY += [(p, "deny") for p in (
     "Invoke-RestMethod -Method Post -Uri https://api.vercel.com/v1/x -Body $b",
     "irm https://api.supabase.com/v1/projects/abc/database/query -Method POST -Body '{}'",
     "iwr -Uri https://api.vercel.com/v1/x -Body '{}'",
-    f"bash -c 'curl -X POST {SUPA_API}'")]
+    f"bash -c 'curl -X POST {SUPA_API}'",
+    # Review PR #300: spojené krátké přepínače, adresa s & v uvozovkách, PowerShell s dvojtečkou, nastavení ze souboru.
+    "curl -sX POST https://api.vercel.com/v1/x", "curl -sSX DELETE https://api.vercel.com/v9/projects/x",
+    "curl -sd '{}' https://api.vercel.com/v10/projects/x/env",
+    "curl \"https://abc.supabase.co/rest/v1/users?id=eq.1&name=eq.x\" -X DELETE",
+    "curl 'https://abc.supabase.co/rest/v1/users?id=eq.1&name=eq.x' -d '{\"a\":1}'",
+    "Invoke-RestMethod -Uri https://api.vercel.com/v1/x -Method:Delete",
+    "Invoke-RestMethod -Uri:https://api.vercel.com/v1/x -Method Delete",
+    "curl --url=https://api.vercel.com/v1/x -X POST", "curl -K nastaveni.txt https://api.vercel.com/v1/x")]
 PRIPADY += [(p, "PROJDE") for p in (
     "gh repo edit --description x", "gh repo view --json visibility",
     f"curl {SUPA_API}", "curl -s https://api.vercel.com/v9/projects -H \"Authorization: Bearer $V\"",
@@ -671,7 +679,10 @@ PRIPADY += [(p, "PROJDE") for p in (
     "curl https://backboard.railway.com/graphql/v2 -d '{\"query\": \"query { me { id } }\"}'",
     "curl -x http://proxy:8080 https://api.vercel.com/v9/projects", "curl -d a=1 https://example.com/api",
     "Invoke-RestMethod -Uri https://api.vercel.com/v9/projects -Headers $h",
-    'git commit -m "curl -X POST https://api.vercel.com/v1/x"')]
+    'git commit -m "curl -X POST https://api.vercel.com/v1/x"',
+    "curl -sG -d select=id https://abc.supabase.co/rest/v1/users", "curl -sSL -H 'Authorization: Bearer x' https://api.vercel.com/v9/projects",
+    "curl -o out.json -sS https://abc.supabase.co/rest/v1/users?select=id", "curl -xPOST https://api.vercel.com/v9/projects",
+    "curl \"https://abc.supabase.co/rest/v1/users?id=eq.1&name=eq.x\" && echo -X DELETE")]
 # Místní mazání (audit Brixyy/agent-kit#275, nález 2): rekurzivní mazání mimo dočasné složky a výstupy buildu,
 # git reset --hard a git clean -f se ptají.
 PRIPADY += [(p, "deny") for p in (
