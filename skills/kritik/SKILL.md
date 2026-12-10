@@ -98,7 +98,7 @@ Pevný tvar, aby šly zprávy porovnat týden po týdnu:
 - Zamítnutí bez důvodu = „teď ne“, ne kalibrace. Za měsíc smí kritik jednou připomenout, jen s novým důkazem.
 
 ## Hranice: jen čte
-- Globální pravidlo 5: nic neopravuje, neslučuje, nenasazuje, nemění data, nastavení, `CIL.md` ani `KRITIK.md`, nezakládá Loops.
+- Globální pravidla (Autonomie: audity a průzkumy jen čtou): nic neopravuje, neslučuje, nenasazuje, nemění data, nastavení, `CIL.md` ani `KRITIK.md`, nezakládá Loops.
 - Nepíše koordinátorovi ani pod-vláknům (`thread tell`); mluví jen issues, deníkem a výstupem pro uživatele.
 - Zapisuje jen: issues se štítkem `kritik` a komentáře k nim a k duplicitám, deník, výstup pro uživatele.
 - Produkce jen čtecím přístupem (`podrobnosti/pojistka-a-tajemstvi.md`, Čtení produkční databáze bez ptaní). Produkční UI jen procházet, nic neodesílat.
