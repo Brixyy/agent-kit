@@ -7,7 +7,8 @@ zastaraly a nikdo si toho nevšiml. Háček proto při startu session v Cloudroo
 - `cloudroom/instrukce.md` na main (`gh api …/contents`; bez sítě kopie v tomto pluginu).
 Porovnává se text bez okrajových mezer a s jednotnými konci řádků (gh na Windows může dát CRLF). Při rozdílu vloží do session výzvu: nastavení mění koordinátor agent-kitu,
 ostatní to jen ohlásí. Mimo Cloudroom (bez ROOM_THREAD_ID), bez room-cli nebo při chybě tiše nic.
-Šetrnost: výsledek drží mezipaměť ~/.agents/stav/instrukce.json hodinu (i neúspěch), strop celého háčku ~3 s.
+Šetrnost: výsledek drží mezipaměť ~/.agents/stav/instrukce.json hodinu (i neúspěch), rozdíl jen 5 minut, aby po
+`room-cli instructions set` nehlásily další sessions hodinu falešný poplach (review #310); strop háčku ~3 s.
 Pro testy: AGENT_KIT_STAV mění složku mezipaměti, AGENT_KIT_ROOM_CLI a AGENT_KIT_GH jsou cesty k Python skriptům
 místo programů. Test: python -I tests/test_instrukce.py
 """
@@ -21,6 +22,7 @@ from spolecne import spust, zapis_chybu  # noqa: E402
 
 STROP = 3.0  # s, celý háček; start session se nesmí zdržet
 PLATNOST = 3600  # s, mezipaměť výsledku
+PLATNOST_ROZDILU = 300  # s, mezipaměť zjištěného rozdílu (po opravě má výzva brzy zmizet)
 REPO = os.environ.get("AGENT_KIT_REPO") or "Brixyy/agent-kit"  # domov pluginu (marketplace, cloudroom/setup.sh)
 SOUBOR = "cloudroom/instrukce.md"
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -129,7 +131,8 @@ def zpracuj(vstup):
         return None
     stav = nacti()
     ted = time.time()
-    if not 0 <= ted - stav.get("cas", 0) < PLATNOST:
+    platnost = PLATNOST_ROZDILU if isinstance(stav.get("vysledek"), dict) and not stav["vysledek"].get("shoda") else PLATNOST
+    if not 0 <= ted - stav.get("cas", 0) < platnost:
         stav = {"cas": ted, "vysledek": zjisti()}  # i neúspěch: znovu až za hodinu
         try:
             uloz(stav)

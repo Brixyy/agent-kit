@@ -65,9 +65,9 @@ def stav(tmp):
         return json.load(f)
 
 
-def zestarni(tmp):
+def zestarni(tmp, o):
     s = stav(tmp)
-    s["cas"] -= 7200
+    s["cas"] -= o
     with open(os.path.join(tmp, "stav", "instrukce.json"), "w", encoding="utf-8") as f:
         json.dump(s, f)
 
@@ -94,8 +94,15 @@ with tempfile.TemporaryDirectory() as tmp:
                      and "na main" in text and "room-cli instructions set" in text))
     priprav(tmp, ZDROJ, ZDROJ)
     r, text2, _ = spust(tmp)
-    vysledky.append(("do hodiny platí mezipaměť (room-cli se nevolá)", "řádku 3" in text2))
-    zestarni(tmp)
+    vysledky.append(("rozdíl platí v mezipaměti do 5 minut (room-cli se nevolá)", "řádku 3" in text2))
+    zestarni(tmp, 400)
+    r, text3, _ = spust(tmp)
+    vysledky.append(("po 5 minutách rozdíl znovu ověří (po opravě zmizí)", r.returncode == 0 and not text3))
+    zestarni(tmp, 1800)
+    r, text3, _ = spust(tmp)
+    vysledky.append(("shoda platí v mezipaměti i po 30 minutách", r.returncode == 0 and not text3
+                     and stav(tmp)["vysledek"]["shoda"] is True and stav(tmp)["cas"] < time.time() - 1000))
+    zestarni(tmp, 2000)
     r, text3, _ = spust(tmp)
     vysledky.append(("po hodině znovu zjistí (teď shoda)", r.returncode == 0 and not text3))
 
