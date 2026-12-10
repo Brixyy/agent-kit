@@ -15,7 +15,7 @@ Audit odpovídá na tři otázky: **Míří aplikace tam, kam má? Funguje oprav
 - **Rozsah úměrný projektu:** malé repo bez produkce dostane lehký audit (oblasti 1, 3, 4, 5, 9, 10), ostatní plný. Rozsah může určit `AUDIT.md`.
 
 ## Pravidla
-- **Audit jen čte** (globální pravidlo 5). Nic neopravuje, nenasazuje, nemigruje, nemění data ani nastavení. Produkční databáze jen čtením podle `podrobnosti/pojistka-a-tajemstvi.md` (Čtení produkční databáze bez ptaní): `SELECT` účtem jen pro čtení (s vlastní funkcí v `BEGIN READ ONLY; …; COMMIT`). Výstupem jsou zpráva, souhrnné issue a issues nálezů, nic jiného.
+- **Audit jen čte** (globální pravidla, Autonomie: audity a průzkumy jen čtou). Nic neopravuje, nenasazuje, nemigruje, nemění data ani nastavení. Produkční databáze jen čtením podle `podrobnosti/pojistka-a-tajemstvi.md` (Čtení produkční databáze bez ptaní): `SELECT` účtem jen pro čtení (s vlastní funkcí v `BEGIN READ ONLY; …; COMMIT`). Výstupem jsou zpráva, souhrnné issue a issues nálezů, nic jiného.
 - **Nezávislost:** auditoři dostanou otázky, kód a data, ne tvůj názor ani závěry předchozích vláken. Tvrzení z dokumentace, ticketů a hlášení jsou hypotézy k ověření.
 - **Důkaz u každého nálezu:** `soubor:řádek`, dotaz a jeho výsledek, příkaz a výstup nebo snímek. Bez důkazu je nález „neověřeno“ a nesmí mezi kritické.
 - **Pevný bod:** na začátku zapiš commit (`git rev-parse origin/<hlavní větev>`), datum a čas měření. Všechno se vztahuje k němu.
