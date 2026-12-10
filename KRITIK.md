@@ -20,13 +20,13 @@ Projektová část skillu `kritik` (`skills/kritik/SKILL.md`). Cíl projektu je 
 - Proces (PR, CI, review)
 
 ## Měřítka do týdenní tabulky
-- Délka jádra `global/AGENTS.md` ve znacích (limit 8 500) a celého vloženého kontextu (pod 9 000) – `python -I tests/test_kontext.py`, `wc -m global/AGENTS.md`.
+- Délka jádra `global/AGENTS.md` ve znacích (limit 8 500) a celého vloženého kontextu (pod 9 000) – `python -I tests/test_kontext.py`; délku jádra spočítat v Pythonu (`len(open("global/AGENTS.md", encoding="utf-8").read())`), ne `wc -m` (na Windows počítá bajty).
 - Velikost pravidel celkem: počet řádků `global/podrobnosti/` a `skills/` proti minulému týdnu (cíl: neroste bez vyřazení jiného).
 - Velikost `hooks/pojistka.py` v řádcích proti minulému týdnu (audit 10. 12. 2026: 1 555 řádků, +116 % za 9 dní) – `wc -l`.
-- Shoda verze v cache pluginu a `.claude-plugin/plugin.json` na tomto PC – `python -I tests/overit_plugin.py <složka pluginu>`.
-- Zvýšilo každé sloučené PR měnící plugin verzi; je poslední běh CI na `main` zelený – `gh run list -R Brixyy/agent-kit --branch main --limit 10`.
+- Shoda verze pluginu na tomto PC: nejnovější složka v `~/.claude/plugins/cache/agent-kit/agent-kit/` proti `version` v `.claude-plugin/plugin.json` na `main`; `python -I tests/overit_plugin.py <složka pluginu>` jen ověří, že nainstalovaná kopie funguje (verze neporovnává).
+- Zvýšilo každé sloučené PR měnící plugin verzi; je poslední běh CI na `main` zelený – `gh run list -R Brixyy/agent-kit --branch main --limit 10` (krok „Verze pluginu“ a „Verze proti čerstvé main“ v CI) a `gh pr list -R Brixyy/agent-kit --state merged --search "merged:>=<datum minulého běhu>" --limit 200`.
 - Shoda `room-cli instructions get` s `cloudroom/instrukce.md` (rozdíl = po sloučení nikdo nespustil `room-cli instructions set`).
-- Opakované chyby agentů: kolik podnětů ve schránce asistenta (`gh issue list -R Brixyy/asistent --label stížnost --state all`, jen názvy a data) vedlo ke změně pravidla, kontroly nebo skriptu a zda se chyba přestala opakovat. Postup měření s uživatelem dosud nedomluven, do té doby „—“.
+- Opakované chyby agentů: kolik podnětů ve schránce asistenta (`gh issue list -R Brixyy/asistent --label stížnost --state all --limit 500`, jen názvy a data) vedlo ke změně pravidla, kontroly nebo skriptu a zda se chyba přestala opakovat. Postup měření s uživatelem dosud nedomluven, do té doby „—“.
 - Spotřeba předplatného AI: projekt ji nesleduje, „—“.
 
 ## Denní otázky projektu
