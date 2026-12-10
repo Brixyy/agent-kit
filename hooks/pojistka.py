@@ -222,7 +222,7 @@ def _maskuj(text):
     zůstane vidět."""
     def nahrad(m):
         obsah = m.group(0)
-        if re.search(r"[\\/](" + SSH_NAZVY + r"|" + PSQL_NAZEV + r"|git(\.exe)?|(vercel|railway|room-cli)(\.cmd|\.exe)?)[\"']$",
+        if re.search(r"[\\/](" + SSH_NAZVY + r"|" + PSQL_NAZEV + r"|git(\.exe)?|gh(\.exe)?|(vercel|railway|room-cli)(\.cmd|\.exe)?)[\"']$",
                      obsah, re.I):
             return re.sub(r"\s", "_", obsah)
         return obsah[0] + re.sub(r"[^\n]", " ", obsah[1:-1]) + obsah[-1] if re.search(r"\s", obsah) else obsah
@@ -496,9 +496,7 @@ RIZIKOVE_PRIKAZY = [
     (r"\bdocker\s+(volume\s+(rm|remove|prune)|system\s+prune\b[^\n;&|]*--volumes)\b", "smazání svazků dockeru"),
     # Sloučení přes administrátora obchází povinné kontroly (audit Brixyy/agent-kit#96).
     (r"\bgh\s+pr\s+merge\b[^\n;&|]*\s--admin\b", "sloučení PR mimo povinné kontroly (gh pr merge --admin)"),
-    # Úpravy issues (zavřít, štítek, komentář) jsou vratné a sloučení PR je trvale povolené (i přes REST v cloudu);
-    # hlídají se zápisy do nastavení, větví a obsahu.
-    (r"\bgh\s+api\b(?![^\n]*\brepos/[^/\s]+/[^/\s]+/(issues\b|pulls/\d+/merge\b))[^\n]*(-X|--method)\s*(DELETE|PUT|PATCH)\b", "zápis přes GitHub API"),
+    # gh api posuzuje gh_api_riziko (rozbor po slovech).
     # Ostatní příkazy vercel a railway posuzuje cli_riziko (projde jen čtení).
     (r"\bvercel\s+(api|curl)\b[^\n]*(--method|--request|(?-i:-X))[\s=]*(POST|PATCH|PUT|DELETE)\b", "zápis přes Vercel API"),
     (r"\bsupabase\s+(db\s+(push|reset)|functions\s+deploy|migration\s+repair|secrets\s+(set|unset))\b", "změna v Supabase"),
@@ -770,6 +768,102 @@ def cli_riziko(text):
         cli = "vercel" if m.group("vercel") else "railway"
         if m.start(cli) not in rozebrane:
             return f"změna přes {cli} (příkaz, který pojistka nerozebrala)"
+    return None
+
+
+# GitHub API přes gh api (audit Brixyy/agent-kit#275, nález 1): rozbor po slovech, ne jeden vzor. Metoda v každém
+# zápisu (-X DELETE, -XDELETE, -X=DELETE, --method=DELETE); pole (-f, -F, --field, --raw-field) nebo --input bez
+# metody znamenají POST (gh api --help). Projde čtení (GET), úpravy issues a sloučení PR (vratné nebo trvale povolené),
+# POST jinam než na sloučení, větve, soubory a pravidla repa; GraphQL jen bez mutation. Posuzuje se každý příkaz
+# zvlášť: výjimka pro issues v jednom příkazu nepustí jiný příkaz v řetězu.
+# Program i podpříkaz smí být v uvozovkách („gh“ api, gh 'api', „C:\Program Files\GitHub CLI\gh.exe“ api);
+# zápis po kouskách (gh"" api) posoudí tvar bez_rozdeleni_slov (review #293).
+GH_API = re.compile(r"(?<![\w.-])[\"']?(\S{0,300}[\\/])?gh(\.exe)?[\"']?(?=[ \t]+[\"']?api[\"']?(?=[ \t]|$))", re.I)
+GH_API_HODNOTA = {"-H", "--header", "-q", "--jq", "-t", "--template", "--hostname", "--cache", "-p", "--preview"}
+GH_API_KRATKE_HODNOTA = "XfFHqtp"
+CESTA_REPA = r"^repos/([^/\s]+/[^/\s]+|[^/\s]*\$[^/\s]*)"
+GH_API_VRATNE = re.compile(CESTA_REPA + r"/(issues(/|$)|pulls/[^/\s]+/merge$)", re.I)
+GH_API_POST_RIZIKO = re.compile(CESTA_REPA + r"/(merges$|merge-upstream$|transfer$|git/refs(/|$)|contents(/|$)"
+                                r"|rulesets(/|$)|branches/.+/(protection(/|$)|rename$)|keys(/|$)|hooks(/|$))", re.I)
+# „..“ nebo zakódovaná tečka v cestě: výjimka pro issues by šla obejít (repos/o/r/issues/5/../../../hooks/1).
+GH_API_SKOK = re.compile(r"\.\.|%2e", re.I)
+
+
+def _gh_api_prikaz(slova):
+    """Rozbor slov za „gh api“: (metoda nebo None, metoda v proměnné, pole [(název, hodnota, proměnná)], --input,
+    cesta, cesta v proměnné)."""
+    metoda, metoda_prom, pole, vstup, cesta, cesta_prom = None, False, [], False, None, False
+    i = 0
+    while i < len(slova):
+        s, prom = slova[i]
+        dalsi = slova[i + 1] if i + 1 < len(slova) else ("", False)
+        hodnota = None
+        if s == "--":
+            if cesta is None and i + 1 < len(slova):
+                cesta, cesta_prom = dalsi
+            break
+        if s.startswith("--"):
+            nazev, rovna, za = s.partition("=")
+            if nazev in ("--method", "--field", "--raw-field", "--input") or nazev in GH_API_HODNOTA:
+                hodnota, hodnota_prom = (za, prom) if rovna else dalsi
+                i += 0 if rovna else 1
+            if nazev == "--method":
+                metoda, metoda_prom = hodnota, hodnota_prom
+            elif nazev in ("--field", "--raw-field"):
+                pole.append((hodnota, hodnota_prom))
+            elif nazev == "--input":
+                vstup = True
+        elif s.startswith("-") and len(s) > 1:
+            # Krátké přepínače lze spojit (-iX DELETE, -XDELETE, -X=DELETE, -fbase=main).
+            for k, znak in enumerate(s[1:], 1):
+                if znak in GH_API_KRATKE_HODNOTA:
+                    za = s[k + 1:]
+                    hodnota, hodnota_prom = (za[1:] if za.startswith("=") else za, prom) if za else dalsi
+                    i += 0 if za else 1
+                    if znak == "X":
+                        metoda, metoda_prom = hodnota, hodnota_prom
+                    elif znak in "fF":
+                        pole.append((hodnota, hodnota_prom))
+                    break
+        elif cesta is None:
+            cesta, cesta_prom = s, prom
+        i += 1
+    return metoda, metoda_prom, pole, vstup, cesta, cesta_prom
+
+
+def gh_api_riziko(text):
+    """Popis rizika příkazu gh api, který zapisuje mimo vratné úpravy, nebo None."""
+    # Pokračování řádku (\ v shellu, ` v PowerShellu) je mezera; délka textu zůstane.
+    text = re.sub(r"[\\`]\r?\n", lambda m: " " * len(m.group(0)), _bez_presmerovani(text))
+    spojeny = bez_rozdeleni_slov(text)
+    return _gh_api_riziko(text) or (_gh_api_riziko(spojeny) if spojeny != text else None)
+
+
+def _gh_api_riziko(text):
+    maskovany = _maskuj(text)
+    for m in GH_API.finditer(maskovany):
+        zacatek = m.end() + re.match(r"[ \t]+[\"']?api[\"']?", maskovany[m.end():]).end()
+        slova = _slova(text[zacatek:_konec_prikazu(maskovany, zacatek)])
+        metoda, metoda_prom, pole, vstup, cesta, cesta_prom = _gh_api_prikaz(slova)
+        if metoda_prom:
+            return "zápis přes GitHub API (metoda v proměnné, nejde ověřit, že jen čte)"
+        metoda = (metoda or ("POST" if pole or vstup else "GET")).upper()
+        cesta = re.sub(r"^https?://[^/]+/|^/|\?.*$", "", cesta or "")
+        if cesta.lower() == "graphql":
+            for hodnota, prom in pole:
+                nazev, _, obsah = (hodnota or "").partition("=")
+                if nazev == "query" and (prom or obsah.startswith("@") or re.search(r"\bmutation\b", obsah, re.I)):
+                    return "změna přes GitHub GraphQL (mutation nebo dotaz, který nejde ověřit)"
+            if vstup:
+                return "změna přes GitHub GraphQL (dotaz ze souboru nebo vstupu nejde ověřit)"
+            continue
+        skok = bool(GH_API_SKOK.search(cesta))
+        if metoda in ("GET", "HEAD") or GH_API_VRATNE.search(cesta) and not skok:
+            continue
+        # POST na cestu, jejíž poslední část je proměnná ($CESTA, repos/o/r/$X), nejde posoudit.
+        if metoda != "POST" or GH_API_POST_RIZIKO.search(cesta) or (cesta_prom and re.search(r"[$`][^/]*$", cesta)) \
+                or not cesta or skok:
+            return f"zápis přes GitHub API ({metoda} {cesta or '?'})"
     return None
 
 
@@ -1427,7 +1521,7 @@ def rozbor_prikazu(prikaz):
     if zapis_interpretem(prikaz):
         return "úprava pojistky nebo hooků"
     for text in (bez_heredocu(prikaz), *obsah_spusteni(prikaz)):
-        popis = cli_riziko(text) or room_riziko(text)
+        popis = cli_riziko(text) or room_riziko(text) or gh_api_riziko(text)
         if popis:
             return popis
     # Vzdálený příkaz bývá v uvozovkách: hledá se v textu s maskovanými uvozovkami, posuzuje v původním.
