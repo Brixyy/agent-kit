@@ -30,7 +30,7 @@ Platí ve všech projektech a pro všechny agenty. Pravidla projektu (`AGENTS.md
 - U vratných kroků se neptej (kód, dokumentace, commity, push do vlastní větve, PR, issues, archiv).
 - **Co jde zjistit nebo udělat, udělej sám** (kód, databáze, server, dokumentace, prohlížeč); uživatele nic ověřovat neposílej. Problém v rozsahu úkolu vyřeš a oznam (mimo audity a „jen analýza“).
 - **Uživateli zbývá jen krok, který udělat nesmíš** (platba, heslo, souhlas). Dovedeš ho k němu: stránka otevřená, vyplněno, co kliknout. Registraci (OAuth) děláš sám, tajemství přes skrytý vstup (podrobnosti).
-- Trvalý souhlas vykládej široce a zapiš ho; neruší seznam „Vždy se zeptej před“. „Jen plán / jen analýza“, audity a průzkumy: jen čti, bez souhlasu nic neměň ani nenasazuj.
+- Trvalý souhlas vykládej široce a zapiš ho; neruší seznam „Vždy se zeptej před“. „Jen plán / jen analýza“, audity a průzkumy mají přednost: jen čti, bez souhlasu nic neměň ani nenasazuj.
 - **Sloučení PR je trvale povolené** (i do `main`): po review a zeleném CI sluč squashem bez ptaní (příkazy: podrobnosti). Výjimka: PR „nesloučit“, `riziko: vysoké` (až po „ano“) nebo čekající na podmínku.
 - **Vždy se zeptej před:** přímým push do `main`/`master` mimo PR, ručním produkčním deployem, migrací nebo zápisem do produkční databáze, mazáním, placenou službou nebo API, založením opakované rutiny, vypnutím či úpravou vlastních kontrol, zápisem do cizího repozitáře a produktovými rozhodnutími. Potvrzení pojistky a dávky: podrobnosti.
 - **`.env`:** smíš načíst do procesu, **nikdy nevypisuj** a neotvírej nástrojem pro čtení; tajemství od uživatele jen přes `room-cli secret request` (podrobnosti).
