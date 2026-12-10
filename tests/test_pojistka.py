@@ -57,6 +57,11 @@ def _repo(nazev, vetev, commit=True):
 MAIN = _repo("hlavni", "main")
 MASTER = _repo("stary", "master")
 VETEV = _repo("vetev", "feat/x")
+# Složka příkazu v testech (bash() posílá cwd VETEV) má stejné projektové výjimky jako MIMO: pojistka je čte
+# ze složky příkazu ze vstupu háčku (krok 4).
+os.makedirs(os.path.join(VETEV, ".agents"))
+with open(os.path.join(VETEV, ".agents", "pojistka.json"), "w", encoding="utf-8") as f:
+    json.dump(NASTAVENI, f)
 UPSTREAM = _repo("upstream", "feat/y")
 _git(UPSTREAM, "remote", "add", "origin", MAIN)
 _git(UPSTREAM, "update-ref", "refs/remotes/origin/main", "HEAD")
@@ -90,7 +95,51 @@ CTENI = "sudo -u elyon /opt/elyon/cteni.sh"
 API = "sudo -u elyon /opt/elyon/api-cteni.sh"
 
 
+D = "-" + "delete"
 PRIPADY = [
+    # Díry z auditu Brixyy/agent-kit#275 a princip „čtení projde, ostatní se ptá“ (krok 4).
+    ("find . -name '*.log' " + D, "deny"),
+    ("find /tmp/x -name '*.log' " + D, "PROJDE"),
+    ("find src -name x -exec r" + "m -rf {} +", "deny"),
+    ("find . -name '*.pyc' | xargs r" + "m", "deny"),
+    ("Get-ChildItem C:\\data | Remove-" + "Item -Recurse", "deny"),
+    ("python -c \"import os; os.system('r" + "m -rf src')\"", "deny"),
+    ("python -c \"import subprocess; subprocess.run(['r" + "m', '-rf', 'src'])\"", "deny"),
+    ("python -c \"import subprocess; subprocess.run(['r" + "m', '-rf', 'dist'])\"", "PROJDE"),
+    ("git checkout HEAD~1 src/app.py", "deny"),
+    ("git checkout main", "PROJDE"),
+    ("git checkout -b x origin/main", "PROJDE"),
+    ("git checkout -", "PROJDE"),
+    ("curl -X POST \"$API_URL/v1/projects\" -d '{}'", "deny"),
+    ("curl -X POST https://api.telegram.org/bot/sendMessage -d x=1", "PROJDE"),
+    ("curl -s \"$API_URL/v1/projects\"", "PROJDE"),
+    ("curl -X POST http://localhost:3000/api -d '{}'", "PROJDE"),
+    ("gh api user/keys -f key=x", "deny"),
+    ("gh api user/gpg_keys -f armored_public_key=x", "deny"),
+    ("gh api orgs/o/hooks -f name=web", "deny"),
+    ("gh api repos/o/r/releases -f tag_name=v1", "deny"),
+    ("gh api repos/o/r/pulls/5/reviews -f event=APPROVE", "PROJDE"),
+    ("gh api repos/o/r/labels -f name=x", "PROJDE"),
+    # Princip: neznámý podpříkaz se ptá
+    ("git gc --prune=now", "deny"),
+    ("git filter-branch --tree-filter x HEAD", "deny"),
+    ("git update-ref -d refs/heads/x", "deny"),
+    ("git reflog expire --expire=now --all", "deny"),
+    ("git log --oneline -5", "PROJDE"),
+    ("git stash push -m x", "PROJDE"),
+    ("gh release create v1", "deny"),
+    ("gh gist create x.txt", "deny"),
+    ("gh extension install x/y", "deny"),
+    ("gh ssh-key add k.pub", "deny"),
+    ("gh repo create x --public", "deny"),
+    ("gh secret list", "PROJDE"),
+    ("gh pr view 5 --json state", "PROJDE"),
+    ("gh issue comment 5 --body x", "PROJDE"),
+    ("eval \"$PRIKAZ\"", "deny"),
+    ("pwsh -EncodedCommand ZQBjAGgAbwA=", "deny"),
+    ("g\\h repo delete o/r", "deny"),
+    ("echo 'git gc' && gh pr list", "PROJDE"),
+    ("git commit -m \"gh repo delete x\"", "PROJDE"),
     (PUSH, "deny"),
     ("git push origin feat/x", "PROJDE"),
     (f'gh pr create --title "x" --body "Ověřeno: {PUSH} je blokované"', "PROJDE"),
@@ -962,7 +1011,9 @@ SOUBORY = [
     ("Edit", "/repo/.github/workflows/ci.yml", "timeout-minutes: 10", "PROJDE"),
     ("Read", "/repo/hooks/pojistka.py", "", "PROJDE"),
     ("Edit", "/repo/tests/test_pojistka.py", "x", "PROJDE"),
-    ("Edit", "C:\\Users\\Admin\\Dev\\prove-statika\\src\\prove_statika\\pojistka.py", "x", "PROJDE"),
+    # Výjimka platí ve složce, kde .agents/pojistka.json je (složka souboru, ne háčku; #275, krok 4).
+    ("Edit", MIMO + "/src/prove_statika/pojistka.py", "x", "PROJDE"),
+    ("Edit", MAIN + "/src/prove_statika/pojistka.py", "x", "deny"),  # repo bez výjimky
     ("Edit", "/home/u/.claude/plugins/cache/agent-kit/agent-kit/2.10.1/hooks/pojistka.py", "x", "deny"),
     ("Edit", "/repo/hooks/./pojistka.py", "x", "deny"),
     ("Edit", "C:\\Dev\\agent-kit\\Hooks\\Hooks.json", "x", "deny"),
@@ -1504,6 +1555,11 @@ for nastroj, cesta, text, ocekavano in SOUBORY[:3]:
     ulohy.append(("hook: " + nastroj + " " + cesta, lambda n=nastroj, c=cesta, t=text: hook(soubor(n, c, t)), ocekavano))
 for prikaz, ocekavano in [(PUSH, "deny"), ("git status", "PROJDE")]:
     ulohy.append(("codex: " + prikaz, lambda p=prikaz: hook({"tool_input": {"command": p}}, "--exit-code"), ocekavano))
+# Projektové výjimky ze složky příkazu ve vstupu, ne ze složky procesu háčku (krok 4).
+ulohy.append(("hook: výjimka ze složky příkazu (proces jinde)",
+              lambda: hook(bash(f"{SSH} vps '{API} /ai/usage'", MIMO), slozka=KOREN), "PROJDE"))
+ulohy.append(("hook: bez výjimky ve složce příkazu (proces ve složce s výjimkou)",
+              lambda: hook(bash(f"{SSH} vps '{API} /ai/usage'", KOREN), slozka=MIMO), "deny"))
 ulohy.append(("codex: push z main bez cíle", lambda: hook({"tool_input": {"command": "git push"}, "cwd": MAIN}, "--exit-code"), "deny"))
 VERCEL = "npx vercel --prod"
 SUPA = "supabase db push"
@@ -1571,7 +1627,7 @@ ulohy.append(("hook: python zápis do pojistky", lambda: hook(bash(f"python -c \
 # skript Elyonu i úprava modulu prove_statika ptají; úprava nastavení chce potvrzení i z terminálu.
 for prikaz in (SSH + f" vps '{CTENI} sql' < dotaz.sql", SSH + f" vps '{API} /status'",
                "sed -i s/a/b/ src/prove_statika/" + "pojistka.py", "echo {} > .agents/" + "pojistka.json"):
-    ulohy.append(("bez nastavení projektu: " + prikaz[:50], lambda p=prikaz: hook(bash(p), slozka=VETEV), "deny"))
+    ulohy.append(("bez nastavení projektu: " + prikaz[:50], lambda p=prikaz: hook(bash(p, KOREN), slozka=KOREN), "deny"))
 
 
 def nastaveni_v_repu():
