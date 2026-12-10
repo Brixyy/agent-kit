@@ -477,7 +477,7 @@ PRIPADY = [
         "sudo -u elyon /opt/elyon/api-cteni.shx /status", " " + API + " /status")],
     *[(pred + SSH + f" {host} '{API} /status'", "deny") for pred, host in (
         ("", "vps-zmeny"), ("", "root@vps"), ("", "-t vps"), ("X=1 ", "vps"), ("sudo ", "vps"),
-        ("cat x | ", "vps"), ("xargs ", "vps"), ("echo \; ", "vps"))],
+        ("cat x | ", "vps"), ("xargs ", "vps"), ("echo \\; ", "vps"))],
     (SSH + f" vps\r '{API} /status'", "deny"),
     # Staré díry z review (Brixyy/agent-kit#116).
     # 1. „<<“ v uvozovkách nezačíná heredoc a nesmí schovat další řádky.
@@ -932,7 +932,7 @@ PRIPADY += [
     ("node -e \"require('fs').writeFileSync('out.txt','git hooks ok')\"", "PROJDE"),
     ("python -c \"import subprocess; subprocess.run(['ls'])\" # hooks", "PROJDE"),
     ("python -c \"open('.vscode/settings.json','w').write('{}')\" # hooks", "PROJDE"),
-    (f"python -c \"open('/home/u/.claude/settings.json','w').write('{{\\\"hooks\\\": {{}}}}')\"", "deny"),
+    ("python -c \"open('/home/u/.claude/settings.json','w').write('{\\\"hooks\\\": {}}')\"", "deny"),
     # Kód z roury do interpretu (review #170).
     (f"echo \"open('{_H}','w').write('x')\" | python", "deny"),
     (f"printf '%s' \"open('{_H}','w')\" | python3 -", "deny"),
