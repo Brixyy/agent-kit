@@ -452,7 +452,8 @@ class _Rozbor:
                 i += 1
                 while i < len(slova) and (slova[i][0].startswith("-") or "=" in slova[i][0]):
                     i += 2 if slova[i][0] in ("-u", "-C", "--unset", "--chdir", "-S") else 1
-            elif jmeno in ("nohup", "exec", "command", "setsid", "stdbuf", "nice", "ionice", "call", "start-process") \
+            elif jmeno in ("nohup", "exec", "command", "setsid", "stdbuf", "nice", "ionice", "call", "start-process",
+                           "busybox") \
                     and not (jmeno == "command" and i + 1 < len(slova) and slova[i + 1][0] in ("-v", "-V")):
                 i += 1
                 while i < len(slova) and slova[i][0].startswith("-"):
@@ -466,7 +467,7 @@ class _Rozbor:
                 i += 1
                 z_roury = True
                 while i < len(slova) and slova[i][0].startswith("-"):
-                    i += 2 if re.fullmatch(r"-[IidLnPsE]", slova[i][0]) else 1
+                    i += 2 if re.fullmatch(r"-[IidLnPsEa]|--arg-file|--delimiter|--max-args", slova[i][0]) else 1
             elif jmeno in ("npx", "bunx", "pnpx"):
                 i += 1
                 while i < len(slova) and slova[i][0].startswith("-"):

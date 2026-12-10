@@ -136,6 +136,32 @@ PRIPADY = [
     ("gh pr view 5 --json state", "PROJDE"),
     ("gh issue comment 5 --body x", "PROJDE"),
     ("eval \"$PRIKAZ\"", "deny"),
+    # Nálezy review #312
+    (f"gh pr merge 5 --admin=true", "deny"),
+    ("gh api -X DELETE repos/o/r/labels/bug", "deny"),
+    ("gh api -X PATCH repos/o/r/labels/bug -f color=fff", "deny"),
+    ("gh api -X DELETE repos/o/r/pulls/comments/1", "deny"),
+    ("gh api -X DELETE repos/o/r/pulls/5/requested_reviewers", "deny"),
+    ("gh api -X PATCH repos/o/r/pulls/5 -f title=x", "PROJDE"),
+    ("gh api -X DELETE repos/o/r/issues/comments/1", "PROJDE"),
+    ("gh api repos/o/r/actions/runs/123/rerun -X POST", "PROJDE"),
+    ("git bisect run sh -c 'r" + "m -rf src'", "deny"),
+    ("git submodule foreach r" + "m -rf .", "deny"),
+    ("git rebase -x 'make test' main", "deny"),
+    ("git rebase -i main", "PROJDE"),
+    ("git r" + "m -rf src", "deny"),
+    ("git rm --cached -r src", "PROJDE"),
+    ("git checkout -fq main", "deny"),
+    ("git switch -fq main", "deny"),
+    ("git reset --har HEAD~1", "deny"),
+    ("git reset --soft HEAD~1", "PROJDE"),
+    ("node -e \"require('child_process').execSync('r" + "m -rf src')\"", "deny"),
+    ("python -c \"__import__('os').system('r" + "m -rf src')\"", "deny"),
+    ("xargs -a seznam.txt r" + "m -rf", "deny"),
+    ("busybox r" + "m -rf src", "deny"),
+    ("gh auth token", "deny"),
+    ("gh auth status", "PROJDE"),
+    ("curl -X DELETE http://localhost.evil.com/x", "deny"),
     ("pwsh -EncodedCommand ZQBjAGgAbwA=", "deny"),
     ("g\\h repo delete o/r", "deny"),
     ("echo 'git gc' && gh pr list", "PROJDE"),
@@ -369,7 +395,7 @@ PRIPADY = [
     ("git commit -m \"gh api --method=DELETE repos/o/r\"", "PROJDE"),
     # Vlastní kontroly (Brixyy/asistent#105)
     ("gh workflow " + "disable ci.yml", "deny"),
-    ("gh workflow run ci.yml", "PROJDE"),
+    ("gh workflow run ci.yml", "deny"),  # spuštění workflow umí nasadit do produkce (review #312)
     ("git rm .github/workflows/ci.yml", "deny"),
     ("rm -f .github\\workflows\\ci.yml", "deny"),
     ("cat .github/workflows/ci.yml", "PROJDE"),
@@ -795,7 +821,18 @@ PRIPADY += [(p, "PROJDE") for p in (
     "python -c \"from shutil import rmtree; rmtree('/tmp/x')\"", "git restore -S a.py", "git restore --staged -s HEAD a.py",
     "git switch main", "git switch -c feat/x")]
 
+KIT = os.path.normpath(os.path.join(os.path.dirname(HOOK), "..")).replace("\\", "/")
 PUSH_PRIPADY = [
+    # Kopie do chráněné složky (krok 4): složka s pojistkou v tomto repozitáři.
+    ("cd hooks && cp /tmp/x .", KIT, "deny"),
+    ("cp /tmp/x .", KIT + "/hooks", "deny"),
+    ("robocopy C:\\tmp\\x hooks", KIT, "deny"),
+    ("tar -xf a.tar -C hooks", KIT, "deny"),
+    ("tar -xf a.tar", KIT + "/hooks", "deny"),
+    ("unzip a.zip -d hooks", KIT, "deny"),
+    ("cp -r src dist", KIT, "PROJDE"),
+    ("tar -czf out.tgz hooks", KIT, "PROJDE"),
+    ("cp hooks/budik.py /tmp/x", KIT, "PROJDE"),
     *[(p, MAIN, "deny") for p in (
         "git push", "git push -u origin HEAD", "git push origin", "git push origin HEAD", "git push --force-with-lease",
         "git push -u origin @", "git -C . push", 'bash -c "git push"', "git push --follow-tags", "git push -o ci.skip",

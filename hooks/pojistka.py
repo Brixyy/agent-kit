@@ -1055,7 +1055,12 @@ def _find_slova(slova):
 GH_API_HODNOTA = {"-H", "--header", "-q", "--jq", "-t", "--template", "--hostname", "--cache", "-p", "--preview"}
 GH_API_KRATKE_HODNOTA = "XfFHqtp"
 CESTA_REPA = r"^repos/([^/\s]+/[^/\s]+|[^/\s]*\$[^/\s]*)"
-GH_API_VRATNE = re.compile(CESTA_REPA + r"/(issues(/|$)|pulls(/|$)|labels(/|$)|actions/runs/\d+/(rerun|rerun-failed-jobs|cancel)$)", re.I)
+GH_API_VRATNE = [  # (cesta, povolené metody; None = všechny)
+    (re.compile(CESTA_REPA + r"/(issues(/|$)|pulls/[^/\s]+/merge$)", re.I), None),
+    (re.compile(CESTA_REPA + r"/pulls(/|$)", re.I), {"POST", "PATCH"}),
+    (re.compile(CESTA_REPA + r"/labels$", re.I), {"POST"}),
+    (re.compile(CESTA_REPA + r"/actions/runs/\d+/(rerun|rerun-failed-jobs|cancel)$", re.I), {"POST"}),
+]
 # „..“ nebo zakódovaná tečka v cestě: výjimka pro issues by šla obejít (repos/o/r/issues/5/../../../hooks/1).
 GH_API_SKOK = re.compile(r"\.\.|%2e", re.I)
 
@@ -1118,9 +1123,10 @@ def _gh_api_slova(slova):
         if vstup:
             return "změna přes GitHub GraphQL (dotaz ze souboru nebo vstupu nejde ověřit)"
         return None
-    if metoda in ("GET", "HEAD") or GH_API_VRATNE.search(cesta) and not GH_API_SKOK.search(cesta):
+    if metoda in ("GET", "HEAD") or not GH_API_SKOK.search(cesta) and any(
+            vzor.search(cesta) and (metody is None or metoda in metody) for vzor, metody in GH_API_VRATNE):
         return None
-    return f"zápis přes GitHub API ({metoda} {cesta or '?'}; bez potvrzení projde jen čtení, issues a PR)"
+    return f"zápis přes GitHub API ({metoda} {cesta or '?'}; bez potvrzení projde jen čtení, issues, PR a štítky)"
 
 
 # Podpříkazy gitu: čtení a běžná vratná práce projdou, ostatní (gc, filter-branch, update-ref, alias…) chce souhlas.
@@ -1137,6 +1143,23 @@ GIT_HODNOTA = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--attr-so
                "--config-env", "--exec-path", "--list-cmds"}
 
 
+def _prepinace(arg):
+    """Přepínače: krátké spojené se rozloží (-rf → -r, -f), dlouhé bez hodnoty (--force=x → --force)."""
+    vysledek = set()
+    for a in arg:
+        if a.startswith("--"):
+            vysledek.add(a.split("=", 1)[0])
+        elif re.fullmatch(r"-[a-zA-Z]+", a):
+            vysledek |= {"-" + z for z in a[1:]}
+    return vysledek
+
+
+def _ma(prep, *nazvy):
+    """Přepínač z `nazvy`, i zkrácený dlouhý (git přijímá jednoznačné zkratky: --har → --hard)."""
+    return any(p in nazvy or p.startswith("--") and len(p) >= 4 and any(n.startswith(p) for n in nazvy if
+                                                                       n.startswith("--")) for p in prep)
+
+
 def _git_slova(slova, cwd):
     """Popis rizika příkazu git (slova za programem), nebo None. Push posuzuje riziko_pushe a vzory RIZIKOVE_PRIKAZY."""
     i = 0
@@ -1147,48 +1170,43 @@ def _git_slova(slova, cwd):
     if slova[i][1]:
         return "příkaz git s podpříkazem v proměnné (nejde ověřit)"
     pod, arg = slova[i][0].lower(), [s for s, _ in slova[i + 1:]]
-    prep = {a.split("=", 1)[0] for a in arg if a.startswith("-")}
+    prep = _prepinace(arg)
     pozice = [a for a in arg if not a.startswith("-")]
     if pod not in GIT_PROJDE:
         return f"git {pod} (bez potvrzení projde jen čtení a běžná vratná práce)"
-    if pod == "reset" and "--hard" in prep:
+    # Podpříkazy, které spustí libovolný příkaz shellu (review #312): obsah se nedá ověřit tabulkou gitu.
+    if pod == "bisect" and pozice[:1] == ["run"] or pod == "submodule" and "foreach" in pozice[:2] \
+            or pod == "rebase" and _ma(prep, "-x", "--exec"):
+        return f"git {pod} spouští příkaz shellu (bisect run, submodule foreach, rebase --exec)"
+    if pod == "reset" and _ma(prep, "--hard"):
         return "zahození neuložených změn (git reset --hard)"
-    if pod == "clean" and not prep & {"-n", "--dry-run"} and any(
-            a == "--force" or re.fullmatch(r"-[a-zA-Z]*f[a-zA-Z]*", a) for a in arg) and not any(
-            re.fullmatch(r"-[a-zA-Z]*n[a-zA-Z]*", a) for a in arg):
+    if pod == "clean" and _ma(prep, "-f", "--force") and not _ma(prep, "-n", "--dry-run"):
         return "smazání nesledovaných souborů (git clean -f)"
-    if pod == "restore" and (not prep & {"-S", "--staged"} or prep & {"-W", "--worktree"}):
+    if pod == "restore" and (not _ma(prep, "-S", "--staged") or _ma(prep, "-W", "--worktree")):
         return "zahození neuložených změn (git restore)"
-    if pod == "switch" and prep & {"-f", "--force", "--discard-changes"}:
+    if pod == "switch" and _ma(prep, "-f", "--force", "--discard-changes"):
         return "zahození neuložených změn (git switch -f / --discard-changes)"
     if pod == "stash" and pozice[:1] == ["clear"]:
         return "smazání všech uložených změn (git stash clear)"
-    if pod == "worktree" and pozice[:1] == ["remove"] and prep & {"-f", "--force"}:
+    if pod == "worktree" and pozice[:1] == ["remove"] and _ma(prep, "-f", "--force"):
         return "smazání pracovní kopie i s neuloženými změnami (git worktree remove --force)"
     if pod == "reflog" and pozice[:1] in (["expire"], ["delete"]):
         return f"git reflog {pozice[0]} (maže záchrannou historii)"
-    if pod == "rm" and prep & {"-f", "--force"} and "--cached" not in prep:
+    if pod == "rm" and _ma(prep, "-f", "--force") and not _ma(prep, "--cached"):
         return "smazání souborů i s neuloženými změnami (git rm -f)"
     if pod == "checkout":
-        return _checkout(arg, cwd)
+        return _checkout(arg, prep, cwd)
     return None
 
 
-def _checkout(arg, cwd):
+def _checkout(arg, prep, cwd):
     """git checkout: přepnutí větve projde; obnova souborů (--, ., -f, -p, commit + soubor, existující soubor) ne."""
-    pozice, nova, i = [], False, 0
-    while i < len(arg):
-        a = arg[i]
-        if a in ("-f", "--force", "--", ".", "-p", "--patch", "--ours", "--theirs", "-m", "--merge", "--overlay"):
-            return "zahození neuložených změn (git checkout -- / -f / soubor)"
-        if a in ("-b", "-B", "--orphan"):
-            nova = True
-            i += 1
-        elif not a.startswith("-"):
-            pozice.append(a)
-        i += 1
-    if nova:
+    if "--" in arg or "." in arg or _ma(prep, "-f", "--force", "-p", "--patch", "--ours", "--theirs", "-m", "--merge",
+                                          "--overlay"):
+        return "zahození neuložených změn (git checkout -- / -f / soubor)"
+    if _ma(prep, "-b", "-B", "--orphan"):
         return None
+    pozice = [a for a in arg if not a.startswith("-")]
     if len(pozice) > 1:
         return "zahození neuložených změn (git checkout <commit> <soubor> přepíše soubor)"
     if pozice and pozice[0] != "-" and cwd and re.search(r"[./\\*]", pozice[0]) \
@@ -1207,11 +1225,11 @@ GH_SLOVESA = {
               "unlock", "develop"},
     "label": {"list", "create", "edit", "clone"},
     "run": {"view", "list", "watch", "download", "rerun", "cancel"},
-    "workflow": {"view", "list", "run", "enable"},
+    "workflow": {"view", "list", "enable"},  # run umí nasadit do produkce (review #312)
     "repo": {"view", "list", "clone", "fork", "set-default"},
     "release": {"view", "list", "download", "verify", "verify-asset"},
     "secret": {"list"}, "variable": {"list", "get"}, "gist": {"view", "list", "clone"}, "cache": {"list"},
-    "ruleset": {"list", "view", "check"}, "auth": {"status", "token", "setup-git", "login", "refresh", "switch"},
+    "ruleset": {"list", "view", "check"}, "auth": {"status", "setup-git", "login", "refresh", "switch"},
     "config": {"get", "list", "set", "clear-cache"}, "alias": {"list", "set", "delete", "import"},
     "extension": {"list", "search", "browse"}, "ext": {"list", "search", "browse"}, "ssh-key": {"list"},
     "gpg-key": {"list"}, "org": {"list"}, "project": {"list", "view", "field-list", "item-list"},
@@ -1241,7 +1259,7 @@ def _gh_slova(slova):
     if skupina in GH_CELE:
         return None
     sloveso = pozice[1][0] if len(pozice) > 1 else ""
-    if skupina == "pr" and sloveso == "merge" and any(s == "--admin" for s, _ in slova):
+    if skupina == "pr" and sloveso == "merge" and any(s.split("=")[0] == "--admin" for s, _ in slova):
         return "sloučení PR mimo povinné kontroly (gh pr merge --admin)"
     if skupina == "repo" and sloveso == "edit":  # nastavení repa je vratné; zveřejnění ne (#275, nález 3)
         return "změna viditelnosti repozitáře (gh repo edit --visibility)" if any(
@@ -2011,7 +2029,7 @@ CESTA_V_KODU = re.compile(r"\s*\(?\s*[rbfu]?(['\"`])([^'\"`]*)\1")
 # Příkaz shellu spuštěný z kódu (audit Brixyy/agent-kit#275, krok 4): os.system("…"), subprocess.run([…]),
 # execSync("…"), spawnSync("rm", […]). Řetězce a seznamy řetězců se složí do příkazu a posoudí jako příkaz v terminálu.
 VOLANI_SHELLU = re.compile(r"(?:\bos\s*\.\s*(?:system|popen|exec\w*|spawn\w*)|\bsubprocess\s*\.\s*\w+"
-                           r"|\b\w+\s*\.\s*(?:run|call|check_call|check_output|Popen|system|popen)"
+                           r"|[\w)\]]\s*\.\s*(?:run|call|check_call|check_output|Popen|system|popen|exec\w*|spawn\w*)"
                            r"|(?<![\w.])(?:system|exec(?:Sync|File|FileSync)?|spawn(?:Sync)?|Popen|qx|run|call|check_call"
                            r"|check_output))\s*\(\s*")
 RETEZEC_V_KODU = re.compile(r"[rbfu]?('(?:\\.|[^'\\\n])*'|\"(?:\\.|[^\"\\\n])*\"|`[^`]*`)")
