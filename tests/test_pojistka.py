@@ -665,7 +665,11 @@ PRIPADY += [(p, "deny") for p in (
     "git restore .", "git restore src/a.py", "git restore --staged --worktree a.py", "git checkout -- .",
     "git checkout main -- a.py", "git checkout -f", "git checkout .", "git stash clear", "git worktree remove --force ../x",
     "git worktree remove -f ../x", "rm -rf ~/Dev/build/projekt", "rm -rf C:/Users/Admin/Dev/out/projekt",
-    "rm -rf node_modules/balicek", "node -e \"fs.rmSync(path.join(a, 'src'), {recursive: true})\"")]
+    "rm -rf node_modules/balicek", "node -e \"fs.rmSync(path.join(a, 'src'), {recursive: true})\"",
+    # Kolo 2 review #297.
+    "node - <<'EOF'\nfs.rmSync('src', {\n  recursive: true,\n  force: true })\nEOF", "git restore -s HEAD~3 .",
+    "git restore -W -S a.py", "git restore --worktree --staged a.py", "git switch -f main", "git switch --discard-changes x",
+    "rm -rf ~/.cache", "rm -rf ~/Dev/build", "rm -rf ~/Dev/projekt/target", "rm -rf C:/Users/Admin/Dev/out", "rm -rf $ROOT/node_modules")]
 PRIPADY += [(p, "PROJDE") for p in (
     "rm -rf node_modules", "rm -rf dist .next", "rm -rf ./build", "rm -rf apps/web/.next", "rm -rf /tmp/x",
     'rm -rf "$TEMP/agent-x"', "rm -rf $TMPDIR/x", "rm -rf C:/Users/Admin/AppData/Local/Temp/x", "rm -rf __pycache__",
@@ -676,10 +680,11 @@ PRIPADY += [(p, "PROJDE") for p in (
     "python -c \"import shutil; shutil.rmtree('node_modules', ignore_errors=True)\"",
     "git reset --soft HEAD~1", "git reset HEAD x", "git clean -n", "git clean -fdn", "git clean --dry-run -fd",
     "git worktree remove ../x", 'git commit -m "rm -rf src a git reset --hard"', "echo 'git clean -fdx'",
-    "grep -r rmtree src", "rm -rf dist/*", "rm -rf ~/Dev/projekt/target",
+    "grep -r rmtree src", "rm -rf dist/*", "rm -rf ./target",
     "git restore --staged a.py", "git checkout -b feat/x", "git checkout --track origin/x", "git checkout main",
     "git stash drop stash@{0}", "git stash pop", "git worktree remove ../x",
-    "python -c \"from shutil import rmtree; rmtree('/tmp/x')\"")]
+    "python -c \"from shutil import rmtree; rmtree('/tmp/x')\"", "git restore -S a.py", "git restore --staged -s HEAD a.py",
+    "git switch main", "git switch -c feat/x")]
 
 PUSH_PRIPADY = [
     *[(p, MAIN, "deny") for p in (

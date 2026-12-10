@@ -500,8 +500,11 @@ RIZIKOVE_PRIKAZY = [
      "smazání nesledovaných souborů (git clean -f)"),
     # Stejný účinek jako reset --hard (review #297): zahození změn v souborech a pracovní kopie s neuloženými změnami.
     # git restore --staged jen vrací soubory z přípravy; git stash drop maže jednu vybranou položku (vědomě, projde).
-    (r"\bgit\s+restore\b(?![^\n;&|]*\s(-S|--staged)\b(?![^\n;&|]*\s(-W|--worktree)\b))",
-     "zahození neuložených změn (git restore)"),
+    # -S a -W rozlišují velikost písmen (-s je --source); --worktree kdekoli v příkazu (review #297, kolo 2).
+    (r"\bgit\s+restore\b(?!(?=[^\n;&|]*\s((?-i:-S)|--staged)(?=[\s;&|)]|$))"
+     r"(?![^\n;&|]*\s((?-i:-W)|--worktree)(?=[\s;&|)]|$)))", "zahození neuložených změn (git restore)"),
+    (r"\bgit\s+switch\b[^\n;&|]*\s(-f|--force|--discard-changes)(?=[\s;&|)]|$)",
+     "zahození neuložených změn (git switch -f / --discard-changes)"),
     (r"\bgit\s+checkout\b[^\n;&|]*\s(-f|--force|--|\.)(?=[\s;&|)]|$)", "zahození neuložených změn (git checkout -- / -f)"),
     (r"\bgit\s+stash\s+clear\b", "smazání všech uložených změn (git stash clear)"),
     (r"\bgit\s+worktree\s+remove\b[^\n;&|]*\s(-f|--force)(?=[\s;&|)]|$)",
@@ -798,13 +801,15 @@ PS_HODNOTA = {"erroraction", "ea", "include", "exclude", "filter", "credential",
 
 def _smazatelna_cesta(cesta):
     """Cesta v dočasné složce (ne celá dočasná složka) nebo výstup buildu, bez „..“. Výstup buildu musí být
-    poslední část cesty (dist, apps/web/.next, node_modules/.cache, dist/*), ne složka uprostřed (~/Dev/build/x)."""
+    relativní cesta a její poslední část (dist, apps/web/.next, node_modules/.cache, dist/*), ne složka uprostřed."""
     c = cesta.replace("\\", "/")
     casti = [x for x in c.split("/") if x not in ("", ".")]
     if not casti or ".." in casti:
         return False
     if DOCASNA_SLOZKA.match(c):
         return bool(DOCASNA_SLOZKA.sub("", c).strip("/*"))
+    if re.match(r"[/~$%\\]|[A-Za-z]:", c):
+        return False  # výstup buildu jen relativně ke složce projektu (ne ~/.cache, C:/Dev/out; review #297)
     while len(casti) > 1 and casti[-1] == "*":
         casti.pop()
     posledni = casti[-1].lower()
@@ -1580,7 +1585,7 @@ def zapis_interpretem(prikaz):
 # Rekurzivní mazání kódem: Python a Perl rmtree, Perl remove_tree, Ruby FileUtils, Node fs.rm s recursive.
 MAZANI_KODEM = re.compile(r"\b(rmtree|remove_tree|rm_rf|rm_r|remove_dir|remove_entry(_secure)?)\s*\("
                           r"|\bFileUtils\.(rm_rf|rm_r|remove_dir|remove_entry(_secure)?)\b"
-                          r"|\b(rmSync|rm|rmdirSync|rmdir)\s*\((?=[^;\n]*\brecursive\s*:\s*true)")
+                          r"|\b(rmSync|rm|rmdirSync|rmdir)\s*\((?=[^;]{0,300}?\brecursive\s*:\s*true)")
 CESTA_V_KODU = re.compile(r"\s*\(?\s*[rbfu]?(['\"`])([^'\"`]*)\1")
 
 
