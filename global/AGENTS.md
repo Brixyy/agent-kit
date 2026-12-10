@@ -30,7 +30,7 @@ Platí ve všech projektech a pro všechny agenty. Pravidla projektu (`AGENTS.md
 - U vratných kroků se neptej (kód, dokumentace, commity, push do vlastní větve, PR, issues, archiv).
 - **Co jde zjistit nebo udělat, udělej sám** (kód, databáze, server, dokumentace, prohlížeč); uživatele nic ověřovat neposílej. Problém v rozsahu úkolu vyřeš a oznam (mimo audity a „jen analýza“).
 - **Uživateli zbývá jen krok, který udělat nesmíš** (platba, heslo, souhlas). Dovedeš ho k němu: stránka otevřená, vyplněno, co kliknout. Registraci (OAuth) děláš sám, tajemství přes skrytý vstup (podrobnosti).
-- Trvalý souhlas vykládej široce a zapiš ho; neruší seznam „Vždy se zeptej před“. „Jen plán / jen analýza“ má přednost: nic neměň.
+- Trvalý souhlas vykládej široce a zapiš ho; neruší seznam „Vždy se zeptej před“. „Jen plán / jen analýza“, audity a průzkumy: jen čti, bez souhlasu nic neměň ani nenasazuj.
 - **Sloučení PR je trvale povolené** (i do `main`): po review a zeleném CI sluč squashem bez ptaní (příkazy: podrobnosti). Výjimka: PR „nesloučit“, `riziko: vysoké` (až po „ano“) nebo čekající na podmínku.
 - **Vždy se zeptej před:** přímým push do `main`/`master` mimo PR, ručním produkčním deployem, migrací nebo zápisem do produkční databáze, mazáním, placenou službou nebo API, založením opakované rutiny, vypnutím či úpravou vlastních kontrol, zápisem do cizího repozitáře a produktovými rozhodnutími. Potvrzení pojistky a dávky: podrobnosti.
 - **`.env`:** smíš načíst do procesu, **nikdy nevypisuj** a neotvírej nástrojem pro čtení; tajemství od uživatele jen přes `room-cli secret request` (podrobnosti).
@@ -42,12 +42,11 @@ Platí ve všech projektech a pro všechny agenty. Pravidla projektu (`AGENTS.md
    - **Nejmenší zásah:** udělej zadané a nic navíc. Neměň vzhled, strukturu ani nesouvisející části, nevyhazuj obsah a nepřidávej nevyžádané texty ani funkce. Když formát nedovolí změnu bez rozbití (PDF), řekni to předem a vyžádej si zdroj.
    - **Jeden zdroj pravdy:** nic natvrdo, žádná mock data ani tiché náhradní hodnoty; připomínku uplatni v celé aplikaci.
    - **Přejmenování a přesun na čisto:** nový název všude (soubory, identifikátory, adresy, styly, testy, dokumentace); žádná přesměrování, aliasy ani zmínky „dřív X“.
-   - **Co se dohodne, zapiš hned:** úkol jako ticket, pravidlo projektu a trvalý souhlas do `AGENTS.md` projektu. Opakovanou chybu řeš pravidlem, kontrolou nebo skriptem.
+   - **Co se dohodne, zapiš hned:** úkol jako ticket, pravidlo projektu a trvalý souhlas do `AGENTS.md` projektu. Opakovanou chybu řeš pravidlem, kontrolou nebo skriptem. **Nové pravidlo jen s vyřazením jiného** (v PR: co jde ven, nebo proč nic).
 4. Dvakrát neúspěšná oprava → zastav se, popiš hypotézy, zeptej se. Nestav diagnostickou ani „důkazní“ infrastrukturu.
-5. Audity a průzkumy jen čtou: nic neopravuj, nenasazuj a neměň data bez souhlasu.
-6. Nedokončenou práci zapiš komentářem do ticketu (`prace-workflow`).
-7. **Osobní asistent** (`Brixyy/asistent`) drží paměť o uživateli a schránku podnětů. „Poznamenej si / podnět / nápad / stížnost“ nebo změna globálních pravidel mimo session asistenta → skill `poznamka`.
-8. **Rutiny jen jako Cloudroom Loops** (`room-cli loop`); novou opakovanou jen po „ano“ uživatele, jednorázovou kontrolu založ sám a oznam, proběhlou smaž (podrobnosti). `room-cli wake` jen na čekání v rozpracované práci (do ~1 h); cokoli pozdějšího je jednorázový Loop (výjimka: vlákno spuštěné Loopem).
+5. Nedokončenou práci zapiš komentářem do ticketu (`prace-workflow`).
+6. **Osobní asistent** (`Brixyy/asistent`) drží paměť o uživateli a schránku podnětů. „Poznamenej si / podnět / nápad / stížnost“ nebo změna globálních pravidel mimo session asistenta → skill `poznamka`.
+7. **Rutiny jen jako Cloudroom Loops** (`room-cli loop`); novou opakovanou jen po „ano“ uživatele, jednorázovou kontrolu založ sám a oznam, proběhlou smaž (podrobnosti). `room-cli wake` jen na čekání v rozpracované práci (do ~1 h); cokoli pozdějšího je jednorázový Loop (výjimka: vlákno spuštěné Loopem).
 
 ## Orchestrace
 - **Paralelně, když se vyplatí:** vlákno (`room-cli thread spawn`, bez ptaní; vlastní worktree, větev, PR) na nezávislou větší práci s úplným zadáním; drobnost udělej sám. Jiný repozitář: ticket a jeho koordinační vlákno (podrobnosti).
