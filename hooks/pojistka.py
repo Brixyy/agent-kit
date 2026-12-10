@@ -1058,7 +1058,7 @@ CESTA_REPA = r"^repos/([^/\s]+/[^/\s]+|[^/\s]*\$[^/\s]*)"
 GH_API_VRATNE = [  # (cesta, povolené metody; None = všechny)
     (re.compile(CESTA_REPA + r"/issues/comments/\d+$", re.I), {"POST", "PATCH"}),  # komentář ne smazat
     (re.compile(CESTA_REPA + r"/(issues(/(?!comments/\d+$)|$)|pulls/[^/\s]+/merge$)", re.I), None),
-    (re.compile(CESTA_REPA + r"/pulls(/|$)", re.I), {"POST", "PATCH"}),
+    (re.compile(CESTA_REPA + r"/pulls(/|$)", re.I), {"POST"}),  # úprava a mazání se ptá jako dřív
     (re.compile(CESTA_REPA + r"/labels$", re.I), {"POST"}),
     (re.compile(CESTA_REPA + r"/actions/runs/\d+/(rerun|rerun-failed-jobs|cancel)$", re.I), {"POST"}),
 ]
@@ -1172,8 +1172,9 @@ GIT_PROMENNE = re.compile(r"GIT_(PAGER|EDITOR|SEQUENCE_EDITOR|SSH|SSH_COMMAND|EX
                           r"|EXEC_PATH|TEMPLATE_DIR|PROXY_COMMAND)$", re.I)
 PROMENNE_PROGRAMU = re.compile(r"(PAGER|EDITOR|VISUAL|LESSOPEN|LESSCLOSE)$", re.I)
 # Přepínače podpříkazů, které spustí zadaný příkaz (--upload-pack, difftool -x, grep -O, archive --exec).
-GIT_SPOUSTI = {"--upload-pack", "--receive-pack", "--exec", "--extcmd", "--open-files-in-pager", "--exec-path",
-               "--template"}
+GIT_SPOUSTI = {"--upload-pack", "--receive-pack", "--exec", "--extcmd", "--open-files-in-pager", "--exec-path"}
+# Neškodné hodnoty pageru a editoru (GIT_EDITOR=true git rebase --continue, -c core.pager=cat; review #312, kolo 4).
+NESKODNY_PROGRAM = {"", "cat", "true", ":", "less", "more", "less -r", "less -fr"}
 GIT_SPOUSTI_KRATKE = {"clone": "u", "ls-remote": "u", "difftool": "x", "grep": "O"}
 
 
@@ -1183,7 +1184,9 @@ def _git_spousti(pod, arg, globalni):
         hodnota = a[2:] if a.startswith("-c") and len(a) > 2 else globalni[k + 1] if a == "-c" and k + 1 < len(
             globalni) else a.split("=", 1)[1] if a.startswith("--config-env=") else globalni[k + 1] \
             if a == "--config-env" and k + 1 < len(globalni) else None
-        if a.split("=", 1)[0] == "--exec-path" or hodnota and GIT_NASTAVENI_SPOUSTI.match(hodnota):
+        if a.split("=", 1)[0] == "--exec-path" or hodnota and GIT_NASTAVENI_SPOUSTI.match(hodnota) and not (
+                re.match(r"(core\.(pager|editor)|pager\.\w+|sequence\.editor)=", hodnota, re.I)
+                and hodnota.split("=", 1)[1].strip().strip("'\"").lower() in NESKODNY_PROGRAM):
             return f"git s nastavením, které spouští jiný program ({hodnota or a})"
     if pod == "clone":
         for k, a in enumerate(arg):
@@ -1196,6 +1199,8 @@ def _git_spousti(pod, arg, globalni):
             and not any(a in ("--get", "--get-all", "--get-regexp", "-l", "--list", "--unset", "--show-origin")
                         for a in arg):
         return "git config s nastavením, které spouští jiný program (pager, editor, alias, hooky…)"
+    if pod in ("clone", "init") and any(a.split("=", 1)[0] == "--template" for a in arg):
+        return f"git {pod} --template (hooky ze šablony se spustí)"
     kratke = GIT_SPOUSTI_KRATKE.get(pod, "")
     for a in arg:
         if a.startswith("--") and any(n.startswith(a.split("=", 1)[0]) for n in GIT_SPOUSTI) and len(a.split("=")[0]) > 3 \
@@ -1447,7 +1452,8 @@ def tabulka_riziko(seznam, cwd=None):
                           for s, _ in slova if not s.startswith("-")]
         for promenna, hodnota in nastavene:
             if (GIT_PROMENNE.match(promenna) or "git" in jmena and PROMENNE_PROGRAMU.match(promenna)) \
-                    and not _jen_ssh(promenna, hodnota):
+                    and not _jen_ssh(promenna, hodnota) and not (re.search(r"PAGER|EDITOR|VISUAL", promenna, re.I)
+                                                                 and hodnota.strip().lower() in NESKODNY_PROGRAM):
                 return f"proměnná {promenna}, kterou git spustí jiný program"
         for jmeno in jmena:
             popis = None

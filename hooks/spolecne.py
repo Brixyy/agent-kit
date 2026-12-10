@@ -304,7 +304,7 @@ class _Rozbor:
                 break
             if c in "<>" and not ps:
                 break
-            if c in "{}" and ps:
+            if c in "{}" and ps and not casti:  # repos/{owner}/{repo} je jedno slovo
                 break
             if ps and t.startswith(("@'\n", "@\"\n"), self.i):
                 uvozovka = t[self.i + 1]
