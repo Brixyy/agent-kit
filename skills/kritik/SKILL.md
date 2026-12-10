@@ -83,7 +83,7 @@ Pevný tvar, aby šly zprávy porovnat týden po týdnu:
 - **Ověřená technická chyba s reprodukcí** (díra ve čtecím přístupu, funkce hlášená jako hotová, která v datech nic nedělá) = běžný ticket se štítky `chyba`, `kritik` a `k práci`; koordinátor ho vezme bez schválení. Zkušební běh 7. 12. 2026 ukázal, že tyhle nálezy jsou nejcennější.
 - **Záměrné chování není chyba:** co kód nebo rozhodnutí projektu výslovně zamýšlí (komentář u kódu, zapsané rozhodnutí, pojistka), je i se škodlivým dopadem návrh k rozhodnutí, ne ticket `k práci`.
 - **Strop otevřených issues** projektu (z `KRITIK.md`): nad ním kritik technické tickety nezakládá a dá je jen do deníku; výjimkou je chyba ohrožující provoz, data nebo spotřebu AI.
-- Uživatel rozhodne: **schválí** (štítek `čeká na uživatele` pryč, stav `k práci`) nebo **zamítne** (zavřít jako „not planned“ s důvodem); z Telegramu tlačítky, jinak na GitHubu.
+- Uživatel rozhodne: **schválí** (štítek `čeká na uživatele` pryč, stav `k práci`) nebo **zamítne** (zavřít jako „not planned“ s důvodem); z Telegramu tlačítky, jinak ve vlákně.
 
 ## Strop šumu
 - Návrhy k rozhodnutí: denně nejvýš **1** (jen kritický nebo vysoký), týdně nejvýš **3**. Rozpor s cílem a chybějící scénáře v `CIL.md` se hlásí vždy.
