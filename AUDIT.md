@@ -2,12 +2,12 @@
 Projektová část skillu `audit` (`skills/audit/SKILL.md`). Repo je veřejné: do zprávy ani issues nepatří hesla, klíče, ID projektů ani údaje o zákaznících. Audit jen čte: nic neopravuje ani nevydává.
 
 ## Kdy a kam
-- **Kdy:** rutina „Audit – celý projekt“ (Local loop, jen když od posledního auditu přibyly commity); termín je v rejstříku `portfolio/RUTINY.md` v Brixyy/asistent. Mimořádně na požádání uživatele a po vydání nového modelu Claude (jen oddíl „Odlehčení pravidel“).
-- **Rozsah:** lehký (nástroj bez produkce): oblasti 1, 3, 4, 5, 9 a 10 skillu.
+- **Kdy:** rutina „Audit – celý projekt“ (Local loop, jen když od posledního auditu přibyly commity); termín (každých 14 dní, 10. a 24. v měsíci ve 2:30) je v exportu rutin `portfolio/loops.json` (větev `loops-export` v Brixyy/asistent), rejstřík `portfolio/RUTINY.md` ho jen popisuje. Mimořádně na požádání uživatele a po vydání nového modelu Claude (jen oddíl „Odlehčení pravidel“).
+- **Rozsah:** lehký (nástroj bez produkce): oblasti 1, 3, 5, 9 a 10 skillu. Oblast 4 (testy a CI) hlídá rutina „Testy – cena a úplnost kontrol“, audit testy nepouští.
 - **Zpráva:** `_local/audit-<RRRR-MM-DD>/` v hlavní pracovní kopii (`/_local/` je v `.gitignore`), souhrn `ZPRAVA.md`.
 - **Souhrnné issue** „Audit projektu <RRRR-MM-DD>“ se štítkem **`audit-projektu`** v `Brixyy/agent-kit`; text issue je veřejný. Issues nálezů jen pro kritické a vysoké.
 - **Předchozí audit:** `gh issue list --repo Brixyy/agent-kit --label audit-projektu --state all --limit 1`. První audit podle tohoto souboru předchozí nemá.
-- **Upozornění uživateli:** krátkou zprávu za celé portfolio posílá společná rutina do Telegramu (bot asistenta).
+- **Upozornění uživateli:** krátkou zprávu o tomto auditu posílá do Telegramu (bot asistenta) samo vlákno auditu.
 
 ## Přístupy (jen čtení)
 - **Kód a kontroly:** pod-vlákno s `--new-environment worktree --base-branch <commit z pevného bodu>`; po auditu ho archivuj.
@@ -35,5 +35,5 @@ Pravidla, skills a styl odpovědí psané pro starší modely nové modely čast
 - Po vydání nového modelu Claude se tento oddíl spouští samostatně, i bez nových commitů: newsletter asistenta založí issue „Nový model Claude: audit pravidel agent-kitu“ a asistent při zpracování schránky založí v projektu agent-kit vlákno jen s tímto oddílem.
 
 ## Kontroly kódu (v pod-vlákně s worktree)
-- Testy jako CI (`.github/workflows/testy.yml`): `python -I tests/<soubor>.py` pro každý test, který workflow pouští; navíc `claude plugin validate .`.
+- Testy v auditu nepouštěj (jako zadání auditu v asistentovi; hlídá je jiná rutina), jen `claude plugin validate .`.
 - Lint ani typy projekt nemá; pro přehled `uvx ruff check .`. Závislosti projekt nemá. Mrtvý kód: `uvx vulture hooks scripts tests --min-confidence 80` (jen přehled, nálezy ověř ručně; bez nastavení projde, ověřeno 1. 12. 2026).
