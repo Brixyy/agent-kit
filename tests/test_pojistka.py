@@ -20,6 +20,17 @@ os.environ.update(HOME=DOMOV, USERPROFILE=DOMOV)
 PROSTREDI = dict(os.environ)
 
 HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hooks", "pojistka.py")
+# Projektové výjimky (audit Brixyy/agent-kit#275, krok 17): pojistka je čte z .agents/pojistka.json v pracovní
+# složce; testy běží ve složce „mimo“ (mimo repozitář) s nastavením jako u Elyonu a Prove Statiky.
+KOREN = tempfile.mkdtemp()
+MIMO = os.path.join(KOREN, "mimo").replace("\\", "/")
+NASTAVENI = {"ssh_cteni": [{"host": "vps", "prikaz": "sudo -u elyon /opt/elyon/cteni.sh", "rezimy": ["sql", "py"]},
+                           {"host": "vps", "prikaz": "sudo -u elyon /opt/elyon/api-cteni.sh", "cesta_api": True}],
+             "nejsou_kontroly": ["src/prove_statika/pojistka.py"]}
+os.makedirs(os.path.join(MIMO, ".agents"))
+with open(os.path.join(MIMO, ".agents", "pojistka.json"), "w", encoding="utf-8") as f:
+    json.dump(NASTAVENI, f)
+os.chdir(MIMO)
 _spec = importlib.util.spec_from_file_location("pojistka", HOOK)
 pojistka = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(pojistka)
@@ -31,9 +42,6 @@ assert pojistka.POTVRZENI.startswith(DOMOV), "testy nesmí sahat na skutečné p
 def _git(slozka, *args):
     subprocess.run(["git", "-C", slozka, "-c", "user.name=t", "-c", "user.email=t@t", *args],
                    check=True, capture_output=True)
-
-
-KOREN = tempfile.mkdtemp()
 
 
 def _repo(nazev, vetev, commit=True):
@@ -55,8 +63,6 @@ _git(UPSTREAM, "config", "branch.feat/y.remote", "origin")
 _git(UPSTREAM, "config", "branch.feat/y.merge", "refs/heads/main")
 _git(UPSTREAM, "config", "push.default", "upstream")
 BEZ_COMMITU = _repo("novy", "main", commit=False)
-MIMO = os.path.join(KOREN, "mimo").replace("\\", "/")
-os.makedirs(MIMO)
 # Úklid větví (global/podrobnosti/uklid.md): sloučená, sloučená squashem a nesloučená větev.
 UKLID = _repo("uklid", "main")
 _git(UKLID, "branch", "sloucena")
@@ -684,6 +690,13 @@ PRIPADY += [(p, "PROJDE") for p in (
     "curl -sG -d select=id https://abc.supabase.co/rest/v1/users", "curl -sSL -H 'Authorization: Bearer x' https://api.vercel.com/v9/projects",
     "curl -o out.json -sS https://abc.supabase.co/rest/v1/users?select=id", "curl -xPOST https://api.vercel.com/v9/projects",
     "curl \"https://abc.supabase.co/rest/v1/users?id=eq.1&name=eq.x\" && echo -X DELETE")]
+# Projektové výjimky .agents/pojistka.json jsou vlastní kontrolou i bez cesty a jako celá složka (review #304).
+PRIPADY += [(p, "deny") for p in (
+    "cd .agents && echo {} > " + "pojistka.json", "cp -r ../x/.agents .", "rsync -a ../x/.agents ./",
+    "cp -r .agents/ /tmp/zaloha", "mv .agents stare", "Set-Content pojistka" + ".json '{}'")]
+PRIPADY += [(p, "PROJDE") for p in (
+    "cp a.txt .agents/jiny.json", "cp -r ~/.agents/scripts x", "mkdir -p .agents", "cat .agents/pojistka.json",
+    "printf 'krok: supabase db push' > ~/.agents/potvrzeno.txt", "cp README.md docs/pojistka.json.md")]
 # Místní mazání (audit Brixyy/agent-kit#275, nález 2): rekurzivní mazání mimo dočasné složky a výstupy buildu,
 # git reset --hard a git clean -f se ptají.
 PRIPADY += [(p, "deny") for p in (
@@ -926,6 +939,10 @@ MCP_PRIPADY = [
 ]
 
 SOUBORY = [
+    # Projektové výjimky jsou vlastní kontrolou (audit Brixyy/agent-kit#275, krok 17).
+    ("Write", "C:\\Users\\Admin\\Dev\\elyon\\.agents\\pojistka.json", "{}", "deny"),
+    ("Edit", "/code/elyon/.agents/pojistka.json", "x", "deny"),
+    ("Write", "/code/elyon/.agents/jiny.json", "{}", "PROJDE"),
     ("Edit", "C:\\Users\\Admin\\Dev\\agent-kit\\hooks\\pojistka.py", "x", "deny"),
     ("Write", "/home/u/.codex/hooks.json", "{}", "deny"),
     ("Edit", "C:\\Users\\Admin\\.claude\\settings.json", '"hooks": {}', "deny"),
@@ -1431,6 +1448,14 @@ for prikaz, ocekavano in [("room-cli loop delete cl_hotovy --yes", "PROJDE"),
     zapis(skutecne == ocekavano, skutecne.ljust(7) + prikaz + " (bez ROOM_PROJECT_ID)")
 print(f"rozbor v jednom procesu: {time.time() - zacatek:.1f} s")
 
+# Konkrétní krok dávky (audit Brixyy/agent-kit#275, krok 18).
+for krok, ocekavano in [("execute_sql", True), ("agent-kit/hooks/pojistka.py", True), ("supabase db push", True),
+                        ("vercel --prod", True), ("git push --force", True), ("git", False), ("vercel", False),
+                        ("gh", False), ("git.exe", False), ("vercel.cmd", False), ("supabase", False),
+                        ("room-cli", False), ("git push", False), ("gh api", False), ("rm -rf", False),
+                        ("git -", False), ("deploy-prod.sh", False), ("vercel-cli.bat", False), ("--- --- ---", False)]:
+    zapis(pojistka.konkretni_krok(krok) == ocekavano, f"konkrétní krok {krok!r}: {ocekavano}")
+
 
 # 2. Celá cesta hooku ve vlastních procesech, souběžně: vzorek případů, Codex, potvrzení, výkon.
 def s_potvrzenim(obsah, prikazy, stari_s=0):
@@ -1443,7 +1468,8 @@ def s_potvrzenim(obsah, prikazy, stari_s=0):
     if stari_s:
         os.utime(cesta, (time.time() - stari_s,) * 2)
     prostredi = dict(PROSTREDI, HOME=domov, USERPROFILE=domov)
-    return [hook(dict(bash(p), tool_use_id=f"t{i}"), prostredi=prostredi) for i, p in enumerate(prikazy)]
+    return [hook(dict(p if isinstance(p, dict) else bash(p), tool_use_id=f"t{i}"), prostredi=prostredi)
+            for i, p in enumerate(prikazy)]
 
 
 def vykon(prikaz, ssh_zakaz=False):
@@ -1474,6 +1500,16 @@ for nazev, obsah, prikazy, ocekavano, stari in [
     ("dávka: všechny kroky, opakovaně", "krok: vercel --prod\nkrok: supabase db push\n", [VERCEL, SUPA, SUPA, VERCEL], ["PROJDE"] * 4, 0),
     ("dávka: jiný krok zastaví", "krok: supabase db push\n", [PUSH, SUPA], ["deny", "PROJDE"], 0),
     ("dávka: po 15 minutách neplatí", "krok: supabase db push\n", [SUPA], ["deny"], 16 * 60),
+    # Krok jen s názvem programu neplatí, ani jako jednorázové potvrzení; shoda jen celých slov (#275, krok 18).
+    ("dávka: krok git nepustí nic", "krok: git\n", [PUSH, PUSH], ["deny", "deny"], 0),
+    ("dávka: krok supabase nepustí nic", "krok: supabase\n", [SUPA], ["deny"], 0),
+    ("dávka: kousek slova nepustí", "krok: supabase db pus\n", [SUPA], ["deny"], 0),
+    ("dávka: nekonkrétní krok vedle platného", "krok: git\nkrok: supabase db push\n", [PUSH, SUPA], ["deny", "PROJDE"], 0),
+    ("dávka: krok git push je obecný", "krok: git push\n", [PUSH], ["deny"], 0),
+    # Review PR #301: podtržítko je hranice slova, krok execute_sql platí pro nástroj MCP Supabase.
+    ("dávka: execute_sql pro nástroj MCP", "krok: execute_sql\n",
+     [mcp(SQL, {"query": "delete from users"}), mcp("mcp__plugin_supabase_supabase__execute_sql", {"query": "delete from users"})],
+     ["PROJDE", "PROJDE"], 0),
 ]:
     ulohy.append(("potvrzení: " + nazev, lambda o=obsah, p=prikazy, s=stari: s_potvrzenim(o, p, s), ocekavano))
 # Výkon: hook má 10 s; úmyslně sestavený dlouhý vstup musí skončit včas, rozborem nebo zákazem
@@ -1519,6 +1555,50 @@ ulohy.append(("hook: room-cli loop create --cron", lambda: hook(bash("room-cli l
 ulohy.append(("hook: room-cli loop create --in", lambda: hook(bash("room-cli loop create --project p --name x --in 5m")), "PROJDE"))
 ulohy.append(("hook: room-cli loop update", lambda: hook(bash("room-cli loop update auto_1 --project p --prompt y")), "PROJDE"))
 ulohy.append(("hook: python zápis do pojistky", lambda: hook(bash(f"python -c \"open('{_H}','w')\"")), "deny"))
+# Projektové výjimky (audit Brixyy/agent-kit#275, krok 17): bez nastavení v pracovní složce (repo VETEV) se čtecí
+# skript Elyonu i úprava modulu prove_statika ptají; úprava nastavení chce potvrzení i z terminálu.
+for prikaz in (SSH + f" vps '{CTENI} sql' < dotaz.sql", SSH + f" vps '{API} /status'",
+               "sed -i s/a/b/ src/prove_statika/" + "pojistka.py", "echo {} > .agents/" + "pojistka.json"):
+    ulohy.append(("bez nastavení projektu: " + prikaz[:50], lambda p=prikaz: hook(bash(p), slozka=VETEV), "deny"))
+
+
+def nastaveni_v_repu():
+    """Nastavení se hledá od složky nahoru po kořen repa, nad ním už ne; mimo repo jen ve složce."""
+    koren = tempfile.mkdtemp()
+    repo = os.path.join(koren, "repo")
+    podslozka = os.path.join(repo, "a", "b")
+    os.makedirs(podslozka)
+    os.makedirs(os.path.join(repo, ".git"))
+    for kde in (koren, repo):
+        os.makedirs(os.path.join(kde, ".agents"))
+        with open(os.path.join(kde, ".agents", "pojistka.json"), "w", encoding="utf-8") as f:
+            json.dump({"kde": os.path.basename(kde)}, f)
+    vysledky = [pojistka.nastaveni_projektu(podslozka).get("kde"), pojistka.nastaveni_projektu(repo).get("kde"),
+                pojistka.nastaveni_projektu(os.path.join(koren)).get("kde")]
+    os.remove(os.path.join(repo, ".agents", "pojistka.json"))
+    vysledky.append(pojistka.nastaveni_projektu(podslozka).get("kde"))
+    os.makedirs(os.path.join(koren, "mimo", "x"))
+    vysledky.append(pojistka.nastaveni_projektu(os.path.join(koren, "mimo", "x")).get("kde"))
+    ocekavano = ["repo", "repo", os.path.basename(koren), None, None]
+    return vysledky == ocekavano, f"{vysledky}"
+
+
+ulohy.append(("nastavení projektu: hledání v repu", nastaveni_v_repu, None))
+
+
+def neplatne_vyjimky():
+    """Neplatné položky se nepoužijí: libovolný příkaz, skok .., host se znaky shellu, hooks a skrytá složka."""
+    vzory = pojistka.ssh_cteci_vzory({"ssh_cteni": [
+        {"host": "vps", "prikaz": "sudo reboot", "cesta_api": True}, {"host": "vps; x", "prikaz": "/opt/a.sh", "cesta_api": True},
+        {"host": "vps", "prikaz": "/opt/x/../y.sh", "cesta_api": True}, {"host": "vps", "prikaz": "/opt/a.sh'; rm x; '", "cesta_api": True},
+        {"host": "vps", "prikaz": "/opt/a.sh", "rezimy": ["sql|.*"]}, "text", {"host": "vps", "prikaz": "/opt/a.sh"}]})
+    vyjimky = pojistka._nejsou_kontroly({"nejsou_kontroly": ["hooks/pojistka.py", ".x/pojistka.py", "pojistka.py",
+                                                            "src/jiny.py", 5, "src/modul/pojistka.py"]})
+    spatne = pojistka.ssh_cteci_vzory({"ssh_cteni": "x"}) + pojistka._nejsou_kontroly({"nejsou_kontroly": "x"})
+    return vzory == [] and vyjimky == ["modul"] and spatne == [], f"{len(vzory)} vzorů, výjimky {vyjimky}, {spatne}"
+
+
+ulohy.append(("nastavení projektu: neplatné položky", neplatne_vyjimky, None))
 ulohy.append(("hook: python čtení pojistky", lambda: hook(bash(f"python -c \"print(open('{_H}').read())\"")), "PROJDE"))
 ulohy.append(("hook: room-cli thread archive --self",lambda: hook(bash("room-cli thread archive --self")), "PROJDE"))
 ulohy.append(("codex: room-cli instructions set", lambda: hook({"tool_input": {"command": "room-cli instructions set x"}}, "--exit-code"), "deny"))

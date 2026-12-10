@@ -10,7 +10,7 @@ Pro uživatele (Brixyy) a AI agenty, kteří pro něj pracují: Claude Code, Ant
 ## Úspěch poznáme podle
 - Pravidla vkládaná agentovi se vejdou celá: jádro do 8 500 znaků, celý vložený text pod 9 000; podrobnosti `global/podrobnosti/` do 100 tis. znaků, cíl pod 80 tis. (aktuální velikost měří `tests/test_kontext.py`).
 - Všechny počítače i cloud běží na aktuální verzi pluginu.
-- Opakovaná chyba agenta vede k pravidlu, kontrole nebo skriptu a přestane se opakovat (jak se měří a výchozí hodnota: `AUDIT.md`, Měřítka projektu).
+- Opakovaná chyba agenta vede k pravidlu, kontrole nebo skriptu a přestane se opakovat: od 31. 1. 2027 se žádná chyba agenta nezopakuje třikrát (jak se měří a výchozí hodnota: `AUDIT.md`, Měřítka projektu).
 - Tvar odpovědí (styl „Pro tebe“, karta, Telegram) se mění zřídka: změna vzhledu se nejdřív odladí na vzorech a do pravidel jde jednou; počet změn těchto souborů v čase klesá (měření: `AUDIT.md`).
 
 ## Hotovo = scénáře
@@ -27,6 +27,7 @@ Pro uživatele (Brixyy) a AI agenty, kteří pro něj pracují: Claude Code, Ant
 - Pravidla jednoho projektu (patří do jeho `AGENTS.md`) ani nastavení jen jednoho počítače.
 - Obecné znalosti (React, TypeScript) jako skilly; skill jen z opakovaného postupu.
 - Hesla, klíče, ID projektů a údaje zákazníků (repo je veřejné).
+- Podpora dalších lidí: agent-kit je jen pro uživatele, veřejné repo je jen kvůli cloudu.
 
 ## Mantinely
 - Do `main` jen přes PR se zelenými testy; každá změna pluginu zvyšuje verzi.
@@ -39,3 +40,4 @@ Pro uživatele (Brixyy) a AI agenty, kteří pro něj pracují: Claude Code, Ant
 Zdroj: README.md (Co obsahuje, Úpravy, testy, verze), AUDIT.md (Měřítka projektu), KOORDINACE.md, ~/.claude/CLAUDE.md (PR s povinnými testy od 18. 11. 2026), Brixyy/agent-kit#236, #137, PR #225–#250.
 Schváleno uživatelem: 2026-12-08
 Doplněno 2026-12-10 o strop podrobností, o měření a zásadu ladění vzhledu a o mapu pro Hub podle kroků 14, 15 a 26 auditu Brixyy/agent-kit#275 (uživatel zvolil „Udělat vše“).
+Doplněno odpověďmi uživatele na otázky k cíli: 2026-12-10 (Brixyy/agent-kit#236).
