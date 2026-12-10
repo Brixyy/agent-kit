@@ -15,7 +15,7 @@ Spustí se, jen když platí všechno z toho:
   nevidí, protože jejich rodič je předchůdce: koordinátor je do stropu připočte sám (pokyn v textu důvodu);
 - repozitář vlákna (`origin`) má otevřené issue se štítkem `k práci` (stav „zadáno a připraveno“; má-li issue omylem i jiný stavový štítek, nepočítá se;
   `global/podrobnosti/stitky.md`).
-Podruhé v témže tahu (`stop_hook_active`) pustí, aby se nezacyklil; při jakékoli chybě pustí. Hranice z `KOORDINACE.md`
+Během pauzy uživatele (`pauza.py`, uživatel 10. 12. 2026) mlčí. Podruhé v témže tahu (`stop_hook_active`) pustí, aby se nezacyklil; při jakékoli chybě pustí. Hranice z `KOORDINACE.md`
 hook nezná: koordinátor je ověří a když nic z ticketů vzít nesmí, napíše v ⏳ přesně čím (pokyn v textu důvodu).
 Test: python -I tests/test_koordinator.py
 """
@@ -25,6 +25,7 @@ import re
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from spolecne import repozitar as spolecny_repozitar, spust, zapis_chybu  # noqa: E402
+from pauza import aktivni as pauza_aktivni  # noqa: E402
 
 MIN_DETI = 2  # tolik pod-vláken `#<č> …` musí vlákno založit, aby bylo koordinátor (jednorázové delegování z běžného vlákna nestačí)
 DETE = re.compile(r"#\d+\b")
@@ -113,8 +114,8 @@ def pripravene(repo):
         return None
 
 
-def rozhodni(vstup, bezi=bezici_pracovnici, zasobnik=pripravene, repo=repozitar, strop_cwd=strop):
-    if vstup.get("stop_hook_active"):
+def rozhodni(vstup, bezi=bezici_pracovnici, zasobnik=pripravene, repo=repozitar, strop_cwd=strop, pauza=pauza_aktivni):
+    if vstup.get("stop_hook_active") or pauza():
         return None
     vlakno = os.environ.get("ROOM_THREAD_ID")
     pocet = bezi(vlakno) if vlakno else None
