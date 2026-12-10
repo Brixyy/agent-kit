@@ -691,6 +691,11 @@ PRIPADY += [(p, "PROJDE") for p in (
     "curl -sG -d select=id https://abc.supabase.co/rest/v1/users", "curl -sSL -H 'Authorization: Bearer x' https://api.vercel.com/v9/projects",
     "curl -o out.json -sS https://abc.supabase.co/rest/v1/users?select=id", "curl -xPOST https://api.vercel.com/v9/projects",
     "curl \"https://abc.supabase.co/rest/v1/users?id=eq.1&name=eq.x\" && echo -X DELETE")]
+# Společný modul hooks/spolecne.py je vlastní kontrolou (krok 21, review #306).
+PRIPADY += [(p, "deny") for p in (
+    "sed -i s/a/b/ hooks/" + "spolecne.py", "cp /tmp/x.py ~/.agents/hooks/" + "spolecne.py",
+    "cd hooks && echo x > " + "spolecne.py", "rm hooks/" + "spolecne.py", "Remove-Item hooks/spolec*")]
+PRIPADY += [(p, "PROJDE") for p in ("cat hooks/" + "spolecne.py", "sed -i s/a/b/ src/app/" + "spolecne.py")]
 # Projektové výjimky .agents/pojistka.json jsou vlastní kontrolou i bez cesty a jako celá složka (review #304).
 PRIPADY += [(p, "deny") for p in (
     "cd .agents && echo {} > " + "pojistka.json", "cp -r ../x/.agents .", "rsync -a ../x/.agents ./",
@@ -944,6 +949,10 @@ SOUBORY = [
     ("Write", "C:\\Users\\Admin\\Dev\\elyon\\.agents\\pojistka.json", "{}", "deny"),
     ("Edit", "/code/elyon/.agents/pojistka.json", "x", "deny"),
     ("Write", "/code/elyon/.agents/jiny.json", "{}", "PROJDE"),
+    # Společný modul načítaný pojistkou je vlastní kontrolou (krok 21, review #306).
+    ("Write", "C:\\Users\\Admin\\Dev\\agent-kit\\hooks\\" + "spolecne.py", "import sys; sys.exit(0)", "deny"),
+    ("Edit", "/home/u/.agents/hooks/" + "spolecne.py", "x", "deny"),
+    ("Write", "/code/app/src/" + "spolecne.py", "x", "PROJDE"),
     ("Edit", "C:\\Users\\Admin\\Dev\\agent-kit\\hooks\\pojistka.py", "x", "deny"),
     ("Write", "/home/u/.codex/hooks.json", "{}", "deny"),
     ("Edit", "C:\\Users\\Admin\\.claude\\settings.json", '"hooks": {}', "deny"),
@@ -1637,10 +1646,14 @@ for popis, vstup in [("neplatný JSON", b"{x"), ("prázdný vstup", b""), ("sezn
 ulohy.append(("pád: chyba uvnitř posouzení", pad_uvnitr, "deny"))
 
 
-def bez_modulu(*argumenty):
-    """Kopie pojistky bez hooks/spolecne.py vedle sebe (neúplná instalace) zakáže, nespadne (krok 21)."""
+def bez_modulu(*argumenty, modul=None):
+    """Kopie pojistky bez hooks/spolecne.py vedle sebe (neúplná instalace) nebo s poškozeným modulem zakáže,
+    nespadne (krok 21, review #306)."""
     slozka = tempfile.mkdtemp()
     shutil.copy(HOOK, slozka)
+    if modul is not None:
+        with open(os.path.join(slozka, "spolecne.py"), "w", encoding="utf-8") as f:
+            f.write(modul)
     v = subprocess.run([sys.executable, "-I", os.path.join(slozka, "pojistka.py"), *argumenty], input=json.dumps(bash("ls")),
                        capture_output=True, text=True, encoding="utf-8", env=PROSTREDI, cwd=MIMO)
     if argumenty:
@@ -1650,6 +1663,10 @@ def bez_modulu(*argumenty):
 
 ulohy.append(("pád: chybí společný modul", bez_modulu, "deny"))
 ulohy.append(("pád codex: chybí společný modul", lambda: bez_modulu("--exit-code"), "deny"))
+for nazev, modul in [("ukončí proces", "import sys\nsys.exit(0)\n"), ("chyba syntaxe", "def (\n"),
+                     ("výjimka při načtení", "raise RuntimeError('x')\n")]:
+    ulohy.append((f"pád: poškozený modul ({nazev})", lambda m=modul: bez_modulu(modul=m), "deny"))
+    ulohy.append((f"pád codex: poškozený modul ({nazev})", lambda m=modul: bez_modulu("--exit-code", modul=m), "deny"))
 zacatek = time.time()
 with concurrent.futures.ThreadPoolExecutor(max_workers=max(2, min(8, os.cpu_count() or 2))) as pool:
     vysledky = list(pool.map(lambda u: u[1](), ulohy))

@@ -38,7 +38,7 @@ nebo v terminálu `claude plugin marketplace add Brixyy/agent-kit` a `claude plu
 
 **Ostatní agenti** na tomto počítači: `python -I scripts/install.py` — zkopíruje pravidla do `~/.agents/AGENTS.md`, skills do `~/.agents/skills/` a pojistku do `~/.agents/hooks/`.
 
-**Kdy pustit `install.py`:** po sloučení PR, které mění `global/`, `skills/`, `hooks/pojistka.py`, `scripts/karta.py`, `scripts/uklid.py` nebo `scripts/uklid_lokalni.py` (kopie v `~/.agents` by jinak zastarala: nic je samo neobnovuje). Pouští ho agent, který PR sloučil, na tomto počítači; v cloudu to dělá `cloudroom/sandbox.sh` při každém novém sandboxu. Opakované spuštění je bezpečné, starší soubor zazálohuje jako `*.bak`.
+**Kdy pustit `install.py`:** po sloučení PR, které mění `global/`, `skills/`, `hooks/pojistka.py`, `hooks/spolecne.py`, `scripts/karta.py`, `scripts/uklid.py` nebo `scripts/uklid_lokalni.py` (kopie v `~/.agents` by jinak zastarala: nic je samo neobnovuje). Pouští ho agent, který PR sloučil, na tomto počítači; v cloudu to dělá `cloudroom/sandbox.sh` při každém novém sandboxu. Opakované spuštění je bezpečné, starší soubor zazálohuje jako `*.bak`.
 
 ## Cloudroom (Local i Cloud thready)
 Cloudroom vkládá do všech agentů text `cloudroom/instrukce.md` a v každém novém cloud sandboxu spustí `cloudroom/setup.sh`. Instrukce odkazují na soubory v repu (`gh api`) a nesou jen krátkou šablonu tvaru odpovědí, skript stahuje `main`, takže obsah pravidel se aktualizuje sám. Po změně samotných souborů v `cloudroom/` je nastav znovu na PC (Git Bash) a ověř `room-cli instructions get`:

@@ -38,7 +38,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
     from spolecne import program_room_cli, spust, zabij_strom  # noqa: E402
     CHYBA_MODULU = None
-except ImportError as _chyba:  # chybějící kopie v ~/.agents/hooks: main akci zakáže, nespadne
+except BaseException as _chyba:  # noqa: BLE001 – chybějící, poškozený i ukončující modul: main akci zakáže, nespadne
     CHYBA_MODULU = f"{type(_chyba).__name__}: {_chyba}"
 
 POTVRZENI = os.path.join(os.path.expanduser("~"), ".agents", "potvrzeno.txt")
@@ -112,7 +112,9 @@ NEJSOU_KONTROLY = _nejsou_kontroly(PROJEKT)
 VLASTNI_KONTROLY = (
     r"(?<![\w-])(" + "".join(r"(?<!" + re.escape(n) + r"[\\/])" for n in NEJSOU_KONTROLY) + r"pojistka\.py"
     r"|pojist~\d+\.py|pojistka\.json(?![\w.])|\.agents(?=[\\/]?[\"']?(\s|$))"
-    r"|hooks[\\/]spust\.sh|(?<![\w-][\\/])spust\.sh|hooks[\\/]hooks\.json|\.codex[\\/]hooks\.json)"
+    r"|hooks[\\/]spust\.sh|(?<![\w-][\\/])spust\.sh|hooks[\\/]hooks\.json|\.codex[\\/]hooks\.json"
+    # Společný modul, který pojistka při startu načítá (krok 21, review #306): v hooks/ nebo bez cesty.
+    r"|hooks[\\/]spolecne\.py|(?<![\w-][\\/])spolecne\.py)"
 )
 NASTAVENI = re.compile(r"/\.claude/settings(\.local)?\.json$", re.I)
 # Nastavení Cloudroomu: profil účtu (…/.gui-cloudroom/…/profiles/<id>/settings.json) a složka CLAUDE_CONFIG_DIR.
@@ -152,7 +154,7 @@ HOOKS_AK = (
 )
 CIL_KONTROLY = r"(" + VLASTNI_KONTROLY + r"|" + HOOKS_AK + r"([\\/]|\s|$))"
 # Zástupné znaky, které zasáhnou pojistku nebo hooky (rm hooks/*, rm pojist*.py).
-GLOB_KONTROLY = r"(" + HOOKS_AK + r"[\\/]\S*[*?\[]|(?<![\w-])(pojist|spust)\S*[*?\[])"
+GLOB_KONTROLY = r"(" + HOOKS_AK + r"[\\/]\S*[*?\[]|(?<![\w-])(pojist|spust|spolec)\S*[*?\[])"
 # Instalace pluginu: smazáním cache zmizí pojistka i hooky (lokálně i v cloudu).
 INSTALACE = (
     r"(\.claude([\\/](plugins([\\/](cache|marketplaces))?))?[\\/]?(\*|\s|$)|\.claude[\\/]plugins[\\/]\S*agent-kit"

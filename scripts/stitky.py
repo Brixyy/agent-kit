@@ -65,7 +65,8 @@ def _ucet():
     """Účet GitHubu ($AGENT_KIT_UCET, jinak přihlášený gh); natvrdo se nebere (audit Brixyy/agent-kit#275, krok 21)."""
     u = ucet()
     if not u:
-        raise SystemExit("Účet GitHubu nejde zjistit: přihlas gh (gh auth login), nebo nastav AGENT_KIT_UCET.")
+        print("Účet GitHubu nejde zjistit: přihlas gh (gh auth login), nebo nastav AGENT_KIT_UCET.", file=sys.stderr)
+        sys.exit(2)  # 2 = chyba (1 je u --kontrola nález)
     return u
 
 
