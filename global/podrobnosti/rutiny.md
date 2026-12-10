@@ -24,6 +24,6 @@ Každou založenou, změněnou nebo smazanou rutinu zapiš do rejstříku `portf
 ## Dotažení do konce: `/goal` (ověřeno 2026-12-03, Brixyy/asistent#452)
 - Dlouhé ruční zadání ve vlákně s ověřitelným koncem (víc kroků, push, odeslání zprávy) začne řádkem `/goal <podmínka>`. Po každém tahu malý nezávislý model podmínku zkontroluje a vrátí agenta do práce, dokud neplatí nebo nedojde limit tahů. Agent tak nemůže skončit dřív, než je hotovo.
 - Podmínka je ověřitelná a má limit: počty, výsledek příkazu, `"ok":true` od API, „nejvýš 5 tahů“. Ne „dokud to není důkladné“ (bez limitu hrozí zacyklení a útrata).
-- Funguje v Local vlákně; v Loopu nefunguje (viz níže), v Cloud vlákně neověřeno.
+- `/goal` funguje v Local vlákně; v Cloud vlákně neověřeno.
 - **V Loopu `/goal` nepoužívej (2026-12-04, Brixyy/asistent#465):** celý text za `/goal` je podmínka s limitem 4 000 znaků a Cloudroom k promptu loopu připojí vlastní text (historii běhů, pokyny k hlášení, instrukce), takže se to nevejde ani s krátkým promptem (zkouška newsletteru 4. 12.: 5 486 znaků). V Loopu napiš do promptu seznam „HOTOVO KDYŽ“, který má agent před závěrem sám projít; dlouhý postup dej do souboru v repozitáři.
 - Rutina, která má víc kroků a dřív skončila předčasně, dostane do promptu seznam „HOTOVO KDYŽ“ (ne `/goal`); ostatním netřeba.
