@@ -22,8 +22,8 @@ Každou založenou, změněnou nebo smazanou rutinu zapiš do rejstříku `portf
 - Ráno přijde jedno shrnutí (notifikace); selhání se hlásí hned. Když není co dělat, běh skončí bez hlášení.
 
 ## Dotažení do konce: `/goal` (ověřeno 2026-12-03, Brixyy/asistent#452)
-- Dlouhá rutina nebo zadání s ověřitelným koncem (víc kroků, push, odeslání zprávy) začne řádkem `/goal <podmínka>`. Po každém tahu malý nezávislý model podmínku zkontroluje a vrátí agenta do práce, dokud neplatí nebo nedojde limit tahů. Agent tak nemůže skončit dřív, než je hotovo.
+- Dlouhé ruční zadání ve vlákně s ověřitelným koncem (víc kroků, push, odeslání zprávy) začne řádkem `/goal <podmínka>`. V rutině (Loopu) ne, viz níže. Po každém tahu malý nezávislý model podmínku zkontroluje a vrátí agenta do práce, dokud neplatí nebo nedojde limit tahů. Agent tak nemůže skončit dřív, než je hotovo.
 - Podmínka je ověřitelná a má limit: počty, výsledek příkazu, `"ok":true` od API, „nejvýš 5 tahů“. Ne „dokud to není důkladné“ (bez limitu hrozí zacyklení a útrata).
-- Zkouška 2026-12-03: pod-vlákno Claude Code v Cloudroomu dostalo `/goal` (soubor má mít tři řádky, první tah schválně napsal jen jeden), po prvním tahu pokračovalo samo a splnilo ho ve 2 tazích z 4. Funguje v Local vlákně; v Loopu nefunguje (viz níže), v Cloud vlákně neověřeno.
+- Funguje v Local vlákně; v Loopu nefunguje (viz níže), v Cloud vlákně neověřeno.
 - **V Loopu `/goal` nepoužívej (2026-12-04, Brixyy/asistent#465):** celý text za `/goal` je podmínka s limitem 4 000 znaků a Cloudroom k promptu loopu připojí vlastní text (historii běhů, pokyny k hlášení, instrukce), takže se to nevejde ani s krátkým promptem (zkouška newsletteru 4. 12.: 5 486 znaků). V Loopu napiš do promptu seznam „HOTOVO KDYŽ“, který má agent před závěrem sám projít; dlouhý postup dej do souboru v repozitáři. `/goal` je jen pro ruční zadání ve vlákně.
-- Při zakládání nebo úpravě rutiny `/goal` zvaž u té, která má víc kroků a dřív skončila předčasně; ostatním netřeba.
+- Rutina, která má víc kroků a dřív skončila předčasně, dostane do promptu seznam „HOTOVO KDYŽ“ (ne `/goal`); ostatním netřeba.
