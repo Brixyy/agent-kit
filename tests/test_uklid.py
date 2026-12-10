@@ -16,8 +16,6 @@ sys.stdout.reconfigure(encoding="utf-8")
 KOREN = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, os.path.join(KOREN, "scripts"))
 import uklid  # noqa: E402
-# Háčky s rozbitým vstupem zapisují chybu do logu: v testech do dočasného, ne do ~/.agents/logs/hooky.log.
-os.environ["AGENT_KIT_LOG"] = os.path.join(tempfile.mkdtemp(prefix="hooky-log-"), "hooky.log")
 
 chyby = 0
 
