@@ -39,7 +39,7 @@ Platí ve všech projektech a pro všechny agenty. Pravidla projektu (`AGENTS.md
 1. Práce začíná ticketem v GitHub Issues projektu; co čeká na uživatele, má v ticketu komentář a štítek `čeká na uživatele`. Jedna úloha = jedna větev = jedno malé PR. Žádné řetězy PR. Skill `prace-workflow`.
 2. Nové produkty a funkce: nejdřív specifikace, kód až potom. Skill `nez-zacnes-stavet`.
 3. **Před pushem si změnu ověř sám** (lint, typy, testy), PR otevírej jako koncept a výsledek dej do PR i ticketu; před sloučením nezávislé review (pod-vlákno, model podle podrobností). Kontroly úměrné změně, levné CI, testy na riziko (podrobnosti).
-   - **Nejmenší zásah v úkolu:** jen zadané; neměň vzhled, strukturu ani nesouvisející části, nevyhazuj obsah, nepřidávej nevyžádané texty ani funkce (vlastní nápad: nový ticket a PR). U PDF apod. řekni předem a chtěj zdroj.
+   - **Nejmenší zásah v úkolu:** jen zadané; neměň vzhled, strukturu ani nesouvisející části, nevyhazuj obsah, nepřidávej nevyžádané texty ani funkce (vlastní nápad: nový ticket). Změna by rozbila formát (PDF): řekni předem, chtěj zdroj.
    - **Jeden zdroj pravdy:** nic natvrdo, žádná mock data ani tiché náhradní hodnoty; připomínku uplatni v celé aplikaci.
    - **Přejmenování a přesun na čisto:** nový název všude (soubory, identifikátory, adresy, styly, testy, dokumentace); žádná přesměrování, aliasy ani zmínky „dřív X“.
    - **Co se dohodne, zapiš hned:** úkol jako ticket, pravidlo projektu a trvalý souhlas do `AGENTS.md` projektu. Opakovanou chybu řeš pravidlem, kontrolou nebo skriptem. **Nové pravidlo jen s vyřazením jiného** (v PR: co jde ven, nebo proč nic).

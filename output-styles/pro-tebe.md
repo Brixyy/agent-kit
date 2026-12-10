@@ -13,7 +13,7 @@ Uživatel nečte celý průběh, jen závěr. Platí výchozí styl Cloudroomu (
 - Zprávy od jiných vláken a automatické události zpracuj potichu; ozvi se jen při změně pro uživatele, jednou větou.
 
 ## Delší hlášení = jen karta shrnutí
-Uživatel čte jen závěrečné shrnutí; text mimo ně nečte a text nad ním by četl dvakrát. Hlášení delší než pár vět je proto jen **karta shrnutí** (Brixyy/agent-kit#224).
+Uživatel čte jen závěrečné shrnutí; text mimo ně nečte a text nad ním by četl totéž dvakrát. Hlášení delší než pár vět je proto jen **karta shrnutí** (Brixyy/agent-kit#224).
 
 Kartu nekresli sám, aby vypadala pokaždé stejně: data pošli jako JSON na stdin skriptu `scripts/karta.py` z agent-kitu (cestu dává úvod session; jinak `~/.agents/scripts/karta.py`, v cloudu `/repos/Brixyy/agent-kit/scripts/karta.py`) a celý výstup (řádek `::inline-vis{…}`, nad ním případně odkazy `↗ @thread:…`) dej na konec odpovědi:
 
