@@ -14,13 +14,17 @@ posuzuje se jako větev bez PR (nové commity PR neobnoví, obsah nemusí být v
 Návratový kód: 0 hotovo, 2 chyba API nebo špatné argumenty (výsledek je pak neúplný).
 Pravidlo: global/podrobnosti/uklid.md (Pracovní složky a větve), Brixyy/agent-kit#134, #186.
 """
+import functools
 import json
+import os
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
-UCET = "Brixyy"
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks"))
+from spolecne import ucet  # noqa: E402
+
 BEZ_PR_DNI = 30
 NA_STRANKU = 100
 
@@ -31,6 +35,16 @@ class ChybaApi(Exception):
 
 class Nenalezeno(ChybaApi):
     pass
+
+
+@functools.cache
+def _ucet():
+    """Účet GitHubu ($AGENT_KIT_UCET, jinak přihlášený gh); natvrdo se nebere (audit Brixyy/agent-kit#275, krok 21)."""
+    u = ucet()
+    if not u:
+        print("Účet GitHubu nejde zjistit: přihlas gh (gh auth login), nebo nastav AGENT_KIT_UCET.", file=sys.stderr)
+        sys.exit(2)  # 2 = chyba (1 je u --kontrola nález)
+    return u
 
 
 def gh(*args):
@@ -181,7 +195,7 @@ def tabulka(repo, radky, provest):
 def main(argv):
     provest = "--provest" in argv
     neznamy = [a for a in argv if a.startswith("-") and a != "--provest"]
-    repa = [a if "/" in a else f"{UCET}/{a}" for a in argv if not a.startswith("-")]
+    repa = [a if "/" in a else f"{_ucet()}/{a}" for a in argv if not a.startswith("-")]
     if neznamy or not repa:
         print(__doc__, file=sys.stderr)
         return 2

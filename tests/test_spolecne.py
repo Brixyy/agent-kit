@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 sys.stdout.reconfigure(encoding="utf-8")
 HOOKS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hooks")
@@ -91,6 +92,22 @@ zapis(" pro_tebe: JSONDecodeError" in beh("pro_tebe", vstup), "pro_tebe: neplatn
 # 7. $AGENT_KIT_LOG přesměruje log (testy háčků ho používají, ať nepíšou do skutečného logu).
 jiny = os.path.join(DOMOV, "jiny", "hooky.log")
 zapis(" otazka: JSONDecodeError" in beh("otazka", "{x", log=jiny), "AGENT_KIT_LOG přesměruje log")
+
+# 8. Společné spouštění (krok 21): výstup, chyba, vypršení času se zabitím stromu, repozitář z origin, účet.
+zapis(spolecne.spust([sys.executable, "-I", "-c", "print('ahoj')"], 10).strip() == "ahoj", "spust: výstup")
+zapis(spolecne.spust([sys.executable, "-I", "-c", "import sys; sys.exit(3)"], 10) is None, "spust: chybový kód → None")
+zapis(spolecne.spust(["neexistujici-program-xyz"], 5) is None, "spust: chybějící program → None")
+zacatek = time.time()
+vysledek = spolecne.spust([sys.executable, "-I", "-c", "import time; time.sleep(30)"], 0.5)
+zapis(vysledek is None and time.time() - zacatek < 10, f"spust: vypršení času ({time.time() - zacatek:.1f} s)")
+for adresa, ocekavano in [("https://github.com/Brixyy/agent-kit.git\n", ("Brixyy/agent-kit", None)),
+                          ("git@github.com:Brixyy/asistent.git", ("Brixyy/asistent", None)),
+                          ("https://gitlab.com/a/b.git", None), (None, None)]:
+    zapis(spolecne.repozitar("x", lambda prikaz, cwd, a=adresa: a, s_korenem=False) == ocekavano, f"repozitar: {adresa!r}")
+zapis(spolecne.repozitar("x", lambda prikaz, cwd: "C:/repo" if "rev-parse" in prikaz else "https://github.com/a/b")
+      == ("a/b", "C:/repo"), "repozitar: s kořenem")
+os.environ["AGENT_KIT_UCET"] = "nekdo"
+zapis(spolecne.ucet() == "nekdo", "ucet: z AGENT_KIT_UCET")
 
 shutil.rmtree(DOMOV, ignore_errors=True)
 print("Vše prošlo" if not chyby else f"Selhalo: {len(chyby)}")

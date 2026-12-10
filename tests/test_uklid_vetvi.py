@@ -3,6 +3,7 @@ import contextlib
 import io
 import json
 import os
+os.environ["AGENT_KIT_UCET"] = "Brixyy"  # účet se nebere natvrdo (krok 21); testy bez sítě
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
