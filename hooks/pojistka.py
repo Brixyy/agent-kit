@@ -496,7 +496,7 @@ RIZIKOVE_PRIKAZY = [
     (r"\bdocker\s+(volume\s+(rm|remove|prune)|system\s+prune\b[^\n;&|]*--volumes)\b", "smazání svazků dockeru"),
     # Místní mazání (audit Brixyy/agent-kit#275, nález 2): zahození neuložených a nesledovaných souborů.
     (r"\bgit\s+reset\b[^\n;&|]*\s--hard\b", "zahození neuložených změn (git reset --hard)"),
-    (r"\bgit\s+clean\b(?![^\n;&|]*\s(-[a-zA-Z]*n|--dry-run)\b)[^\n;&|]*\s(-[a-zA-Z]*f|--force)\b",
+    (r"\bgit\s+clean\b(?![^\n;&|]*\s(-[a-zA-Z]*n[a-zA-Z]*|--dry-run)\b)[^\n;&|]*\s(-[a-zA-Z]*f[a-zA-Z]*|--force)\b",
      "smazání nesledovaných souborů (git clean -f)"),
     # Sloučení přes administrátora obchází povinné kontroly (audit Brixyy/agent-kit#96).
     (r"\bgh\s+pr\s+merge\b[^\n;&|]*\s--admin\b", "sloučení PR mimo povinné kontroly (gh pr merge --admin)"),
@@ -1061,7 +1061,7 @@ CD_VOLANI = re.compile(r"(?:^|(?<=[;&|(\n{]))[ \t]*(?:cd|chdir|pushd|Set-Locatio
 GIT_PUSH = re.compile(
     r"(?<![\w./\\-])(?:[\"']?\S*[\\/])?git(?:\.exe)?[\"']?(?P<prep>(?:\s+(?:-C|-c|--git-dir|--work-tree|--namespace"
     r"|--super-prefix|--config-env|--attr-source)(?:\s+|=)" + HODNOTA + r"|\s+--?[\w-]+(?:=" + HODNOTA + r")?)*)"
-    r"\s+push(?=[\s;&|)<>]|$)",
+    r"\s+(?P<podprikaz>push|branch)(?=[\s;&|)<>]|$)",
     re.I,
 )
 PUSH_HODNOTA = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
@@ -1107,6 +1107,11 @@ def _pushe_textu(text):
             elif s == "-c" and i + 1 < len(prep) and PUSH_NASTAVENI.match(prep[i + 1][0]):
                 neznama = True
         args = _slova(text[m.end():_konec_prikazu(maskovany, m.end())])
+        if m.group("podprikaz").lower() == "branch":
+            vetve = _smazani_vetvi(args)
+            if vetve is not None:
+                vysledek.append({"vetve": vetve, "slozky": slozky, "neznama": neznama})
+            continue
         vzdaleny, refspecy, vse, tagy, i = None, [], False, False, 0
         while i < len(args):
             s, prom = args[i]
@@ -1141,9 +1146,29 @@ def _pushe_textu(text):
     return vysledek
 
 
+def _smazani_vetvi(args):
+    """Větve, které git branch smaže násilím (-D, -d -f, --delete --force), jako [(název, proměnná)], jinak None.
+    Smazání bez síly (-d) git sám odmítne u nesloučené větve; vzdálené sledovací větve (-r) jdou znovu stáhnout."""
+    smazat = sila = vzdalene = False
+    nazvy = []
+    for s, prom in args:
+        if s.startswith("--"):
+            smazat |= s == "--delete"
+            sila |= s == "--force"
+            vzdalene |= s == "--remotes"
+        elif s.startswith("-") and len(s) > 1:
+            smazat |= "d" in s or "D" in s
+            sila |= "D" in s or "f" in s
+            vzdalene |= "r" in s
+        else:
+            nazvy.append((s, prom))
+    return nazvy if smazat and sila and not vzdalene else None
+
+
 def pushe_k_overeni(prikaz):
-    """Pushe, jejichž cíl závisí na aktuální větvi (nebo hotový popis rizika); ověří je riziko_pushe."""
-    if not re.search(r"push", prikaz, re.I):
+    """Pushe, jejichž cíl závisí na aktuální větvi, a násilná smazání lokálních větví (nebo hotový popis rizika);
+    ověří je riziko_pushe ve složce příkazu."""
+    if not re.search(r"push|branch", prikaz, re.I):
         return []
     vnejsi = bez_heredocu(prikaz)
     pushe = _pushe_textu(vnejsi)
@@ -1170,20 +1195,57 @@ def _slozka(cesta, zaklad):
     return os.path.normpath(os.path.join(zaklad, cesta))
 
 
+def _vychozi_vetev(slozka, konec_casu):
+    vychozi = _git(slozka, "rev-parse", "--abbrev-ref", "origin/HEAD", cas=konec_casu - time.monotonic())
+    if vychozi and vychozi != "origin/HEAD":
+        return vychozi
+    for kandidat in ("origin/main", "origin/master", "main", "master"):
+        if _git(slozka, "rev-parse", "--verify", "--quiet", kandidat + "^{commit}", cas=konec_casu - time.monotonic()):
+            return kandidat
+    return None
+
+
+def riziko_smazani_vetvi(slozka, vetve, konec_casu):
+    """git branch -D smí bez potvrzení jen větev, jejíž obsah je ve výchozí větvi: sloučení do výchozí větve
+    nic nezmění (git merge-tree), i po squash sloučení. Tak to chce úklid (global/podrobnosti/uklid.md)."""
+    vychozi = _vychozi_vetev(slozka, konec_casu)
+    if vychozi is None:
+        return "smazání lokální větve (git branch -D), výchozí větev nejde zjistit"
+    strom = _git(slozka, "rev-parse", vychozi + "^{tree}", cas=konec_casu - time.monotonic())
+    for nazev, prom in vetve:
+        if prom:
+            return "smazání lokální větve z proměnné (nejde ověřit, že je sloučená)"
+        if nazev in HLAVNI_VETVE or nazev == vychozi.split("/")[-1]:
+            return f"smazání lokální větve {nazev} (výchozí větev)"
+        if time.monotonic() > konec_casu:
+            return "příliš mnoho větví ke smazání k ověření"
+        sloucena = _git(slozka, "merge-tree", "--write-tree", vychozi, nazev, cas=konec_casu - time.monotonic())
+        if not strom or not sloucena or sloucena.splitlines()[0] != strom:
+            return f"smazání lokální větve {nazev}, jejíž obsah není ve výchozí větvi {vychozi} (git branch -D)"
+    return None
+
+
 def riziko_pushe(pushe, cwd):
-    """Popis rizika pro push, který jde do aktuální větve, když je jí main/master, nebo None.
-    Každá složka se ověří jednou; ověřování má strop CAS_PUSHU_S, aby hook stihl svůj limit (review #131)."""
+    """Popis rizika pro push, který jde do aktuální větve, když je jí main/master, a pro násilné smazání
+    nesloučené lokální větve, nebo None. Každá složka se ověří jednou; ověřování má strop CAS_PUSHU_S,
+    aby hook stihl svůj limit (review #131)."""
     konec_casu, overene = time.monotonic() + CAS_PUSHU_S, set()
     for p in pushe:
         if p.get("popis"):
             return p["popis"]
+        akce = "smazání větve" if "vetve" in p else "push bez cílové větve"
         if p.get("neznama"):
-            return "push bez cílové větve se složkou nebo cílem z prostředí (nejde ověřit aktuální větev)"
+            return f"{akce} se složkou nebo cílem z prostředí (nejde ověřit větev)"
         slozka = cwd
         for cesta, prom in p.get("slozky", []):
             if prom or cesta == "-":
-                return "push bez cílové větve ze složky, kterou nejde zjistit (proměnná, cd -)"
+                return f"{akce} ze složky, kterou nejde zjistit (proměnná, cd -)"
             slozka = _slozka(cesta, slozka)
+        if "vetve" in p:
+            popis = riziko_smazani_vetvi(slozka, p["vetve"], konec_casu)
+            if popis:
+                return popis
+            continue
         if (slozka, p.get("vychozi")) in overene:
             continue
         if time.monotonic() > konec_casu:
