@@ -1,7 +1,7 @@
 """Nainstaluje agent-kit na tento počítač pro agenty mimo Claude Code (Antigravity, Cursor, Pi a další).
 
 Použití (z kořene agent-kitu): python -I scripts/install.py [--bez-pojistky]
-Pouští se po sloučení PR, které mění global/, skills/, hooks/pojistka.py, scripts/uklid.py nebo scripts/uklid_lokalni.py:
+Pouští se po sloučení PR, které mění global/, skills/, hooks/pojistka.py, scripts/karta.py, scripts/uklid.py nebo scripts/uklid_lokalni.py:
 kopie se sama neobnovuje.
 - globální pravidla  global/AGENTS.md a složka global/podrobnosti/ → ~/.agents/
 - skills             skills/*         → ~/.agents/skills/ (sdílené umístění pro ostatní agenty);

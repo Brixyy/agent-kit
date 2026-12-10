@@ -223,7 +223,7 @@
       "vyska": 560,
       "uvod": "Audit se dívá na projekt z gruntu, jako by ho přinesl cizí zákazník. Jen čte; nálezy zapíše jako úkoly a co opravit, vybereš ty.",
       "bloky": [
-        {"id": "loop", "x": 30, "y": 180, "w": 150, "h": 90, "druh": "side", "nazev": "Loop auditu", "popis": "1. a 15. v měsíci", "skill": "Cloudroom"},
+        {"id": "loop", "x": 30, "y": 180, "w": 150, "h": 90, "druh": "side", "nazev": "Loop auditu", "popis": "podle rizika projektu", "skill": "Cloudroom"},
         {"id": "ty", "x": 30, "y": 310, "w": 150, "h": 64, "druh": "pill you", "nazev": "Ty", "popis": "„udělej audit“"},
         {"id": "auditor", "x": 240, "y": 60, "w": 420, "h": 380, "druh": "box"},
         {"id": "lead", "x": 262, "y": 90, "w": 376, "h": 84, "druh": "lead", "nazev": "Audit z gruntu", "popis": "jako by projekt přinesl cizí zákazník", "skill": "audit"},
@@ -257,7 +257,7 @@
         [930, 255]
       ],
       "info": {
-        "lead": {"nazev": "Audit z gruntu", "co": "Nezávislý pohled na celý projekt: směr, kód, testy, bezpečnost, provoz, data, UI a proces.", "kdo": "skill audit", "kdy": "1. a 15. v měsíci, nebo na tvoje přání", "dostane": "Projekt", "vrati": "Nálezy jako úkoly", "kazi": "Rovnou opravuje, místo aby jen četl."},
+        "lead": {"nazev": "Audit z gruntu", "co": "Nezávislý pohled na celý projekt: směr, kód, testy, bezpečnost, provoz, data, UI a proces.", "kdo": "skill audit", "kdy": "podle rizika projektu, nebo na tvoje přání", "dostane": "Projekt", "vrati": "Nálezy jako úkoly", "kazi": "Rovnou opravuje, místo aby jen četl."},
         "vyber": {"nazev": "Vybereš", "co": "Z nálezů vybereš, co se opraví a kdy.", "kdo": "Ty", "kdy": "po auditu", "dostane": "Seznam nálezů", "vrati": "Pořadí oprav", "kazi": "Nálezy zapadnou bez rozhodnutí."}
       },
       "blokKroku": {}

@@ -8,11 +8,11 @@ user-invocable: false
 
 Obecný postup pro všechny projekty. **Projektová část je v `AUDIT.md` v kořeni projektu** (kam ukládat zprávu, přístup k produkci, otázky a měřítka projektu); má přednost před tímto skillem, stejně jako `AGENTS.md` projektu a globální pravidla. Když `AUDIT.md` chybí: s uživatelem ho založ podle šablony níže v malém PR; při běhu Loopem bez uživatele ho nezakládej, audituj podle tohoto skillu a návrh `AUDIT.md` dej do zprávy.
 
-Audit odpovídá na tři otázky: **Míří aplikace tam, kam má? Funguje opravdu, nebo jen vypadá, že funguje? Kde je nejvíc rizika a co s tím?** Obsahová kontrola sama nestačí: audit vždy zahrne i kód, testy, bezpečnost a provoz.
+Audit odpovídá na tři otázky: **Míří aplikace tam, kam má? Funguje opravdu, nebo jen vypadá, že funguje? Kde je nejvíc rizika a co s tím?** Obsahová kontrola sama nestačí: audit vždy zahrne i kód, testy (v auditu z rutiny jen čtením), bezpečnost a provoz.
 
 ## Kdy a v jakém rozsahu
-- **Kadence podle rizika projektu:** každý projekt má vlastní Loop „Audit – celý projekt“ (`room-cli loop`), který audit spustí jen tehdy, když od posledního souhrnu přibyly commity; zakládá a spravuje ho hlavní vlákno asistenta (`Brixyy/asistent`), termíny jsou v jeho rejstříku `portfolio/RUTINY.md`. Mimořádně na požádání. Oblasti, na které prostředí Loopu nestačí (prohlížeč, přihlášení do produkce), dá do zprávy jako „neověřeno“.
-- **Rozsah úměrný projektu:** malé repo bez produkce dostane lehký audit (oblasti 1, 3, 4, 5, 9, 10), ostatní plný. Rozsah může určit `AUDIT.md`.
+- **Kadence podle rizika projektu:** každý projekt má vlastní Loop „Audit – celý projekt“ (`room-cli loop`), který audit spustí jen tehdy, když od posledního souhrnu přibyly commity; zakládá a spravuje ho hlavní vlákno asistenta (`Brixyy/asistent`), termíny jsou v jeho exportu `portfolio/loops.json`. Mimořádně na požádání. Oblasti, na které prostředí Loopu nestačí (prohlížeč, přihlášení do produkce), dá do zprávy jako „neověřeno“.
+- **Rozsah úměrný projektu:** malé repo bez produkce dostane lehký audit (oblasti 1, 3, 4, 5, 9, 10; v auditu z rutiny bez oblasti 4), ostatní plný. Rozsah může určit `AUDIT.md`.
 
 ## Pravidla
 - **Audit jen čte** (globální pravidla, Autonomie: audity a průzkumy jen čtou). Nic neopravuje, nenasazuje, nemigruje, nemění data ani nastavení. Produkční databáze jen čtením podle `podrobnosti/pojistka-a-tajemstvi.md` (Čtení produkční databáze bez ptaní): `SELECT` účtem jen pro čtení (s vlastní funkcí v `BEGIN READ ONLY; …; COMMIT`). Výstupem jsou zpráva, souhrnné issue a issues nálezů, nic jiného.
@@ -20,7 +20,7 @@ Audit odpovídá na tři otázky: **Míří aplikace tam, kam má? Funguje oprav
 - **Důkaz u každého nálezu:** `soubor:řádek`, dotaz a jeho výsledek, příkaz a výstup nebo snímek. Bez důkazu je nález „neověřeno“ a nesmí mezi kritické.
 - **Pevný bod:** na začátku zapiš commit (`git rev-parse origin/<hlavní větev>`), datum a čas měření. Všechno se vztahuje k němu.
 - Snímek a čísla z produkce ber aktuálně, ne z paměti ani starších zpráv.
-- **Kontroly kódu** (instalace, lint, testy) pouštěj v pod-vlákně s `--new-environment worktree` na pevném commitu (`--base-branch <commit>`), ne v pracovním checkoutu; hotové vlákno archivuj, kopii smaže Cloudroom (`podrobnosti/uklid.md`).
+- **Kontroly kódu** (instalace, lint; testy a CI v auditu z rutiny nepouštěj, hlídá je rutina „Testy – cena a úplnost kontrol“) pouštěj v pod-vlákně s `--new-environment worktree` na pevném commitu (`--base-branch <commit>`), ne v pracovním checkoutu; hotové vlákno archivuj, kopii smaže Cloudroom (`podrobnosti/uklid.md`).
 - **Produkční UI jen procházej:** nemačkej nic, co odesílá, spouští nebo mění (formuláře, spuštění AI, exporty, nastavení). Stejný zákaz dej do zadání každého vlákna, které UI ověřuje.
 - **Tajemství:** `.env` ani podobné soubory neotvírej a negrepuj; stav přepínačů zjišťuj jen způsobem z `AUDIT.md`.
 
@@ -37,7 +37,7 @@ Audit odpovídá na tři otázky: **Míří aplikace tam, kam má? Funguje oprav
 | 1. Směr a zadání | Odpovídá postavené cíli a potvrzeným rozhodnutím? Co se postavilo navíc nebo mimo pořadí (rozlézání rozsahu)? Kde si odporují rozhodnutí, dokumentace a kód? Jak často se měnily zásadní věci a proč? |
 | 2. Výsledky | Plní aplikace svůj účel měřitelně? Které metriky z produkce to ukazují a jaký mají trend proti minulému auditu? Co je jen postavené, ale nic nedává? |
 | 3. Architektura a kód | Odpovídá struktura diagramům? Duplicity, **mrtvý kód** (nepoužívané soubory, exporty a závislosti; nástroj podle jazyka, např. `knip`, `vulture`, `deptry`), **pojmenování** (stejný pojem všude stejně, přejmenování na čisto bez aliasů), příliš velké soubory a funkce, místa s nejvíc změnami (`git log` za období), skryté závislosti, natvrdo zadané hodnoty, tiché náhradní hodnoty, polykání chyb. Co by zkušený vývojář přepsal jako první? |
-| 4. Testy a CI | Pokrývají testy kritické cesty (peníze, výpočty, data, přihlášení)? Co testy neověří, i když jsou zelené? Nestabilní testy, doba běhu CI, přeskočené kontroly, lint a typy. **Hygiena testů** podle pravidla „Jak psát testy“ (agent-kit, `podrobnosti/ci-a-testy.md`): testy, které se 90 dní nezměnily ani nepadly a zdvojují jiné; testy pojmenované podle úkolu (`test_r209.py`); nejpomalejší testy a jejich podíl na čase CI; poměr testů ke kódu a jeho trend. Repo s nejdražším CI nebo pomalou sadou → doporuč revizi skillem `revize-testu`. |
+| 4. Testy a CI | V auditu z rutiny testy nepouštěj, jen čti a odkaž na rutinu „Testy – cena a úplnost kontrol“. Pokrývají testy kritické cesty (peníze, výpočty, data, přihlášení)? Co testy neověří, i když jsou zelené? Nestabilní testy, doba běhu CI, přeskočené kontroly, lint a typy. **Hygiena testů** podle pravidla „Jak psát testy“ (agent-kit, `podrobnosti/ci-a-testy.md`): testy, které se 90 dní nezměnily ani nepadly a zdvojují jiné; testy pojmenované podle úkolu (`test_r209.py`); nejpomalejší testy a jejich podíl na čase CI; poměr testů ke kódu a jeho trend. Repo s nejdražším CI nebo pomalou sadou → doporuč revizi skillem `revize-testu`. |
 | 5. Bezpečnost a závislosti | Tajemství v repozitáři a historii, přihlášení a oprávnění, vstupy z internetu, otevřené porty, závislosti se známými zranitelnostmi (`npm audit`, `pip-audit` apod.) i zastaralé závislosti, zálohy a obnova, kdo může co spustit. |
 | 6. Provoz | Chyby a výpadky v logu za období, hlídání a upozornění (hlídá se skutečná práce, nebo jen že proces běží?), disk, paměť, výkon, plánované úlohy a Loops. |
 | 7. Data | Správnost klíčových výpočtů (kontrolní vzorek přepočtem), úplnost a čerstvost zdrojů dat, konzistence mezi tabulkami, migrace. |
@@ -75,8 +75,8 @@ Závažnost: **kritická** (ohrožuje data, peníze, bezpečnost nebo cíl teď)
 Projektová část skillu `audit` (agent-kit). Pravidla projektu jsou v `AGENTS.md`.
 
 ## Kdy a kam
-- Kdy: Loop „Audit – celý projekt“, termín v rejstříku `portfolio/RUTINY.md` (Brixyy/asistent); mimořádně na požádání
-- Rozsah: <plný / lehký (oblasti 1, 3, 4, 5, 9, 10)>
+- Kdy: Loop „Audit – celý projekt“, termín v exportu `portfolio/loops.json` (Brixyy/asistent); mimořádně na požádání
+- Rozsah: <plný / lehký (oblasti 1, 3, 4, 5, 9, 10; z rutiny bez 4)>
 - Zpráva: <složka nebo místo, mimo git>; souhrnné issue „Audit projektu RRRR-MM-DD“ se štítkem `audit-projektu` v <repo>
 - Předchozí audit: <jak ho najít>
 - Upozornění uživateli při běhu Loopem: <kanál a příkaz>
