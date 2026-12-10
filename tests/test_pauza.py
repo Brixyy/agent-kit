@@ -73,6 +73,7 @@ pripady = [
     ("zapni: sobě, archivovaným a běžným vláknům nepíše", pocet == 2 and chyby == 0),
     ("zapni: zpráva řadí do fronty", all("queue" in v for v in volani if v[2] == "tell")),
     ("zpráva: konec a zákaz nové práce", "11. 12. 08:00" in zprava and "Nezačínej" in zprava),
+    ("zpráva: otázky k rozběhnuté práci hned", "hned, ne ráno" in zprava),
     ("zpráva: pauzu ruší jen výslovný pokyn", "konec pauzy" in zprava and "další zprávy" not in zprava),
     ("zapni: dočasná zpráva smazaná", not os.path.exists(volani[1][5])),
     ("zapni: neodeslané zprávy spočítá", chyby_spatne == 2),
