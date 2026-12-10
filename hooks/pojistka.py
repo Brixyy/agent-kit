@@ -35,7 +35,7 @@ import time
 # Společný modul háčků (hooks/spolecne.py; install.py ho kopíruje vedle pojistky do ~/.agents/hooks).
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
-    from spolecne import program_room_cli, zabij_strom  # noqa: E402
+    from spolecne import program_room_cli, spust, zabij_strom  # noqa: E402
     CHYBA_MODULU = None
 except ImportError as _chyba:  # chybějící kopie v ~/.agents/hooks: main akci zakáže, nespadne
     CHYBA_MODULU = f"{type(_chyba).__name__}: {_chyba}"
@@ -1375,11 +1375,8 @@ def pushe_k_overeni(prikaz):
 
 
 def _git(slozka, *args, cas=1.0):
-    try:
-        v = subprocess.run(["git", "-C", slozka, *args], capture_output=True, text=True, timeout=max(0.1, cas))
-    except (OSError, subprocess.SubprocessError):
-        return None
-    return v.stdout.strip() if v.returncode == 0 else None
+    v = spust(["git", "-C", slozka, *args], max(0.1, cas))
+    return v.strip() if v is not None else None
 
 
 def _slozka(cesta, zaklad):
