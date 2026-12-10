@@ -565,6 +565,34 @@ PRIPADY = [
 
 
 # Push bez cílové větve jde do aktuální větve (Brixyy/agent-kit#123): (příkaz, složka, očekávání).
+# Další zápisy do produkce (audit Brixyy/agent-kit#275, nález 3): viditelnost repa a HTTP do API Supabase, Vercelu
+# a Railway. Čtení (GET) a GraphQL dotaz Railway bez mutation projdou.
+SUPA_API = "https://api.supabase.com/v1/projects/abc/database/query"
+PRIPADY += [(p, "deny") for p in (
+    "gh repo edit --visibility public", "gh repo edit Brixyy/x --visibility public --accept-visibility-change-consequences",
+    f"curl -X POST {SUPA_API} -H 'Authorization: Bearer $T' -d '{{\"query\": \"select 1\"}}'",
+    f"curl {SUPA_API} --data @dotaz.json", f"curl -s {SUPA_API} --json '{{}}'", f"curl -XPOST {SUPA_API}",
+    f"curl --request=PATCH https://api.supabase.com/v1/projects/abc/config/auth",
+    "curl -X PATCH https://abc.supabase.co/rest/v1/users?id=eq.1 -d '{\"a\":1}'",
+    "curl https://abc.supabase.co/rest/v1/users -d '{\"a\":1}'",
+    "curl -X DELETE https://api.vercel.com/v9/projects/x", "curl https://api.vercel.com/v10/projects/x/env -d '{}'",
+    "curl -H \"Authorization: Bearer $V\" -X POST https://api.vercel.com/v13/deployments --data-binary @d.json",
+    "wget --post-data='a=1' https://api.vercel.com/v1/x",
+    "curl https://backboard.railway.app/graphql/v2 -d '{\"query\": \"mutation { serviceDelete(id: \\\"x\\\") }\"}'",
+    "curl https://backboard.railway.com/graphql/v2 -d @dotaz.json", "curl https://backboard.railway.com/graphql/v2 -d \"$Q\"",
+    "Invoke-RestMethod -Method Post -Uri https://api.vercel.com/v1/x -Body $b",
+    "irm https://api.supabase.com/v1/projects/abc/database/query -Method POST -Body '{}'",
+    "iwr -Uri https://api.vercel.com/v1/x -Body '{}'",
+    f"bash -c 'curl -X POST {SUPA_API}'")]
+PRIPADY += [(p, "PROJDE") for p in (
+    "gh repo edit --description x", "gh repo view --json visibility",
+    f"curl {SUPA_API}", "curl -s https://api.vercel.com/v9/projects -H \"Authorization: Bearer $V\"",
+    "curl -G https://abc.supabase.co/rest/v1/users -d select=id", "curl -X GET https://api.vercel.com/v9/projects",
+    "curl https://backboard.railway.com/graphql/v2 -d '{\"query\": \"query { me { id } }\"}'",
+    "curl -x http://proxy:8080 https://api.vercel.com/v9/projects", "curl -d a=1 https://example.com/api",
+    "Invoke-RestMethod -Uri https://api.vercel.com/v9/projects -Headers $h",
+    'git commit -m "curl -X POST https://api.vercel.com/v1/x"')]
+
 PUSH_PRIPADY = [
     *[(p, MAIN, "deny") for p in (
         "git push", "git push -u origin HEAD", "git push origin", "git push origin HEAD", "git push --force-with-lease",
@@ -671,6 +699,12 @@ SQL = SUPA_MCP + "execute_sql"
 MCP_PRIPADY = [
     ("mcp__scheduled-tasks__delete_scheduled_task", {}, "PROJDE"),
     ("mcp__x__delete_branch", {}, "deny"),
+    # Zápis souborů přes MCP GitHubu do main/master nebo bez větve (audit Brixyy/agent-kit#275, nález 3).
+    *[(n, v, "deny") for n in ("mcp__github__push_files", "mcp__github__create_or_update_file",
+                               "mcp__plugin_github_github__push_files", "mcp__gitlab__create_or_update_file")
+      for v in ({"branch": "main"}, {"branch": "master"}, {"branch": "refs/heads/main"}, {})],
+    *[(n, {"branch": "feat/x"}, "PROJDE") for n in ("mcp__github__push_files", "mcp__github__create_or_update_file")],
+    ("mcp__github__merge_pull_request", {"pullNumber": 5, "merge_method": "squash"}, "PROJDE"),
     *[(RAILWAY_MCP + n, {}, "deny") for n in (
         "delete-volume", "delete-service", "set-variables", "redeploy", "accept-deploy", "update-service",
         "create-deployment", "get-bucket-credentials", "railway-agent", "restart-service", "Delete-Volume")],
