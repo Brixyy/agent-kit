@@ -25,6 +25,8 @@ import re
 import subprocess
 import sys
 import time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from spolecne import zapis_chybu  # noqa: E402
 
 STROP = 3.0  # s, celý hook; start session se nesmí zdržet
 PLATNOST = 600  # s, mezipaměť výsledku na repozitář
@@ -179,6 +181,6 @@ if __name__ == "__main__":
         vysledek = zpracuj(json.load(sys.stdin))
         if vysledek:
             print(json.dumps(vysledek, ensure_ascii=False))
-    except Exception:
-        pass
+    except Exception as chyba:
+        zapis_chybu("hlavni_vetev", chyba)
     sys.exit(0)

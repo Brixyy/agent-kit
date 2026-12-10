@@ -19,6 +19,8 @@ import json
 import os
 import re
 import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from spolecne import zapis_chybu  # noqa: E402
 
 # Řádek jen s odkazem na soubor nebo složku (`📄 [název](<C:/…>)`, i v odrážce) se do textu nad kartou nepočítá:
 # odkazy musí být v poslední zprávě, jinak je Cloudroom sbalí a nejdou kliknout (uživatel 5. 12. 2026).
@@ -87,7 +89,10 @@ def aktivni_styl(cwd):
         try:
             with open(cesta, encoding="utf-8") as f:
                 hodnota = json.load(f).get("outputStyle")
-        except Exception:
+        except OSError:
+            continue  # soubor nastavení nemusí existovat
+        except (ValueError, AttributeError) as chyba:
+            zapis_chybu("pro_tebe", chyba)
             continue
         if hodnota:
             return hodnota
@@ -218,6 +223,6 @@ if __name__ == "__main__":
         vysledek = rozhodni(vstup, aktivni_styl(vstup.get("cwd")))
         if vysledek:
             print(json.dumps(vysledek, ensure_ascii=False))
-    except Exception:
-        pass
+    except Exception as chyba:
+        zapis_chybu("pro_tebe", chyba)
     sys.exit(0)

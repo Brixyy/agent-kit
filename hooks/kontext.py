@@ -9,6 +9,8 @@ Velikost a připomínku hlídá tests/test_kontext.py.
 import json
 import os
 import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from spolecne import zapis_chybu  # noqa: E402
 
 GLOBAL = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "global"))
 
@@ -25,7 +27,8 @@ def zdroj():
         if sys.stdin is None or sys.stdin.isatty():  # ruční spuštění v terminálu: nečekat na vstup
             return None
         return json.loads(sys.stdin.read() or "{}").get("source")
-    except Exception:
+    except Exception as chyba:
+        zapis_chybu("kontext", chyba)
         return None
 
 

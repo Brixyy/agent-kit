@@ -18,6 +18,8 @@ import os
 import re
 import sys
 import time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from spolecne import zapis_chybu  # noqa: E402
 
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VERZE = re.compile(r"^\d+(\.\d+)*$")
@@ -134,6 +136,6 @@ if __name__ == "__main__":
         vysledek = zpracuj(json.load(sys.stdin))
         if vysledek:
             print(json.dumps(vysledek, ensure_ascii=False))
-    except Exception:
-        pass
+    except Exception as chyba:
+        zapis_chybu("verze", chyba)
     sys.exit(0)
