@@ -21,8 +21,8 @@ import sys
 
 PLUGIN = ".claude-plugin/plugin.json"
 # Co Claude Code z pluginu používá: pravidla, hooky, skills, styl odpovědí, manifest
-# a skript, který spouští hook úklidu.
-OBSAH = ("global/", "hooks/", "skills/", "output-styles/", ".claude-plugin/", "scripts/uklid.py")
+# a soubory, které čtou hooky: skript úklidu a instrukce Cloudroomu (záložní kopie pro hooks/instrukce.py, review #310).
+OBSAH = ("global/", "hooks/", "skills/", "output-styles/", ".claude-plugin/", "scripts/uklid.py", "cloudroom/instrukce.md")
 
 
 def klic(verze):
