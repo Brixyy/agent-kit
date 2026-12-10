@@ -5,7 +5,8 @@ Akci pustí jen tehdy, když existuje čerstvé potvrzení ~/.agents/potvrzeno.t
 výslovně schválil v chatu. Dva druhy:
 - jednorázové (bez řádků „krok:“): pustí jednu akci a smaže se;
 - dávka (řádky „krok: <text>“): 15 minut pustí každou akci, jejíž příkaz nebo volání
-  nástroje obsahuje text některého kroku; jiná riziková akce se zastaví.
+  nástroje obsahuje text některého kroku jako celá slova; jiná riziková akce se zastaví. Krok musí být
+  konkrétní: víc slov, nebo jedno slovo s cestou či názvem nástroje (ne jen „git“, audit Brixyy/agent-kit#275).
 Potvrzení chce i vypnutí vlastních kontrol: úprava pojistky a hooků, hooky v nastavení
 agenta, vypnutí nebo smazání GitHub workflow (Brixyy/asistent#105).
 Stejně pro nástroj Edit/Write i pro zápis z terminálu (přesměrování, sed -i, cp, Set-Content, python -c,
@@ -1468,8 +1469,17 @@ def jednotne(text):
     return re.sub(r"\s+", " ", text).strip().lower()
 
 
+def konkretni_krok(krok):
+    """Krok dávky: víc slov, nebo jedno slovo s cestou či názvem nástroje (execute_sql, hooks/pojistka.py).
+    Samotný název programu (git, gh, vercel.cmd) by pustil cokoli s tím slovem (audit Brixyy/agent-kit#275)."""
+    if len(krok.split()) > 1:
+        return True
+    return len(krok) >= 8 and bool(re.search(r"[_/\\]|\.(?!(exe|cmd|ps1)$)\w", krok, re.I))
+
+
 def potvrzeno_davkou(akce):
-    """Dávka: platí 15 minut na všechny vyjmenované kroky, nespotřebuje se."""
+    """Dávka: platí 15 minut na všechny vyjmenované kroky, nespotřebuje se. Soubor jen s nekonkrétními kroky
+    neplatí ani jako jednorázové potvrzení (False)."""
     kroky = kroky_davky()
     if not kroky:
         return None
@@ -1480,7 +1490,8 @@ def potvrzeno_davkou(akce):
     except OSError:
         return False
     akce = jednotne(akce)
-    return any(jednotne(k) in akce for k in kroky)
+    # Celá slova: „krok: git push“ nepustí „legit pushover“.
+    return any(re.search(r"(?<!\w)" + re.escape(jednotne(k)) + r"(?!\w)", akce) for k in kroky if konkretni_krok(k))
 
 
 def potvrzeno(tool_use_id):
@@ -1658,7 +1669,8 @@ def posud(data):
         f"Pojistka: {popis}. Tohle je nevratná nebo produkční akce. Nejdřív se zeptej uživatele v chatu "
         f"a řekni mu přesně, co se stane. Teprve po jeho výslovném souhlasu vytvoř soubor {POTVRZENI} "
         f"a akci zopakuj (potvrzení platí 15 minut a jednou). U schválené dávky více kroků zapiš do souboru "
-        f"pro každý krok řádek „krok: <text, který je v příkazu>“ — pak platí 15 minut na všechny tyto kroky."
+        f"pro každý krok řádek „krok: <text, který je v příkazu>“ (konkrétně, víc než název programu) — pak platí "
+        f"15 minut na všechny tyto kroky."
     ))
 
 
