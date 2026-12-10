@@ -1431,6 +1431,14 @@ for prikaz, ocekavano in [("room-cli loop delete cl_hotovy --yes", "PROJDE"),
     zapis(skutecne == ocekavano, skutecne.ljust(7) + prikaz + " (bez ROOM_PROJECT_ID)")
 print(f"rozbor v jednom procesu: {time.time() - zacatek:.1f} s")
 
+# Konkrétní krok dávky (audit Brixyy/agent-kit#275, krok 18).
+for krok, ocekavano in [("execute_sql", True), ("agent-kit/hooks/pojistka.py", True), ("supabase db push", True),
+                        ("vercel --prod", True), ("git push --force", True), ("git", False), ("vercel", False),
+                        ("gh", False), ("git.exe", False), ("vercel.cmd", False), ("supabase", False),
+                        ("room-cli", False), ("git push", False), ("gh api", False), ("rm -rf", False),
+                        ("git -", False), ("deploy-prod.sh", False), ("vercel-cli.bat", False), ("--- --- ---", False)]:
+    zapis(pojistka.konkretni_krok(krok) == ocekavano, f"konkrétní krok {krok!r}: {ocekavano}")
+
 
 # 2. Celá cesta hooku ve vlastních procesech, souběžně: vzorek případů, Codex, potvrzení, výkon.
 def s_potvrzenim(obsah, prikazy, stari_s=0):
@@ -1443,7 +1451,8 @@ def s_potvrzenim(obsah, prikazy, stari_s=0):
     if stari_s:
         os.utime(cesta, (time.time() - stari_s,) * 2)
     prostredi = dict(PROSTREDI, HOME=domov, USERPROFILE=domov)
-    return [hook(dict(bash(p), tool_use_id=f"t{i}"), prostredi=prostredi) for i, p in enumerate(prikazy)]
+    return [hook(dict(p if isinstance(p, dict) else bash(p), tool_use_id=f"t{i}"), prostredi=prostredi)
+            for i, p in enumerate(prikazy)]
 
 
 def vykon(prikaz, ssh_zakaz=False):
@@ -1474,6 +1483,16 @@ for nazev, obsah, prikazy, ocekavano, stari in [
     ("dávka: všechny kroky, opakovaně", "krok: vercel --prod\nkrok: supabase db push\n", [VERCEL, SUPA, SUPA, VERCEL], ["PROJDE"] * 4, 0),
     ("dávka: jiný krok zastaví", "krok: supabase db push\n", [PUSH, SUPA], ["deny", "PROJDE"], 0),
     ("dávka: po 15 minutách neplatí", "krok: supabase db push\n", [SUPA], ["deny"], 16 * 60),
+    # Krok jen s názvem programu neplatí, ani jako jednorázové potvrzení; shoda jen celých slov (#275, krok 18).
+    ("dávka: krok git nepustí nic", "krok: git\n", [PUSH, PUSH], ["deny", "deny"], 0),
+    ("dávka: krok supabase nepustí nic", "krok: supabase\n", [SUPA], ["deny"], 0),
+    ("dávka: kousek slova nepustí", "krok: supabase db pus\n", [SUPA], ["deny"], 0),
+    ("dávka: nekonkrétní krok vedle platného", "krok: git\nkrok: supabase db push\n", [PUSH, SUPA], ["deny", "PROJDE"], 0),
+    ("dávka: krok git push je obecný", "krok: git push\n", [PUSH], ["deny"], 0),
+    # Review PR #301: podtržítko je hranice slova, krok execute_sql platí pro nástroj MCP Supabase.
+    ("dávka: execute_sql pro nástroj MCP", "krok: execute_sql\n",
+     [mcp(SQL, {"query": "delete from users"}), mcp("mcp__plugin_supabase_supabase__execute_sql", {"query": "delete from users"})],
+     ["PROJDE", "PROJDE"], 0),
 ]:
     ulohy.append(("potvrzení: " + nazev, lambda o=obsah, p=prikazy, s=stari: s_potvrzenim(o, p, s), ocekavano))
 # Výkon: hook má 10 s; úmyslně sestavený dlouhý vstup musí skončit včas, rozborem nebo zákazem
