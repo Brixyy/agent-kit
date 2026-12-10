@@ -572,7 +572,7 @@ PRIPADY += [(p, "deny") for p in (
     "gh repo edit --visibility public", "gh repo edit Brixyy/x --visibility public --accept-visibility-change-consequences",
     f"curl -X POST {SUPA_API} -H 'Authorization: Bearer $T' -d '{{\"query\": \"select 1\"}}'",
     f"curl {SUPA_API} --data @dotaz.json", f"curl -s {SUPA_API} --json '{{}}'", f"curl -XPOST {SUPA_API}",
-    f"curl --request=PATCH https://api.supabase.com/v1/projects/abc/config/auth",
+    "curl --request=PATCH https://api.supabase.com/v1/projects/abc/config/auth",
     "curl -X PATCH https://abc.supabase.co/rest/v1/users?id=eq.1 -d '{\"a\":1}'",
     "curl https://abc.supabase.co/rest/v1/users -d '{\"a\":1}'",
     "curl -X DELETE https://api.vercel.com/v9/projects/x", "curl https://api.vercel.com/v10/projects/x/env -d '{}'",
