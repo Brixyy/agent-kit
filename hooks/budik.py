@@ -10,10 +10,9 @@ Krátké odklady (`2m`, `30m`, `1h`) projdou. Výjimka: vlákno, které spustil 
 budík na déle smí: Cloudroom mu Loop založit nedovolí („Automation-spawned threads cannot create automations“)
 a samo je samostatnou kontrolou, ne pracovním vláknem uživatele (audit budíků 4. 12. 2026). Zastavení nejde potvrdit souborem jako u pojistky: správná cesta
 je jednorázový Loop v novém vlákně, ne výjimka. Odklad v proměnné (`$ODKLAD`) hook neověří a pustí.
-Volání se pozná na místě příkazu (i `& $env:ROOM_CLI_CMD wake`, `room-cli.cmd wake`, cesta k programu);
-text v uvozovkách (i víceřádkovém), v těle heredocu, v PowerShell here-stringu nebo jako argument jiného příkazu
-(echo, git commit, gh pr create) se nehlídá.
-Hook chytá běžnou chybu agenta, ne záměrné obcházení (`sh -c "room-cli wake 2h"` projde).
+Příkazy rozebere společný rozbor shellu (spolecne.prikazy, audit Brixyy/agent-kit#275, krok 4): volání na místě
+příkazu (i `& $env:ROOM_CLI_CMD wake`, `room-cli.cmd wake`, cesta k programu, `sh -c "…"`); text v uvozovkách,
+v těle heredocu, v PowerShell here-stringu nebo jako argument jiného příkazu (echo, git commit, gh pr create) se nehlídá.
 
 Výstup: Claude Code dostane JSON s permissionDecision. S argumentem --exit-code se zákaz hlásí kódem 2
 a důvodem na stderr. Test: python -I tests/test_budik.py
@@ -24,29 +23,14 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from spolecne import spust  # noqa: E402
+from spolecne import prikazy, spust  # noqa: E402
 
 EXIT_KOD = "--exit-code" in sys.argv
 LIMIT_MIN = 60
 LIMIT_ROOM_CLI_S = 2  # dotaz na vlákno; hook má limit 5 s (rezerva na start Pythonu a taskkill)
 
-# Program: room-cli (i .cmd, .exe, s cestou, v uvozovkách) nebo proměnná $ROOM_CLI, ${ROOM_CLI}, $env:ROOM_CLI_CMD.
-PROGRAM = (r"[\"']?(?:[^\s\"'|;&<>()]*[\\/])?room-cli(?:\.cmd|\.exe)?[\"']?"
-           r"|[\"']?\$\{?(?:env:)?ROOM_CLI(?:_CMD)?\}?[\"']?")
-# Příkaz stojí na začátku, za ; & | ( { ` nebo novým řádkem; před ním může být & (PowerShell), přiřazení
-# proměnné a obálky (nohup, time, sudo, env, call).
-VOLANI = re.compile(
-    r"(?:^|(?<=[;&|(`{\n]))[ \t]*"
-    r"(?:(?:&|\.)[ \t]+)?"
-    r"(?:\$?\w+(?::\w+)?=\S*[ \t]+|(?:nohup|time|command|exec|sudo|env|call|start|then|do|else|elif|if|while|until|!)[ \t]+"
-    r"|timeout[ \t]+\S+[ \t]+|cmd(?:\.exe)?[ \t]+/c[ \t]+)*"
-    r"(?:" + PROGRAM + r")"
-    r"(?:[ \t]+-[\w-]+(?:=\S+)?)*[ \t]+wake(?=[ \t]|$)"
-    r"[ \t]*(?P<kdy>\"[^\"\n]*\"|'[^'\n]*'|[^\s;&|<>()]+)?",
-    re.I | re.M,
-)
-# Heredoc (bash) a here-string (PowerShell: @'…'@, @"…"@): text uvnitř není volání.
-HEREDOC = re.compile(r"@(?P<h>[\"'])\n(?:.*\n)*?(?P=h)@|<<-?[ \t]*(?P<q>[\"']?)(?P<znacka>\w+)(?P=q)[^\n]*\n(?:.*\n)*?[ \t]*(?P=znacka)[ \t]*(?:\n|$)")
+# Program v proměnné: $ROOM_CLI, ${ROOM_CLI}, $env:ROOM_CLI_CMD (room-cli s cestou a příponou pozná nazev_programu).
+PROGRAM_V_PROMENNE = re.compile(r"\$\{?(env:)?ROOM_CLI(_CMD)?\}?", re.I)
 # Odklad: nápověda `room-cli wake --help` uvádí `5m`, `2h`, `24h`; hook toleruje i `1h30m`, `1.5h`, `30s`, `1d`,
 # `2 hours` (kdyby je room-cli přijal, nad hodinu se zastaví také).
 CAST = r"(\d+(?:\.\d+)?)[ \t]*(seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|w)"
@@ -62,26 +46,6 @@ DUVOD = (
 )
 
 
-def bez_heredocu(prikaz):
-    """Příkaz bez těl heredocu a here-stringů, pokračování řádků (\\ + nový řádek) spojené."""
-    return HEREDOC.sub("\n", prikaz.replace("\r\n", "\n").replace("\\\n", " "))
-
-
-def v_uvozovkach(text):
-    """Pro každý znak: je uvnitř uvozovek? Otevírací uvozovka je ještě venku (program smí být v uvozovkách:
-    `& "C:\\bin\\room-cli.cmd" wake`), zavírací už uvnitř."""
-    stav, uvnitr = None, []
-    for z in text:
-        uvnitr.append(stav is not None)
-        if stav is None:
-            if z in "\"'":
-                stav = z
-        elif z == stav:
-            stav = None
-            uvnitr[-1] = True
-    return uvnitr
-
-
 def minuty(kdy):
     """Odklad v minutách, nebo None, když to není odklad (pevný čas, datum, slovo)."""
     if not ODKLAD.fullmatch(kdy):
@@ -89,16 +53,17 @@ def minuty(kdy):
     return sum(float(c) * MINUTY[j[0].lower()] for c, j in re.findall(CAST, kdy, re.I))
 
 
-def riziko(prikaz):
-    """Popis zakázaného budíku („na 2h“, „na pevný čas 19:00“), nebo None."""
-    text = bez_heredocu(prikaz)
-    uvnitr = v_uvozovkach(text)
-    for m in VOLANI.finditer(text):
-        zacatek = m.start() + len(m.group(0)) - len(m.group(0).lstrip(" \t"))
-        if uvnitr[min(zacatek, len(uvnitr) - 1)]:
-            continue  # začátek „příkazu“ je uvnitř uvozovek: text commitu, popisu PR, echo
-        kdy = (m.group("kdy") or "").strip("\"'")
-        if not kdy or kdy.startswith("-") or re.search(r"[$`]", kdy):
+def riziko(prikaz, ps=False):
+    """Popis zakázaného budíku („na 2h“, „na pevný čas 19:00“), nebo None. Příkazy rozebere společný rozbor shellu
+    (spolecne.prikazy), stejný jako v pojistce."""
+    for p in prikazy(prikaz, ps):
+        if not p.slova or not (p.program == "room-cli" or PROGRAM_V_PROMENNE.fullmatch(p.slova[0][0])):
+            continue
+        slova = [s for s in p.argumenty if not s[0].startswith("-")]
+        if not slova or slova[0][0] != "wake":
+            continue
+        kdy, prom = slova[1] if len(slova) > 1 else ("", False)
+        if not kdy or prom:
             continue  # bez času (nápověda, chyba) nebo odklad v proměnné: nejde ověřit
         min_ = minuty(kdy)
         if min_ is None:
@@ -140,7 +105,7 @@ def main():
     prikaz = vstup.get("command") if isinstance(vstup, dict) else None
     if not isinstance(prikaz, str):
         sys.exit(0)
-    popis = riziko(prikaz)
+    popis = riziko(prikaz, data.get("tool_name") == "PowerShell")
     if popis is None or vlakno_z_loopu():
         sys.exit(0)
     duvod = DUVOD.format(co=popis)

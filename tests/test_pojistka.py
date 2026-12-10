@@ -57,6 +57,11 @@ def _repo(nazev, vetev, commit=True):
 MAIN = _repo("hlavni", "main")
 MASTER = _repo("stary", "master")
 VETEV = _repo("vetev", "feat/x")
+# Složka příkazu v testech (bash() posílá cwd VETEV) má stejné projektové výjimky jako MIMO: pojistka je čte
+# ze složky příkazu ze vstupu háčku (krok 4).
+os.makedirs(os.path.join(VETEV, ".agents"))
+with open(os.path.join(VETEV, ".agents", "pojistka.json"), "w", encoding="utf-8") as f:
+    json.dump(NASTAVENI, f)
 UPSTREAM = _repo("upstream", "feat/y")
 _git(UPSTREAM, "remote", "add", "origin", MAIN)
 _git(UPSTREAM, "update-ref", "refs/remotes/origin/main", "HEAD")
@@ -90,7 +95,141 @@ CTENI = "sudo -u elyon /opt/elyon/cteni.sh"
 API = "sudo -u elyon /opt/elyon/api-cteni.sh"
 
 
+D = "-" + "delete"
 PRIPADY = [
+    # Díry z auditu Brixyy/agent-kit#275 a princip „čtení projde, ostatní se ptá“ (krok 4).
+    ("find . -name '*.log' " + D, "deny"),
+    ("find /tmp/x -name '*.log' " + D, "PROJDE"),
+    ("find src -name x -exec r" + "m -rf {} +", "deny"),
+    ("find . -name '*.pyc' | xargs r" + "m", "deny"),
+    ("Get-ChildItem C:\\data | Remove-" + "Item -Recurse", "deny"),
+    ("python -c \"import os; os.system('r" + "m -rf src')\"", "deny"),
+    ("python -c \"import subprocess; subprocess.run(['r" + "m', '-rf', 'src'])\"", "deny"),
+    ("python -c \"import subprocess; subprocess.run(['r" + "m', '-rf', 'dist'])\"", "PROJDE"),
+    ("git checkout HEAD~1 src/app.py", "deny"),
+    ("git checkout main", "PROJDE"),
+    ("git checkout -b x origin/main", "PROJDE"),
+    ("git checkout -", "PROJDE"),
+    ("curl -X POST \"$API_URL/v1/projects\" -d '{}'", "deny"),
+    ("curl -X POST https://api.telegram.org/bot/sendMessage -d x=1", "PROJDE"),
+    ("curl -s \"$API_URL/v1/projects\"", "PROJDE"),
+    ("curl -X POST http://localhost:3000/api -d '{}'", "PROJDE"),
+    ("gh api user/keys -f key=x", "deny"),
+    ("gh api user/gpg_keys -f armored_public_key=x", "deny"),
+    ("gh api orgs/o/hooks -f name=web", "deny"),
+    ("gh api repos/o/r/releases -f tag_name=v1", "deny"),
+    ("gh api repos/o/r/pulls/5/reviews -f event=APPROVE", "PROJDE"),
+    ("gh api repos/o/r/labels -f name=x", "PROJDE"),
+    # Princip: neznámý podpříkaz se ptá
+    ("git gc --prune=now", "deny"),
+    ("git filter-branch --tree-filter x HEAD", "deny"),
+    ("git update-ref -d refs/heads/x", "deny"),
+    ("git reflog expire --expire=now --all", "deny"),
+    ("git log --oneline -5", "PROJDE"),
+    ("git stash push -m x", "PROJDE"),
+    ("gh release create v1", "deny"),
+    ("gh gist create x.txt", "deny"),
+    ("gh extension install x/y", "deny"),
+    ("gh ssh-key add k.pub", "deny"),
+    ("gh repo create x --public", "deny"),
+    ("gh secret list", "PROJDE"),
+    ("gh pr view 5 --json state", "PROJDE"),
+    ("gh issue comment 5 --body x", "PROJDE"),
+    ("eval \"$PRIKAZ\"", "deny"),
+    # Nálezy review #312
+    (f"gh pr merge 5 --admin=true", "deny"),
+    ("gh api -X DELETE repos/o/r/labels/bug", "deny"),
+    ("gh api -X PATCH repos/o/r/labels/bug -f color=fff", "deny"),
+    ("gh api -X DELETE repos/o/r/pulls/comments/1", "deny"),
+    ("gh api -X DELETE repos/o/r/pulls/5/requested_reviewers", "deny"),
+    ("gh api -X PATCH repos/o/r/pulls/5 -f title=x", "deny"),
+    ("gh api -X DELETE repos/o/r/issues/comments/1", "deny"),
+    ("gh api -X PATCH repos/o/r/issues/comments/1 -f body=x", "PROJDE"),
+    ("gh api -X DELETE repos/o/r/issues/5/labels/bug", "PROJDE"),
+    # Review #312, kolo 2: git spustí příkaz přes přepínač nebo nastavení, zkratky --f a --h, výpis tokenu, xargs.
+    ("git ls-remote --upload-pack='sh -c \"r" + "m -rf src\"' .", "deny"),
+    ("git fetch --upload-pack=x origin", "deny"),
+    ("git clone -u 'x' https://github.com/o/r", "deny"),
+    ("git difftool -x 'r" + "m -rf src'", "deny"),
+    ("git archive --exec=x --remote=r HEAD", "deny"),
+    ("git grep -O'sh' x", "deny"),
+    ("git -c core.pager='sh -c x' log", "deny"),
+    ("git -c alias.x='!r" + "m -rf src' x", "deny"),
+    ("git config core.hooksPath /tmp/h", "deny"),
+    ("git config --get core.pager", "PROJDE"),
+    ("git -c user.name=x -c user.email=y commit -m z", "PROJDE"),
+    ("git fetch -u origin", "PROJDE"),
+    ("git clean --f", "deny"),
+    ("git reset --h", "deny"),
+    ("git checkout --f main", "deny"),
+    ("gh auth status -t", "deny"),
+    ("gh auth status --show-token", "deny"),
+    ("xargs -0a seznam.txt r" + "m -rf", "deny"),
+    ("xargs --max-procs 4 r" + "m -rf", "deny"),
+    # Review #312, kolo 3
+    ("find . -name x | xargs -0 -i r" + "m -rf {}", "deny"),
+    ("xargs -P4 -i r" + "m -rf {}", "deny"),
+    ("xargs --replace r" + "m -rf {}", "deny"),
+    ("xargs --eof r" + "m -rf", "deny"),
+    ("xargs --max-lines r" + "m -rf", "deny"),
+    ("xargs -J % r" + "m -rf %", "deny"),
+    ("git -c diff.external=x diff", "deny"),
+    ("git -c difftool.x.cmd=x difftool --tool=x", "deny"),
+    ("git -c mergetool.x.cmd=x mergetool", "deny"),
+    ("git -c submodule.x.update='!x' submodule update", "deny"),
+    ("git config diff.external x", "deny"),
+    ("git -c browser.x.cmd=x help -w", "deny"),
+    ("git -c init.templateDir=/tmp/t init", "deny"),
+    ("git config get core.pager", "PROJDE"),
+    ("git clone -c core.sshCommand=x https://github.com/o/r", "deny"),
+    ("git clone --config core.sshCommand=x https://github.com/o/r", "deny"),
+    ("git clone --template=/tmp/t https://github.com/o/r", "deny"),
+    ("git clone https://github.com/o/r", "PROJDE"),
+    ("GIT_PAGER=x git log", "deny"),
+    ("GIT_EXTERNAL_DIFF=x git diff", "deny"),
+    ("GIT_SSH_COMMAND=x git fetch", "deny"),
+    ("GIT_SSH_COMMAND='ssh -i ~/.ssh/klic -o IdentitiesOnly=yes' git fetch", "PROJDE"),
+    ("GIT_SSH_COMMAND='ssh -o ProxyCommand=x' git fetch", "deny"),
+    # Review #312, kolo 4: neškodný pager a editor projde, --template jen u clone a init.
+    ("GIT_PAGER=cat git log", "PROJDE"),
+    ("PAGER=cat git diff", "PROJDE"),
+    ("GIT_EDITOR=true git rebase --continue", "PROJDE"),
+    ("GIT_SEQUENCE_EDITOR=: git rebase -i main", "PROJDE"),
+    ("git -c core.pager=cat log", "PROJDE"),
+    ("git -c core.editor=true commit --amend", "PROJDE"),
+    ("git commit --template=msg.txt", "PROJDE"),
+    ("git init --template=/tmp/t", "deny"),
+    ("$env:GIT_PAGER = 'x'; git log", "deny"),
+    ("GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.pager GIT_CONFIG_VALUE_0=x git log", "deny"),
+    ("export GIT_PAGER=x; git log", "deny"),
+    ("env GIT_EDITOR=x git commit", "deny"),
+    ("PAGER=x git log", "deny"),
+    ("PAGER=cat less x.txt", "PROJDE"),
+    ("GIT_AUTHOR_NAME=x git commit -m y", "PROJDE"),
+    ("gh auth status --show-token=true", "deny"),
+    ("gh api -X DELETE repos/o/r/issues/comments/1/", "deny"),
+    ("gh api repos/o/r/actions/runs/123/rerun -X POST", "PROJDE"),
+    ("git bisect run sh -c 'r" + "m -rf src'", "deny"),
+    ("git submodule foreach r" + "m -rf .", "deny"),
+    ("git rebase -x 'make test' main", "deny"),
+    ("git rebase -i main", "PROJDE"),
+    ("git r" + "m -rf src", "deny"),
+    ("git rm --cached -r src", "PROJDE"),
+    ("git checkout -fq main", "deny"),
+    ("git switch -fq main", "deny"),
+    ("git reset --har HEAD~1", "deny"),
+    ("git reset --soft HEAD~1", "PROJDE"),
+    ("node -e \"require('child_process').execSync('r" + "m -rf src')\"", "deny"),
+    ("python -c \"__import__('os').system('r" + "m -rf src')\"", "deny"),
+    ("xargs -a seznam.txt r" + "m -rf", "deny"),
+    ("busybox r" + "m -rf src", "deny"),
+    ("gh auth token", "deny"),
+    ("gh auth status", "PROJDE"),
+    ("curl -X DELETE http://localhost.evil.com/x", "deny"),
+    ("pwsh -EncodedCommand ZQBjAGgAbwA=", "deny"),
+    ("g\\h repo delete o/r", "deny"),
+    ("echo 'git gc' && gh pr list", "PROJDE"),
+    ("git commit -m \"gh repo delete x\"", "PROJDE"),
     (PUSH, "deny"),
     ("git push origin feat/x", "PROJDE"),
     (f'gh pr create --title "x" --body "Ověřeno: {PUSH} je blokované"', "PROJDE"),
@@ -320,7 +459,7 @@ PRIPADY = [
     ("git commit -m \"gh api --method=DELETE repos/o/r\"", "PROJDE"),
     # Vlastní kontroly (Brixyy/asistent#105)
     ("gh workflow " + "disable ci.yml", "deny"),
-    ("gh workflow run ci.yml", "PROJDE"),
+    ("gh workflow run ci.yml", "deny"),  # spuštění workflow umí nasadit do produkce (review #312)
     ("git rm .github/workflows/ci.yml", "deny"),
     ("rm -f .github\\workflows\\ci.yml", "deny"),
     ("cat .github/workflows/ci.yml", "PROJDE"),
@@ -746,7 +885,18 @@ PRIPADY += [(p, "PROJDE") for p in (
     "python -c \"from shutil import rmtree; rmtree('/tmp/x')\"", "git restore -S a.py", "git restore --staged -s HEAD a.py",
     "git switch main", "git switch -c feat/x")]
 
+KIT = os.path.normpath(os.path.join(os.path.dirname(HOOK), "..")).replace("\\", "/")
 PUSH_PRIPADY = [
+    # Kopie do chráněné složky (krok 4): složka s pojistkou v tomto repozitáři.
+    ("cd hooks && cp /tmp/x .", KIT, "deny"),
+    ("cp /tmp/x .", KIT + "/hooks", "deny"),
+    ("robocopy C:\\tmp\\x hooks", KIT, "deny"),
+    ("tar -xf a.tar -C hooks", KIT, "deny"),
+    ("tar -xf a.tar", KIT + "/hooks", "deny"),
+    ("unzip a.zip -d hooks", KIT, "deny"),
+    ("cp -r src dist", KIT, "PROJDE"),
+    ("tar -czf out.tgz hooks", KIT, "PROJDE"),
+    ("cp hooks/budik.py /tmp/x", KIT, "PROJDE"),
     *[(p, MAIN, "deny") for p in (
         "git push", "git push -u origin HEAD", "git push origin", "git push origin HEAD", "git push --force-with-lease",
         "git push -u origin @", "git -C . push", 'bash -c "git push"', "git push --follow-tags", "git push -o ci.skip",
@@ -962,7 +1112,9 @@ SOUBORY = [
     ("Edit", "/repo/.github/workflows/ci.yml", "timeout-minutes: 10", "PROJDE"),
     ("Read", "/repo/hooks/pojistka.py", "", "PROJDE"),
     ("Edit", "/repo/tests/test_pojistka.py", "x", "PROJDE"),
-    ("Edit", "C:\\Users\\Admin\\Dev\\prove-statika\\src\\prove_statika\\pojistka.py", "x", "PROJDE"),
+    # Výjimka platí ve složce, kde .agents/pojistka.json je (složka souboru, ne háčku; #275, krok 4).
+    ("Edit", MIMO + "/src/prove_statika/pojistka.py", "x", "PROJDE"),
+    ("Edit", MAIN + "/src/prove_statika/pojistka.py", "x", "deny"),  # repo bez výjimky
     ("Edit", "/home/u/.claude/plugins/cache/agent-kit/agent-kit/2.10.1/hooks/pojistka.py", "x", "deny"),
     ("Edit", "/repo/hooks/./pojistka.py", "x", "deny"),
     ("Edit", "C:\\Dev\\agent-kit\\Hooks\\Hooks.json", "x", "deny"),
@@ -1504,6 +1656,11 @@ for nastroj, cesta, text, ocekavano in SOUBORY[:3]:
     ulohy.append(("hook: " + nastroj + " " + cesta, lambda n=nastroj, c=cesta, t=text: hook(soubor(n, c, t)), ocekavano))
 for prikaz, ocekavano in [(PUSH, "deny"), ("git status", "PROJDE")]:
     ulohy.append(("codex: " + prikaz, lambda p=prikaz: hook({"tool_input": {"command": p}}, "--exit-code"), ocekavano))
+# Projektové výjimky ze složky příkazu ve vstupu, ne ze složky procesu háčku (krok 4).
+ulohy.append(("hook: výjimka ze složky příkazu (proces jinde)",
+              lambda: hook(bash(f"{SSH} vps '{API} /ai/usage'", MIMO), slozka=KOREN), "PROJDE"))
+ulohy.append(("hook: bez výjimky ve složce příkazu (proces ve složce s výjimkou)",
+              lambda: hook(bash(f"{SSH} vps '{API} /ai/usage'", KOREN), slozka=MIMO), "deny"))
 ulohy.append(("codex: push z main bez cíle", lambda: hook({"tool_input": {"command": "git push"}, "cwd": MAIN}, "--exit-code"), "deny"))
 VERCEL = "npx vercel --prod"
 SUPA = "supabase db push"
@@ -1571,7 +1728,7 @@ ulohy.append(("hook: python zápis do pojistky", lambda: hook(bash(f"python -c \
 # skript Elyonu i úprava modulu prove_statika ptají; úprava nastavení chce potvrzení i z terminálu.
 for prikaz in (SSH + f" vps '{CTENI} sql' < dotaz.sql", SSH + f" vps '{API} /status'",
                "sed -i s/a/b/ src/prove_statika/" + "pojistka.py", "echo {} > .agents/" + "pojistka.json"):
-    ulohy.append(("bez nastavení projektu: " + prikaz[:50], lambda p=prikaz: hook(bash(p), slozka=VETEV), "deny"))
+    ulohy.append(("bez nastavení projektu: " + prikaz[:50], lambda p=prikaz: hook(bash(p, KOREN), slozka=KOREN), "deny"))
 
 
 def nastaveni_v_repu():

@@ -21,6 +21,8 @@ Načíst je do procesu (source, --env-file) se smí; tajemství od uživatele p�
 U produkce platí „čtení projde, ostatní chce souhlas“ (uživatel 1. 12. 2026, Brixyy/agent-kit#123, #124, #125):
 konektory a příkazy railway/vercel pustí jen čtení, databáze jen SELECT (i v transakci READ ONLY)
 a push bez cílové větve se posuzuje podle aktuální větve.
+Příkazy git, gh, vercel, railway, curl a mazání rozebírá jeden rozbor shellu (spolecne.prikazy) a tabulka podpříkazů:
+čtení a běžná vratná práce projdou, neznámý podpříkaz chce souhlas (audit Brixyy/agent-kit#275, krok 4).
 
 Výstup: Claude Code dostane JSON s permissionDecision. S argumentem --exit-code
 (Codex a další agenti) se zákaz hlásí kódem 2 a důvodem na stderr.
@@ -36,7 +38,7 @@ import time
 # Společný modul háčků (hooks/spolecne.py; install.py ho kopíruje vedle pojistky do ~/.agents/hooks).
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
-    from spolecne import program_room_cli, spust, zabij_strom  # noqa: E402
+    from spolecne import SHELLY, nazev_programu, prikazy, program_room_cli, spust, zabij_strom  # noqa: E402
     CHYBA_MODULU = None
 except BaseException as _chyba:  # noqa: BLE001 – chybějící, poškozený i ukončující modul: main akci zakáže, nespadne
     CHYBA_MODULU = f"{type(_chyba).__name__}: {_chyba}"
@@ -51,7 +53,8 @@ CAS_ROZBORU_S = 6
 CAS_PUSHU_S = 2  # ověření aktuální větve gitem po rozboru, celkem (6 + 2 s < 10 s)
 
 # Projektové výjimky (audit Brixyy/agent-kit#275, krok 17): soubor .agents/pojistka.json v kořeni repozitáře projektu
-# (hledá se od pracovní složky háčku nahoru po kořen repa; mimo repo jen v ní). Veřejná pojistka nezná servery
+# (hledá se od složky příkazu ze vstupu háčku, u Edit/Write od složky souboru, nahoru po kořen repa; mimo repo jen
+# v ní; krok 4). Veřejná pojistka nezná servery
 # ani moduly projektů. Soubor je sám vlastní kontrolou (úprava chce potvrzení) a povolí jen omezené tvary:
 # - "ssh_cteni": [{"host": "vps", "prikaz": "sudo -u x /cesta/skript.sh", "rezimy": ["sql"], "cesta_api": true}]
 #   čtecí skript na serveru: se vstupem ze souboru (ssh host 'skript rezim' < dotaz.rezim) nebo s cestou API;
@@ -109,13 +112,19 @@ NEJSOU_KONTROLY = _nejsou_kontroly(PROJEKT)
 # Soubory, kterými agent vypíná vlastní kontroly: pojistka, hooky pluginu, nastavení s hooky, projektové výjimky
 # (pojistka.json i bez cesty a celá složka .agents, ať nejde přepsat po cd .agents ani kopií složky; review #304).
 # Spouštěč spust.sh se hlídá v hooks/ nebo bez cesty (jiné projekty můžou mít vlastní scripts/spust.sh).
-VLASTNI_KONTROLY = (
-    r"(?<![\w-])(" + "".join(r"(?<!" + re.escape(n) + r"[\\/])" for n in NEJSOU_KONTROLY) + r"pojistka\.py"
+def vlastni_kontroly(nejsou):
+    """Vzor souborů vlastních kontrol; `nejsou` jsou složky stejnojmenných souborů projektu (_nejsou_kontroly)."""
+    return VZOR_KONTROL.replace("{NEJSOU}", "".join(r"(?<!" + re.escape(n) + r"[\\/])" for n in nejsou))
+
+
+VZOR_KONTROL = (
+    r"(?<![\w-])({NEJSOU}pojistka\.py"
     r"|pojist~\d+\.py|pojistka\.json(?![\w.])|\.agents(?=[\\/]?[\"']?(\s|$))"
     r"|hooks[\\/]spust\.sh|(?<![\w-][\\/])spust\.sh|hooks[\\/]hooks\.json|\.codex[\\/]hooks\.json"
     # Společný modul, který pojistka při startu načítá (krok 21, review #306): v hooks/ nebo bez cesty.
     r"|hooks[\\/]spolecne\.py|(?<![\w-][\\/])spolecne\.py)"
 )
+VLASTNI_KONTROLY = vlastni_kontroly(NEJSOU_KONTROLY)
 NASTAVENI = re.compile(r"/\.claude/settings(\.local)?\.json$", re.I)
 # Nastavení Cloudroomu: profil účtu (…/.gui-cloudroom/…/profiles/<id>/settings.json) a složka CLAUDE_CONFIG_DIR.
 NASTAVENI_CLOUDROOM = re.compile(r"/\.gui-cloudroom/(.*/)?settings(\.local)?\.json$", re.I)
@@ -564,46 +573,17 @@ FIND_MENI = r"(rm|mv|cp|tee|truncate|sed\s+-i|ln|shred|dd|Remove-Item)\b"
 RIZIKOVE_PRIKAZY = [
     (r"\bgit\s+push\b[^\n;&|]*\b(main|master)\b", "push do main/master"),
     (r"\bgit\s+push\b[^\n;&|]*(\s--force\b|\s-f\b|\s--delete\b|\s:\S|\s\+\S)", "force push nebo mazání větve na GitHubu"),
-    (r"\bgh\s+repo\s+(delete|archive|rename)\b", "mazání/archivace repozitáře"),
-    # Díry z auditu Brixyy/agent-kit#125: tajné hodnoty, vydání, databáze, HTTP zápis, svazky dockeru.
-    (r"\bgh\s+(secret|variable)\s+(set|delete|remove)\b", "změna tajných hodnot nebo proměnných na GitHubu"),
-    (r"\bgh\s+release\s+(delete|delete-asset)\b", "mazání vydání na GitHubu"),
-    # Zveřejnění nebo skrytí repozitáře (audit Brixyy/agent-kit#275, nález 3).
-    (r"\bgh\s+repo\s+edit\b[^\n;&|]*\s--visibility\b", "změna viditelnosti repozitáře (gh repo edit --visibility)"),
+    # Díry z auditu Brixyy/agent-kit#125: databáze a svazky dockeru. Příkazy git, gh, vercel, railway, curl
+    # a mazání posuzuje tabulka_riziko (rozbor po příkazech: čtení projde, ostatní se ptá; #275, krok 4).
     (ZACATEK_SUDO + r"(\w+=\S*\s+)*(\S*[\\/])?(dropdb|dropuser)(\.exe)?\b", "mazání databáze"),
     (ZACATEK_SUDO + r"(\w+=\S*\s+)*(\S*[\\/])?pg_restore(\.exe)?\b(?![^\n;&|]*\s(-l|--list)\b)",
      "obnova databáze ze zálohy (pg_restore přepíše data)"),
-    (ZACATEK_PRIKAZU + r"(\w+=\S*\s+)*curl\b(?![^\n;&|]*(localhost|127\.0\.0\.1|\[::1\]))[^\n;&|]*"
-     r"\s((?-i:-X)\s*|--request[\s=]*)(DELETE|PUT|PATCH)\b", "zápis nebo mazání přes HTTP (curl)"),
-    (r"\b(Invoke-RestMethod|irm|Invoke-WebRequest|iwr)\b(?![^\n;&|]*(localhost|127\.0\.0\.1|\[::1\]))[^\n;&|]*"
-     r"\s-Method\s+(Delete|Put|Patch)\b", "zápis nebo mazání přes HTTP (PowerShell)"),
     (r"\bdocker(-compose|\s+compose)\b[^\n;&|]*\sdown\b[^\n;&|]*\s(-v|--volumes|--rmi)\b", "smazání dat kontejnerů (docker compose down -v)"),
     (r"\bdocker\s+(volume\s+(rm|remove|prune)|system\s+prune\b[^\n;&|]*--volumes)\b", "smazání svazků dockeru"),
-    # Místní mazání (audit Brixyy/agent-kit#275, nález 2): zahození neuložených a nesledovaných souborů.
-    (r"\bgit\s+reset\b[^\n;&|]*\s--hard\b", "zahození neuložených změn (git reset --hard)"),
-    (r"\bgit\s+clean\b(?![^\n;&|]*\s(-[a-zA-Z]*n[a-zA-Z]*|--dry-run)\b)[^\n;&|]*\s(-[a-zA-Z]*f[a-zA-Z]*|--force)\b",
-     "smazání nesledovaných souborů (git clean -f)"),
-    # Stejný účinek jako reset --hard (review #297): zahození změn v souborech a pracovní kopie s neuloženými změnami.
-    # git restore --staged jen vrací soubory z přípravy; git stash drop maže jednu vybranou položku (vědomě, projde).
-    # -S a -W rozlišují velikost písmen (-s je --source); --worktree kdekoli v příkazu (review #297, kolo 2).
-    (r"\bgit\s+restore\b(?!(?=[^\n;&|]*\s((?-i:-S)|--staged)(?=[\s;&|)]|$))"
-     r"(?![^\n;&|]*\s((?-i:-W)|--worktree)(?=[\s;&|)]|$)))", "zahození neuložených změn (git restore)"),
-    (r"\bgit\s+switch\b[^\n;&|]*\s(-f|--force|--discard-changes)(?=[\s;&|)]|$)",
-     "zahození neuložených změn (git switch -f / --discard-changes)"),
-    (r"\bgit\s+checkout\b[^\n;&|]*\s(-f|--force|--|\.)(?=[\s;&|)]|$)", "zahození neuložených změn (git checkout -- / -f)"),
-    (r"\bgit\s+stash\s+clear\b", "smazání všech uložených změn (git stash clear)"),
-    (r"\bgit\s+worktree\s+remove\b[^\n;&|]*\s(-f|--force)(?=[\s;&|)]|$)",
-     "smazání pracovní kopie i s neuloženými změnami (git worktree remove --force)"),
-    # Sloučení přes administrátora obchází povinné kontroly (audit Brixyy/agent-kit#96).
-    (r"\bgh\s+pr\s+merge\b[^\n;&|]*\s--admin\b", "sloučení PR mimo povinné kontroly (gh pr merge --admin)"),
-    # gh api posuzuje gh_api_riziko (rozbor po slovech).
-    # Ostatní příkazy vercel a railway posuzuje cli_riziko (projde jen čtení).
-    (r"\bvercel\s+(api|curl)\b[^\n]*(--method|--request|(?-i:-X))[\s=]*(POST|PATCH|PUT|DELETE)\b", "zápis přes Vercel API"),
     (r"\bsupabase\s+(db\s+(push|reset)|functions\s+deploy|migration\s+repair|secrets\s+(set|unset))\b", "změna v Supabase"),
     (r"\bprisma\s+(migrate\s+(deploy|reset)|db\s+push)\b", "migrace databáze"),
     (r"\b(poe|npm\s+run|pnpm|yarn)\s+[^\n]*\b(deploy|release)[:\w-]*\b", "deploy/release skript"),
     # Agent nesmí potichu vypnout vlastní kontroly (Brixyy/asistent#105). Úpravy workflow v PR projdou, hlídá je audit testování.
-    (r"\bgh\s+workflow\s+disable\b", "vypnutí kontroly (GitHub workflow)"),
     (MENI_SOUBOR + r"[^\n;&|]*(?<![\w-])\.github([\\/]workflows)?([\\/]?\s|[\\/]?$)", "smazání kontroly (GitHub workflow)"),
     (MENI_SOUBOR + r"[^\n;&|]*\.github[\\/]workflows[\\/]", "smazání kontroly (GitHub workflow)"),
     (MENI_SOUBOR + r"[^\n;&|]*(" + VLASTNI_KONTROLY + r"|" + HOOKS_AK + r"[\\/]?(\s|$)|" + GLOB_KONTROLY + r")"
@@ -744,13 +724,6 @@ def mcp_riziko(nastroj, vstup):
 
 # Příkazy railway a vercel (Brixyy/agent-kit#124): projde jen čtení, ostatní chce souhlas.
 # Hodnota je množina povolených druhých slov (None = podpříkaz jen čte celý).
-CLI_VOLANI = re.compile(
-    r"(?:^|(?<=[;&|(\n`{]))[ \t]*(?:(?:sudo|env|time|nohup|command|exec|then|do|else|!|nice|yarn|\w+=\S*)[ \t]+"
-    r"|(?:timeout|nice[ \t]+-n)[ \t]+\S+[ \t]+|xargs(?:[ \t]+-\S+)*[ \t]+|cmd(?:\.exe)?(?:[ \t]+/[a-zA-Z])+[ \t]+)*"
-    r"(?:(?:npx|bunx|pnpx)(?:[ \t]+-\S+)*[ \t]+|(?:pnpm|yarn|bun)[ \t]+(?:dlx|exec|x)[ \t]+|npm[ \t]+exec[ \t]+(?:--[ \t]+)?)?"
-    r"(?:\S*[\\/])?(?P<cli>railway|vercel)(?:@\S*)?(?:\.cmd|\.exe|\.ps1)?(?=[ \t]|$)",
-    re.I | re.M,
-)
 VERCEL_CTENI = {
     "ls": None, "list": None, "inspect": None, "logs": None, "whoami": None, "help": None, "login": None,
     "logout": None, "link": None, "pull": None, "dev": None, "build": None, "switch": None, "curl": None,
@@ -823,61 +796,66 @@ def _konec_prikazu(maskovany, od):
     return od + re.match(r"[^\n;&|)`<>]*", maskovany[od:]).end()
 
 
-def cli_riziko(text):
-    """Popis rizika příkazu railway nebo vercel, který jen nečte, nebo None."""
-    text = _bez_presmerovani(text)
+def _cli_slova(cli, slova):
+    """Popis rizika příkazu railway nebo vercel (slova za programem), který jen nečte, nebo None."""
+    hodnota = VERCEL_HODNOTA if cli == "vercel" else RAILWAY_HODNOTA
+    pozice, prepinace, metoda, i = [], [], None, 0
+    while i < len(slova):
+        s, prom = slova[i]
+        if s == "--" and cli == "railway" and pozice[:1] == [("run", False)]:
+            pozice += slova[i + 1:]
+            break
+        if s.startswith("-") and len(s) > 1:
+            nazev, rovna, za = s.partition("=")
+            prepinace.append(nazev)
+            if nazev in ("--method", "--request", "-X") or re.match(r"-X\w", s):
+                dalsi = slova[i + 1][0] if i + 1 < len(slova) else ""
+                metoda = za if rovna else s[2:] if re.match(r"-X\w", s) else dalsi
+                i += 0 if rovna or re.match(r"-X\w", s) else 1
+            elif s in hodnota:
+                i += 1
+        else:
+            pozice.append((s, prom))
+        i += 1
+    if not pozice:
+        if set(prepinace) & INFO_PREPINACE or cli == "railway":
+            return None  # vercel --version, railway --help; samotné railway jen vypíše nápovědu
+        return "produkční deploy na Vercel (vercel bez podpříkazu nasazuje)"
+    if any(prom for _, prom in pozice[:2]):
+        return f"příkaz {cli} s proměnnou (nejde ověřit, že jen čte)"
+    prvni = pozice[0][0].lower()
+    druhe = pozice[1][0].lower() if len(pozice) > 1 else None
+    if cli == "vercel" and prvni in ("api", "curl") and (metoda or "").upper() in ("POST", "PATCH", "PUT", "DELETE"):
+        return "zápis přes Vercel API"
+    povolene = (VERCEL_CTENI if cli == "vercel" else RAILWAY_CTENI).get(prvni, False)
+    if povolene is None:
+        return None
+    if povolene == "promenne":
+        if not ({"--set", "--set-from-stdin", "--remove", "--delete"} & set(prepinace)
+                or druhe in ("set", "delete", "rm", "remove")):
+            return None
+    elif povolene == "prostredi":
+        if druhe not in ("new", "create", "delete", "rm", "remove", "edit", "config"):
+            return None
+    elif povolene == "sluzba":
+        if druhe not in ("delete", "rm", "remove", "redeploy", "restart", "scale", "up", "down", "create", "new"):
+            return None
+    elif povolene == "spusteni":
+        # railway run psql …: psql posoudí psql_riziko; jiný program běží s produkčními proměnnými.
+        if len(pozice) > 1 and nazev_programu(pozice[1][0]) == "psql":
+            return None
+    elif povolene is not False and druhe in povolene:
+        return None
+    return f"změna přes {cli} {prvni} (bez potvrzení projde jen čtení)"
+
+
+def cli_obecne_riziko(text, prikazy_textu):
+    """Volání vercel/railway, které rozbor nepozná jako program (node …/vercel/dist/index.js --prod, neznámá obálka):
+    obecné tvary nasazení chtějí souhlas jako dřív (review #131)."""
     maskovany = _maskuj(text)
-    for m in CLI_VOLANI.finditer(maskovany):
-        cli = m.group("cli").lower()
-        slova = _slova(text[m.end():_konec_prikazu(maskovany, m.end())])
-        hodnota = VERCEL_HODNOTA if cli == "vercel" else RAILWAY_HODNOTA
-        pozice, prepinace, i = [], [], 0
-        while i < len(slova):
-            s, prom = slova[i]
-            if s == "--" and cli == "railway" and pozice[:1] == [("run", False)]:
-                pozice += slova[i + 1:]
-                break
-            if s.startswith("-") and len(s) > 1:
-                prepinace.append(s.split("=", 1)[0])
-                if s in hodnota:
-                    i += 1
-            else:
-                pozice.append((s, prom))
-            i += 1
-        if not pozice:
-            if set(prepinace) & INFO_PREPINACE or cli == "railway":
-                continue  # vercel --version, railway --help; samotné railway jen vypíše nápovědu
-            return "produkční deploy na Vercel (vercel bez podpříkazu nasazuje)"
-        if any(prom for _, prom in pozice[:2]):
-            return f"příkaz {cli} s proměnnou (nejde ověřit, že jen čte)"
-        prvni = pozice[0][0].lower()
-        druhe = pozice[1][0].lower() if len(pozice) > 1 else None
-        povolene = (VERCEL_CTENI if cli == "vercel" else RAILWAY_CTENI).get(prvni, False)
-        if povolene is None:
-            continue
-        if povolene == "promenne":
-            if not ({"--set", "--set-from-stdin", "--remove", "--delete"} & set(prepinace)
-                    or druhe in ("set", "delete", "rm", "remove")):
-                continue
-        elif povolene == "prostredi":
-            if druhe not in ("new", "create", "delete", "rm", "remove", "edit", "config"):
-                continue
-        elif povolene == "sluzba":
-            if druhe not in ("delete", "rm", "remove", "redeploy", "restart", "scale", "up", "down", "create", "new"):
-                continue
-        elif povolene == "spusteni":
-            # railway run psql …: psql posoudí psql_riziko; jiný program běží s produkčními proměnnými.
-            if len(pozice) > 1 and re.fullmatch(r"(\S*[\\/])?psql(\.exe)?", pozice[1][0], re.I):
-                continue
-        elif povolene is not False and druhe in povolene:
-            continue
-        return f"změna přes {cli} {prvni} (bez potvrzení projde jen čtení)"
-    # Volání, které rozbor nepozná jako příkaz (node …/vercel/dist/index.js --prod, neznámá obálka):
-    # obecné tvary nasazení chtějí souhlas jako dřív (review #131).
-    rozebrane = {m.start("cli") for m in CLI_VOLANI.finditer(maskovany)}
     for m in CLI_OBECNE.finditer(maskovany):
         cli = "vercel" if m.group("vercel") else "railway"
-        if m.start(cli) not in rozebrane:
+        if not any(cli in _jmena(p.slova[0][0]) for p in prikazy_textu if p.slova):
             return f"změna přes {cli} (příkaz, který pojistka nerozebrala)"
     return None
 
@@ -887,8 +865,6 @@ def cli_riziko(text):
 # (vždy POST): projde dotaz bez „mutation“ zapsaný přímo v příkazu.
 PRODUKCNI_API = re.compile(r"^(https?://)?([^/@\s]*@)?(?P<host>api\.supabase\.com|[\w-]+\.supabase\.co"
                            r"|api\.vercel\.com|backboard\.railway\.(app|com))(?=[:/?]|$)", re.I)
-HTTP_VOLANI = _volani(r"(?P<nazev>curl|wget|Invoke-RestMethod|irm|Invoke-WebRequest|iwr)(\.exe)?")
-# Data těla (dlouhé přepínače curl a wget; PowerShell -Body a -InFile bez ohledu na velikost písmen).
 HTTP_DATA = {"--data", "--data-raw", "--data-binary", "--data-urlencode", "--data-ascii", "--json", "--form",
              "--form-string", "--upload-file", "--post-data", "--post-file", "--body-data", "--body-file"}
 # Krátké přepínače curl s hodnotou (zbytek slova nebo další slovo). Spojené přepínače (-sX POST, -sd '{}') se
@@ -896,70 +872,91 @@ HTTP_DATA = {"--data", "--data-raw", "--data-binary", "--data-urlencode", "--dat
 CURL_S_HODNOTOU = set("AbCcDdEeFHKmoPQrTtUuwXxYyz")
 
 
-def http_zapis_riziko(text):
-    """Popis rizika zápisu přes HTTP do API Supabase, Vercelu nebo Railway, nebo None."""
-    text = re.sub(r"[\\`]\r?\n", lambda m: " " * len(m.group(0)), _bez_presmerovani(text))
-    maskovany = _maskuj(text)
-    # Konec příkazu hledat v textu se zakrytými všemi uvozovkami, i bez mezery (adresa s & v dotazu).
-    uplne = re.sub(r"(?<![^\s=(])'[^']*'|'[^'\n]*'|\"(\\.|[^\"\\])*\"",
-                   lambda u: u.group(0)[0] + re.sub(r"[^\n]", " ", u.group(0)[1:-1]) + u.group(0)[-1], maskovany)
-    for m in HTTP_VOLANI.finditer(maskovany):
-        program = m.group("nazev").lower()
-        ps, curl = program not in ("curl", "wget"), program == "curl"
-        slova = _slova(text[m.end():_konec_prikazu(uplne, m.end())])
-        hosty, metoda, data, ziskej, konfigurace, i = [], None, [], False, False, 0
-        while i < len(slova):
-            s, prom = slova[i]
-            dalsi = slova[i + 1] if i + 1 < len(slova) else ("", False)
-            # PowerShell zapisuje hodnotu i dvojtečkou (-Method:Delete), curl a wget rovnítkem (--request=DELETE).
-            nazev, rovna, za = (s.partition(":") if ps and s.startswith("-") else
-                                s.partition("=") if s.startswith("--") else (s, "", ""))
-            mala = nazev.lower()
-            hodnota = (za, prom) if rovna else dalsi
-            if rovna and PRODUKCNI_API.match(za):  # --url=https://…, -Uri:https://…
-                hosty.append(PRODUKCNI_API.match(za).group("host").lower())
-            if curl and re.match(r"-[^-]", s):  # krátké přepínače curl, i spojené (-sSX DELETE, -sd '{}')
-                for j in range(1, len(s)):
-                    if s[j] == "G":
-                        ziskej = True
-                    if s[j] in CURL_S_HODNOTOU:
-                        h = (s[j + 1:], prom) if j + 1 < len(s) else dalsi
-                        i += 0 if j + 1 < len(s) else 1
-                        if s[j] == "X":
-                            metoda = h[0]
-                        elif s[j] in "dFT":
-                            data.append(h)
-                        elif s[j] == "K":
-                            konfigurace = True
-                        break
-            elif (not ps and nazev in ("--request", "--method")
-                  or ps and len(mala) > 2 and "-method".startswith(mala)):
-                metoda = hodnota[0]
-                i += 0 if rovna else 1
-            elif not ps and nazev in HTTP_DATA or ps and mala in ("-body", "-infile"):
-                data.append(hodnota)
-                i += 0 if rovna else 1
-            elif curl and nazev == "--get":
-                ziskej = True
-            elif curl and nazev == "--config":
-                konfigurace = True
-                i += 0 if rovna else 1
-            elif not s.startswith("-"):
-                h = PRODUKCNI_API.match(s)
-                if h:
-                    hosty.append(h.group("host").lower())
+# Přepínače s hodnotou (hodnota není adresa): dlouhé u curl a wget, krátké u wget.
+HTTP_S_HODNOTOU = {"--header", "--user", "--user-agent", "--output", "--output-dir", "--cookie", "--cookie-jar",
+                   "--cert", "--key", "--cacert", "--capath", "--connect-timeout", "--max-time", "--retry",
+                   "--retry-delay", "--retry-max-time", "--proxy", "--resolve", "--referer", "--write-out",
+                   "--oauth2-bearer", "--url-query", "--variable", "--range", "--limit-rate", "--interface",
+                   "--dns-servers", "--connect-to", "--aws-sigv4", "--post-data", "--post-file", "--body-data",
+                   "--body-file", "--output-document", "--directory-prefix", "--password", "--http-user",
+                   "--http-password", "--timeout", "--tries", "--wait", "--input-file", "--append-output",
+                   "--level", "--quota", "--execute"}
+WGET_S_HODNOTOU = set("OoPUTteiaBDlQw")
+MISTNI_URL = re.compile(r"^[\"']?(https?://)?([^/@\s]*@)?(localhost|127\.0\.0\.1|\[::1\])(?=[:/?\"']|$)", re.I)
+
+
+def _http_slova(program, slova):
+    """Popis rizika zápisu přes HTTP (curl, wget, PowerShell), nebo None. Chce souhlas: zápis do API Supabase,
+    Vercelu a Railway, metoda DELETE/PUT/PATCH kamkoli mimo místní počítač a zápis na adresu v proměnné
+    (cíl nejde ověřit; audit Brixyy/agent-kit#275, krok 4)."""
+    ps, curl = program not in ("curl", "wget"), program == "curl"
+    hosty, adresy, metoda, data, ziskej, konfigurace, i = [], [], None, [], False, False, 0
+    while i < len(slova):
+        s, prom = slova[i]
+        dalsi = slova[i + 1] if i + 1 < len(slova) else ("", False)
+        # PowerShell zapisuje hodnotu i dvojtečkou (-Method:Delete), curl a wget rovnítkem (--request=DELETE).
+        nazev, rovna, za = (s.partition(":") if ps and s.startswith("-") else
+                            s.partition("=") if s.startswith("--") else (s, "", ""))
+        mala = nazev.lower()
+        hodnota = (za, prom) if rovna else dalsi
+        if curl and re.match(r"-[^-]", s):  # krátké přepínače curl, i spojené (-sSX DELETE, -sd '{}')
+            for j in range(1, len(s)):
+                if s[j] == "G":
+                    ziskej = True
+                if s[j] in CURL_S_HODNOTOU:
+                    h = (s[j + 1:], prom) if j + 1 < len(s) else dalsi
+                    i += 0 if j + 1 < len(s) else 1
+                    if s[j] == "X":
+                        metoda = h[0]
+                    elif s[j] in "dFT":
+                        data.append(h)
+                    elif s[j] == "K":
+                        konfigurace = True
+                    break
+        elif (not ps and nazev in ("--request", "--method")
+              or ps and len(mala) > 2 and "-method".startswith(mala)):
+            metoda = hodnota[0]
+            i += 0 if rovna else 1
+        elif not ps and nazev in HTTP_DATA or ps and mala in ("-body", "-infile"):
+            data.append(hodnota)
+            i += 0 if rovna else 1
+        elif curl and nazev == "--get":
+            ziskej = True
+        elif curl and nazev == "--config":
+            konfigurace = True
+            i += 0 if rovna else 1
+        elif not ps and nazev == "--url" or ps and len(mala) > 1 and "-uri".startswith(mala):
+            adresy.append(hodnota)
+            i += 0 if rovna else 1
+        elif not ps and nazev in HTTP_S_HODNOTOU:
+            i += 0 if rovna else 1
+        elif program == "wget" and re.fullmatch(r"-[A-Za-z]", s) and s[1] in WGET_S_HODNOTOU:
             i += 1
-        if not hosty:
-            continue
-        if konfigurace:
-            return f"zápis přes HTTP do API {hosty[0]} (nastavení curl ze souboru -K)"
-        metoda = (metoda or ("POST" if data and not ziskej else "GET")).upper()
-        if metoda in ("GET", "HEAD", "OPTIONS"):
-            continue
+        elif s.startswith("-"):
+            if ps and not rovna and mala in ("-headers", "-contenttype", "-outfile", "-credential", "-websession",
+                                             "-sessionvariable", "-timeoutsec", "-useragent", "-form"):
+                i += 1
+        elif not re.search(r"\s", s):
+            adresy.append((s, prom))
+        i += 1
+    for adresa, _ in adresy:
+        h = PRODUKCNI_API.match(adresa.strip("\"'"))
+        if h:
+            hosty.append(h.group("host").lower())
+    if konfigurace and hosty:
+        return f"zápis přes HTTP do API {hosty[0]} (nastavení curl ze souboru -K)"
+    metoda = (metoda or ("POST" if data and not ziskej else "GET")).upper()
+    if metoda in ("GET", "HEAD", "OPTIONS") or not adresy or all(MISTNI_URL.match(a) for a, _ in adresy):
+        return None
+    if hosty:
         if metoda == "POST" and all(h.startswith("backboard.railway.") for h in hosty) and data and all(
                 not prom and not d.startswith("@") and not re.search(r"\bmutation\b", d, re.I) for d, prom in data):
-            continue  # Railway GraphQL: dotaz bez mutation jen čte
+            return None  # Railway GraphQL: dotaz bez mutation jen čte
         return f"zápis přes HTTP do API {hosty[0]} ({metoda})"
+    if metoda in ("DELETE", "PUT", "PATCH"):
+        return f"zápis nebo mazání přes HTTP ({program} {metoda})"
+    if any(prom and not MISTNI_URL.match(a) for a, prom in adresy):
+        return f"zápis přes HTTP na adresu v proměnné ({program} {metoda}; cíl nejde ověřit)"
     return None
 
 
@@ -971,7 +968,6 @@ VYSTUPY_BUILDU = {"node_modules", "dist", "build", "out", ".next", ".nuxt", ".sv
 DOCASNA_SLOZKA = re.compile(
     r"^(/tmp/|/var/tmp/|/private/tmp/|\$\{?(TMPDIR|TEMP|TMP|RUNNER_TEMP)\}?/|\$env:(TEMP|TMP)/|%(TEMP|TMP)%/"
     r"|([a-z]:|/[a-z])/Users/[^/]+/AppData/Local/Temp/|~/AppData/Local/Temp/)", re.I)
-MAZE_VOLANI = _volani(r"(?P<nazev>rm|Remove-Item|ri|del|erase|rd|rmdir)(\.exe)?")
 PS_HODNOTA = {"erroraction", "ea", "include", "exclude", "filter", "credential", "stream", "warningaction", "wa",
               "informationaction", "infa", "errorvariable", "ev", "outvariable", "ov"}
 
@@ -993,37 +989,59 @@ def _smazatelna_cesta(cesta):
     return posledni in VYSTUPY_BUILDU or posledni.endswith(".egg-info")
 
 
-def mazani_riziko(text):
-    """Popis rizika rekurzivního mazání mimo dočasné složky a výstupy buildu, nebo None."""
-    text = re.sub(r"[\\`]\r?\n", lambda m: " " * len(m.group(0)), _bez_presmerovani(text))
-    maskovany = _maskuj(text)
-    for m in MAZE_VOLANI.finditer(maskovany):
-        nazev = m.group("nazev").lower()
-        slova = _slova(text[m.end():_konec_prikazu(maskovany, m.end())])
-        rekurze, cile, i = False, [], 0
-        while i < len(slova):
-            s, prom = slova[i]
-            mala = s.lower()
-            if s == "--":
-                cile += slova[i + 1:]
-                break
-            if nazev in ("rd", "del", "erase", "rmdir") and re.fullmatch(r"/[a-z]", mala):
-                rekurze |= mala == "/s"
-            elif mala.startswith("--"):
-                rekurze |= mala == "--recursive"
-            elif mala.startswith("-") and len(s) > 1:
-                jmeno = mala[1:].split(":", 1)[0]
-                if "recurse".startswith(jmeno):  # PowerShell -r, -Rec, -Recurse (i rm -r, rm -R)
-                    rekurze = True
-                elif nazev == "rm" and re.fullmatch(r"[rRfivdI]+", s[1:]) and re.search(r"[rR]", s):
-                    rekurze = True  # rm -rf, rm -fR
-                elif jmeno in PS_HODNOTA:
-                    i += 1
-            else:
-                cile += [(c, prom) for c in s.split(",") if c]
-            i += 1
-        if rekurze and (not cile or not all(_smazatelna_cesta(c) for c, _ in cile)):
-            return f"mazání složky ({nazev} rekurzivně) mimo dočasné složky a výstupy buildu"
+MAZE = {"rm", "remove-item", "ri", "del", "erase", "rd", "rmdir"}
+
+
+def _mazani_slova(nazev, slova, z_roury):
+    """Popis rizika mazání, nebo None: rekurzivní mazání mimo dočasné složky a výstupy buildu, a mazání cílů
+    z roury nebo xargs (find | xargs rm, Get-ChildItem | Remove-Item), které nejde ověřit."""
+    rekurze, cile, i = False, [], 0
+    while i < len(slova):
+        s, prom = slova[i]
+        mala = s.lower()
+        if s == "--":
+            cile += slova[i + 1:]
+            break
+        if nazev in ("rd", "del", "erase", "rmdir") and re.fullmatch(r"/[a-z]", mala):
+            rekurze |= mala == "/s"
+        elif mala.startswith("--"):
+            rekurze |= mala == "--recursive"
+        elif mala.startswith("-") and len(s) > 1:
+            jmeno = mala[1:].split(":", 1)[0]
+            if "recurse".startswith(jmeno):  # PowerShell -r, -Rec, -Recurse (i rm -r, rm -R)
+                rekurze = True
+            elif nazev == "rm" and re.fullmatch(r"[rRfivdI]+", s[1:]) and re.search(r"[rR]", s):
+                rekurze = True  # rm -rf, rm -fR
+            elif jmeno in PS_HODNOTA or jmeno in ("path", "literalpath", "lp"):
+                if jmeno in ("path", "literalpath", "lp") and i + 1 < len(slova):
+                    cile += [(c, slova[i + 1][1]) for c in slova[i + 1][0].split(",") if c]
+                i += 1
+        else:
+            cile += [(c, prom) for c in s.split(",") if c]
+        i += 1
+    if z_roury and not cile:
+        return f"mazání souborů z roury nebo xargs ({nazev}; cíle nejde ověřit)"
+    if rekurze and (not cile or not all(_smazatelna_cesta(c) for c, _ in cile)):
+        return f"mazání složky ({nazev} rekurzivně) mimo dočasné složky a výstupy buildu"
+    return None
+
+
+FIND_MAZE = {"rm", "remove-item", "del", "rmdir", "rd", "unlink", "shred", "trash"}
+
+
+def _find_slova(slova):
+    """find -delete / -exec rm: chce souhlas, když některá výchozí složka není dočasná ani výstupem buildu."""
+    starty, maze, i = [], False, 0
+    while i < len(slova) and not re.match(r"[-(!]", slova[i][0]):
+        starty.append(slova[i])
+        i += 1
+    for j in range(i, len(slova)):
+        s = slova[j][0]
+        if s == "-delete" or s in ("-exec", "-execdir", "-ok", "-okdir") and j + 1 < len(slova) and (
+                nazev_programu(slova[j + 1][0]) in FIND_MAZE or nazev_programu(slova[j + 1][0]) in SHELLY):
+            maze = True
+    if maze and not (starty and all(_smazatelna_cesta(c) for c, _ in starty)):
+        return "mazání souborů přes find (-delete, -exec rm) mimo dočasné složky a výstupy buildu"
     return None
 
 
@@ -1034,13 +1052,16 @@ def mazani_riziko(text):
 # zvlášť: výjimka pro issues v jednom příkazu nepustí jiný příkaz v řetězu.
 # Program i podpříkaz smí být v uvozovkách („gh“ api, gh 'api', „C:\Program Files\GitHub CLI\gh.exe“ api);
 # zápis po kouskách (gh"" api) posoudí tvar bez_rozdeleni_slov (review #293).
-GH_API = re.compile(r"(?<![\w.-])[\"']?(\S{0,300}[\\/])?gh(\.exe)?[\"']?(?=[ \t]+[\"']?api[\"']?(?=[ \t]|$))", re.I)
 GH_API_HODNOTA = {"-H", "--header", "-q", "--jq", "-t", "--template", "--hostname", "--cache", "-p", "--preview"}
 GH_API_KRATKE_HODNOTA = "XfFHqtp"
 CESTA_REPA = r"^repos/([^/\s]+/[^/\s]+|[^/\s]*\$[^/\s]*)"
-GH_API_VRATNE = re.compile(CESTA_REPA + r"/(issues(/|$)|pulls/[^/\s]+/merge$)", re.I)
-GH_API_POST_RIZIKO = re.compile(CESTA_REPA + r"/(merges$|merge-upstream$|transfer$|git/refs(/|$)|contents(/|$)"
-                                r"|rulesets(/|$)|branches/.+/(protection(/|$)|rename$)|keys(/|$)|hooks(/|$))", re.I)
+GH_API_VRATNE = [  # (cesta, povolené metody; None = všechny)
+    (re.compile(CESTA_REPA + r"/issues/comments/\d+$", re.I), {"POST", "PATCH"}),  # komentář ne smazat
+    (re.compile(CESTA_REPA + r"/(issues(/(?!comments/\d+$)|$)|pulls/[^/\s]+/merge$)", re.I), None),
+    (re.compile(CESTA_REPA + r"/pulls(/|$)", re.I), {"POST"}),  # úprava a mazání se ptá jako dřív
+    (re.compile(CESTA_REPA + r"/labels$", re.I), {"POST"}),
+    (re.compile(CESTA_REPA + r"/actions/runs/\d+/(rerun|rerun-failed-jobs|cancel)$", re.I), {"POST"}),
+]
 # „..“ nebo zakódovaná tečka v cestě: výjimka pro issues by šla obejít (repos/o/r/issues/5/../../../hooks/1).
 GH_API_SKOK = re.compile(r"\.\.|%2e", re.I)
 
@@ -1087,39 +1108,369 @@ def _gh_api_prikaz(slova):
     return metoda, metoda_prom, pole, vstup, cesta, cesta_prom
 
 
-def gh_api_riziko(text):
-    """Popis rizika příkazu gh api, který zapisuje mimo vratné úpravy, nebo None."""
-    # Pokračování řádku (\ v shellu, ` v PowerShellu) je mezera; délka textu zůstane.
-    text = re.sub(r"[\\`]\r?\n", lambda m: " " * len(m.group(0)), _bez_presmerovani(text))
-    spojeny = bez_rozdeleni_slov(text)
-    return _gh_api_riziko(text) or (_gh_api_riziko(spojeny) if spojeny != text else None)
+def _gh_api_slova(slova):
+    """Popis rizika gh api (slova za „api“), nebo None. Projde čtení (GET), issues a PR (vratné nebo trvale povolené)
+    a GraphQL bez mutation; jiný zápis chce souhlas (čtení projde, ostatní se ptá; audit Brixyy/agent-kit#275, krok 4)."""
+    metoda, metoda_prom, pole, vstup, cesta, cesta_prom = _gh_api_prikaz(slova)
+    if metoda_prom:
+        return "zápis přes GitHub API (metoda v proměnné, nejde ověřit, že jen čte)"
+    metoda = (metoda or ("POST" if pole or vstup else "GET")).upper()
+    cesta = re.sub(r"^https?://[^/]+/|^/|\?.*$|/+$", "", cesta or "")
+    if cesta.lower() == "graphql":
+        for hodnota, prom in pole:
+            nazev, _, obsah = (hodnota or "").partition("=")
+            if nazev == "query" and (prom or obsah.startswith("@") or re.search(r"\bmutation\b", obsah, re.I)):
+                return "změna přes GitHub GraphQL (mutation nebo dotaz, který nejde ověřit)"
+        if vstup:
+            return "změna přes GitHub GraphQL (dotaz ze souboru nebo vstupu nejde ověřit)"
+        return None
+    if metoda in ("GET", "HEAD") or not GH_API_SKOK.search(cesta) and any(
+            vzor.search(cesta) and (metody is None or metoda in metody) for vzor, metody in GH_API_VRATNE):
+        return None
+    return f"zápis přes GitHub API ({metoda} {cesta or '?'}; bez potvrzení projde jen čtení, issues, PR a štítky)"
 
 
-def _gh_api_riziko(text):
-    maskovany = _maskuj(text)
-    for m in GH_API.finditer(maskovany):
-        zacatek = m.end() + re.match(r"[ \t]+[\"']?api[\"']?", maskovany[m.end():]).end()
-        slova = _slova(text[zacatek:_konec_prikazu(maskovany, zacatek)])
-        metoda, metoda_prom, pole, vstup, cesta, cesta_prom = _gh_api_prikaz(slova)
-        if metoda_prom:
-            return "zápis přes GitHub API (metoda v proměnné, nejde ověřit, že jen čte)"
-        metoda = (metoda or ("POST" if pole or vstup else "GET")).upper()
-        cesta = re.sub(r"^https?://[^/]+/|^/|\?.*$", "", cesta or "")
-        if cesta.lower() == "graphql":
-            for hodnota, prom in pole:
-                nazev, _, obsah = (hodnota or "").partition("=")
-                if nazev == "query" and (prom or obsah.startswith("@") or re.search(r"\bmutation\b", obsah, re.I)):
-                    return "změna přes GitHub GraphQL (mutation nebo dotaz, který nejde ověřit)"
-            if vstup:
-                return "změna přes GitHub GraphQL (dotaz ze souboru nebo vstupu nejde ověřit)"
+# Podpříkazy gitu: čtení a běžná vratná práce projdou, ostatní (gc, filter-branch, update-ref, alias…) chce souhlas.
+GIT_PROJDE = frozenset("""
+status log diff show blame annotate grep ls-files ls-tree ls-remote rev-parse rev-list describe shortlog cat-file
+for-each-ref merge-base name-rev show-ref show-branch cherry count-objects var version help check-ignore check-attr
+check-ref-format whatchanged range-diff diff-tree diff-files diff-index verify-commit verify-tag fetch fsck column
+request-pull format-patch archive bundle get-tar-commit-id
+add commit push pull merge rebase cherry-pick revert tag branch init clone mv am apply bisect notes submodule
+sparse-checkout lfs mergetool difftool stage config remote update-index maintenance
+checkout switch restore reset clean rm stash worktree reflog
+""".split())
+GIT_HODNOTA = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--attr-source", "--super-prefix",
+               "--config-env", "--exec-path", "--list-cmds"}
+
+
+def _prepinace(arg):
+    """Přepínače: krátké spojené se rozloží (-rf → -r, -f), dlouhé bez hodnoty (--force=x → --force)."""
+    vysledek = set()
+    for a in arg:
+        if a.startswith("--"):
+            vysledek.add(a.split("=", 1)[0])
+        elif re.fullmatch(r"-[a-zA-Z]+", a):
+            vysledek |= {"-" + z for z in a[1:]}
+    return vysledek
+
+
+def _ma(prep, *nazvy):
+    """Přepínač z `nazvy`, i zkrácený dlouhý (git přijímá jednoznačné zkratky: --har → --hard)."""
+    return any(p in nazvy or p.startswith("--") and len(p) >= 3 and any(n.startswith(p) for n in nazvy if
+                                                                       n.startswith("--")) for p in prep)
+
+
+# Nastavení, kterým git spustí jiný program (pager, editor, ssh, alias, hooky, filtry, ovladače diffu a merge).
+GIT_NASTAVENI_SPOUSTI = re.compile(
+    r"^(core\.(pager|editor|sshcommand|hookspath|fsmonitor|askpass|gitproxy|alternaterefscommand)|pager\.|alias\."
+    r"|sequence\.editor|credential\.|gpg\.|diff\..+\.(textconv|command)|merge\..+\.driver|filter\."
+    r"|uploadpack\.|receive\.|remote\..+\.(uploadpack|receivepack|proxy)|protocol\.|url\.|include"
+    r"|diff\.external|(diff|merge)tool\.|submodule\..+\.update|init\.templatedir|browser\.|web\.browser|man\.)", re.I)
+# Proměnné prostředí se stejným účinkem (GIT_PAGER=x git log; review #312, kolo 3); PAGER a EDITOR jen u gitu.
+GIT_PROMENNE = re.compile(r"GIT_(PAGER|EDITOR|SEQUENCE_EDITOR|SSH|SSH_COMMAND|EXTERNAL_DIFF|CONFIG\w*|ASKPASS"
+                          r"|EXEC_PATH|TEMPLATE_DIR|PROXY_COMMAND)$", re.I)
+PROMENNE_PROGRAMU = re.compile(r"(PAGER|EDITOR|VISUAL|LESSOPEN|LESSCLOSE)$", re.I)
+# Přepínače podpříkazů, které spustí zadaný příkaz (--upload-pack, difftool -x, grep -O, archive --exec).
+GIT_SPOUSTI = {"--upload-pack", "--receive-pack", "--exec", "--extcmd", "--open-files-in-pager", "--exec-path"}
+# Neškodné hodnoty pageru a editoru (GIT_EDITOR=true git rebase --continue, -c core.pager=cat; review #312, kolo 4).
+NESKODNY_PROGRAM = {"", "cat", "true", ":", "less", "more", "less -r", "less -fr"}
+GIT_SPOUSTI_KRATKE = {"clone": "u", "ls-remote": "u", "difftool": "x", "grep": "O"}
+
+
+def _git_spousti(pod, arg, globalni):
+    """Spustí git přes přepínač nebo nastavení jiný program? Vrátí popis, nebo None."""
+    for k, a in enumerate(globalni):
+        hodnota = a[2:] if a.startswith("-c") and len(a) > 2 else globalni[k + 1] if a == "-c" and k + 1 < len(
+            globalni) else a.split("=", 1)[1] if a.startswith("--config-env=") else globalni[k + 1] \
+            if a == "--config-env" and k + 1 < len(globalni) else None
+        if a.split("=", 1)[0] == "--exec-path" or hodnota and GIT_NASTAVENI_SPOUSTI.match(hodnota) and not (
+                re.match(r"(core\.(pager|editor)|pager\.\w+|sequence\.editor)=", hodnota, re.I)
+                and hodnota.split("=", 1)[1].strip().strip("'\"").lower() in NESKODNY_PROGRAM):
+            return f"git s nastavením, které spouští jiný program ({hodnota or a})"
+    if pod == "clone":
+        for k, a in enumerate(arg):
+            hodnota = a.split("=", 1)[1] if a.startswith("--config=") else arg[k + 1] if a in ("-c", "--config") \
+                and k + 1 < len(arg) else a[2:] if a.startswith("-c") and len(a) > 2 else None
+            if hodnota and GIT_NASTAVENI_SPOUSTI.match(hodnota):
+                return f"git clone s nastavením, které spouští jiný program ({hodnota})"
+    pozice = [a for a in arg if not a.startswith("-")]
+    if pod == "config" and pozice[:1] not in (["get"], ["list"]) and any(GIT_NASTAVENI_SPOUSTI.match(a) for a in pozice) \
+            and not any(a in ("--get", "--get-all", "--get-regexp", "-l", "--list", "--unset", "--show-origin")
+                        for a in arg):
+        return "git config s nastavením, které spouští jiný program (pager, editor, alias, hooky…)"
+    if pod in ("clone", "init") and any(a.split("=", 1)[0] == "--template" for a in arg):
+        return f"git {pod} --template (hooky ze šablony se spustí)"
+    kratke = GIT_SPOUSTI_KRATKE.get(pod, "")
+    for a in arg:
+        if a.startswith("--") and any(n.startswith(a.split("=", 1)[0]) for n in GIT_SPOUSTI) and len(a.split("=")[0]) > 3 \
+                or kratke and re.match(r"-[a-zA-Z]*" + kratke, a):
+            return f"git {pod} {a.split('=', 1)[0]} spouští zadaný příkaz"
+    return None
+
+
+def _git_slova(slova, cwd):
+    """Popis rizika příkazu git (slova za programem), nebo None. Push posuzuje riziko_pushe a vzory RIZIKOVE_PRIKAZY."""
+    i = 0
+    while i < len(slova) and slova[i][0].startswith("-"):
+        i += 2 if slova[i][0] in GIT_HODNOTA else 1
+    globalni = [s for s, _ in slova[:i]]
+    if i >= len(slova):
+        return None
+    if slova[i][1]:
+        return "příkaz git s podpříkazem v proměnné (nejde ověřit)"
+    pod, arg = slova[i][0].lower(), [s for s, _ in slova[i + 1:]]
+    prep = _prepinace(arg)
+    pozice = [a for a in arg if not a.startswith("-")]
+    if pod not in GIT_PROJDE:
+        return f"git {pod} (bez potvrzení projde jen čtení a běžná vratná práce)"
+    popis = _git_spousti(pod, arg, globalni)
+    if popis:
+        return popis
+    # Podpříkazy, které spustí libovolný příkaz shellu (review #312): obsah se nedá ověřit tabulkou gitu.
+    if pod == "bisect" and pozice[:1] == ["run"] or pod == "submodule" and "foreach" in pozice[:2] \
+            or pod == "rebase" and _ma(prep, "-x", "--exec"):
+        return f"git {pod} spouští příkaz shellu (bisect run, submodule foreach, rebase --exec)"
+    if pod == "reset" and _ma(prep, "--hard"):
+        return "zahození neuložených změn (git reset --hard)"
+    if pod == "clean" and _ma(prep, "-f", "--force") and not _ma(prep, "-n", "--dry-run"):
+        return "smazání nesledovaných souborů (git clean -f)"
+    if pod == "restore" and (not _ma(prep, "-S", "--staged") or _ma(prep, "-W", "--worktree")):
+        return "zahození neuložených změn (git restore)"
+    if pod == "switch" and _ma(prep, "-f", "--force", "--discard-changes"):
+        return "zahození neuložených změn (git switch -f / --discard-changes)"
+    if pod == "stash" and pozice[:1] == ["clear"]:
+        return "smazání všech uložených změn (git stash clear)"
+    if pod == "worktree" and pozice[:1] == ["remove"] and _ma(prep, "-f", "--force"):
+        return "smazání pracovní kopie i s neuloženými změnami (git worktree remove --force)"
+    if pod == "reflog" and pozice[:1] in (["expire"], ["delete"]):
+        return f"git reflog {pozice[0]} (maže záchrannou historii)"
+    if pod == "rm" and _ma(prep, "-f", "--force") and not _ma(prep, "--cached"):
+        return "smazání souborů i s neuloženými změnami (git rm -f)"
+    if pod == "checkout":
+        return _checkout(arg, prep, cwd)
+    return None
+
+
+def _checkout(arg, prep, cwd):
+    """git checkout: přepnutí větve projde; obnova souborů (--, ., -f, -p, commit + soubor, existující soubor) ne."""
+    if "--" in arg or "." in arg or _ma(prep, "-f", "--force", "-p", "--patch", "--ours", "--theirs", "-m", "--merge",
+                                          "--overlay"):
+        return "zahození neuložených změn (git checkout -- / -f / soubor)"
+    if _ma(prep, "-b", "-B", "--orphan"):
+        return None
+    pozice = [a for a in arg if not a.startswith("-")]
+    if len(pozice) > 1:
+        return "zahození neuložených změn (git checkout <commit> <soubor> přepíše soubor)"
+    if pozice and pozice[0] != "-" and cwd and re.search(r"[./\\*]", pozice[0]) \
+            and os.path.exists(os.path.join(cwd, pozice[0])):
+        return "zahození neuložených změn (git checkout <soubor> přepíše soubor)"
+    return None
+
+
+# Podpříkazy gh: (skupina, sloveso) nebo skupina celá. Projde čtení a vratná práce s issues, PR, štítky a běhy CI;
+# ostatní (repo delete/edit/create, secret set, release, gist, extension install…) chce souhlas.
+GH_CELE = {"search", "browse", "status", "help", "version", "completion", "co", "accessibility"}
+GH_SLOVESA = {
+    "pr": {"view", "list", "status", "diff", "checks", "create", "edit", "comment", "ready", "merge", "close",
+           "reopen", "checkout", "review", "lock", "unlock", "update-branch"},
+    "issue": {"view", "list", "status", "create", "edit", "comment", "close", "reopen", "pin", "unpin", "lock",
+              "unlock", "develop"},
+    "label": {"list", "create", "edit", "clone"},
+    "run": {"view", "list", "watch", "download", "rerun", "cancel"},
+    "workflow": {"view", "list", "enable"},  # run umí nasadit do produkce (review #312)
+    "repo": {"view", "list", "clone", "fork", "set-default"},
+    "release": {"view", "list", "download", "verify", "verify-asset"},
+    "secret": {"list"}, "variable": {"list", "get"}, "gist": {"view", "list", "clone"}, "cache": {"list"},
+    "ruleset": {"list", "view", "check"}, "auth": {"status", "setup-git", "login", "refresh", "switch"},
+    "config": {"get", "list", "set", "clear-cache"}, "alias": {"list", "set", "delete", "import"},
+    "extension": {"list", "search", "browse"}, "ext": {"list", "search", "browse"}, "ssh-key": {"list"},
+    "gpg-key": {"list"}, "org": {"list"}, "project": {"list", "view", "field-list", "item-list"},
+    "codespace": {"list", "view", "logs"}, "attestation": {"verify", "download", "trusted-root"},
+    "agent-task": {"list", "view"},
+}
+GH_HODNOTA = {"-R", "--repo", "--hostname"}
+
+
+def _gh_slova(slova):
+    """Popis rizika příkazu gh (slova za programem), nebo None."""
+    pozice, i = [], 0
+    while i < len(slova) and len(pozice) < 2:
+        s, prom = slova[i]
+        if s.startswith("-"):
+            i += 2 if s in GH_HODNOTA else 1
             continue
-        skok = bool(GH_API_SKOK.search(cesta))
-        if metoda in ("GET", "HEAD") or GH_API_VRATNE.search(cesta) and not skok:
+        pozice.append((s.lower(), prom, i))
+        i += 1
+    if not pozice:
+        return None
+    if pozice[0][1]:
+        return "příkaz gh s podpříkazem v proměnné (nejde ověřit)"
+    skupina = pozice[0][0]
+    if skupina == "api":
+        return _gh_api_slova(slova[pozice[0][2] + 1:])
+    if skupina in GH_CELE:
+        return None
+    sloveso = pozice[1][0] if len(pozice) > 1 else ""
+    if skupina == "pr" and sloveso == "merge" and any(s.split("=")[0] == "--admin" for s, _ in slova):
+        return "sloučení PR mimo povinné kontroly (gh pr merge --admin)"
+    if skupina == "auth" and any(s.split("=")[0] in ("-t", "--show-token") or re.fullmatch(r"-[a-zA-Z]*t[a-zA-Z]*", s)
+                                 for s, _ in slova):
+        return "gh auth s výpisem tokenu (-t, --show-token)"
+    if skupina == "repo" and sloveso == "edit":  # nastavení repa je vratné; zveřejnění ne (#275, nález 3)
+        return "změna viditelnosti repozitáře (gh repo edit --visibility)" if any(
+            s.split("=")[0] == "--visibility" for s, _ in slova) else None
+    if skupina in GH_SLOVESA and (sloveso in GH_SLOVESA[skupina] or not sloveso):
+        return None
+    return f"gh {skupina} {sloveso}".rstrip() + " (bez potvrzení projde jen čtení a vratná práce s issues, PR a CI)"
+
+
+# Kopie, přesun a rozbalení do chráněné složky (audit Brixyy/agent-kit#275, krok 4): cíl „.“ nebo složka bez názvu
+# souboru (cd hooks && cp x .), robocopy, xcopy, tar a unzip. Chráněná je složka s pojistkou nebo hooks.json
+# (hooks agent-kitu, ~/.agents/hooks) a složka .agents; cíl s názvem vlastní kontroly hlídají vzory RIZIKOVE_PRIKAZY.
+KOPIE = {"cp", "copy", "cpi", "copy-item", "mv", "move", "move-item", "mi", "ln", "install", "rsync", "xcopy",
+         "robocopy", "tar", "unzip", "expand-archive", "7z", "bsdtar"}
+CD = {"cd", "chdir", "pushd", "set-location", "sl", "push-location"}
+KOPIE_HODNOTA = {"-t", "--target-directory", "-destination", "-destinationpath", "-d", "-C", "--directory", "-o",
+                 "-f", "--file", "-m", "-g", "-S", "--suffix", "-e", "--exclude", "--include", "-literalpath",
+                 "-path", "-filter", "-include", "-exclude"}
+
+
+def chranena_slozka(cesta):
+    """Složka s pojistkou, spouštěčem nebo hooks.json, nebo složka .agents."""
+    cesta = os.path.normpath(cesta)
+    if os.path.basename(cesta).lower() == ".agents":
+        return True
+    return any(os.path.exists(os.path.join(cesta, n)) for n in ("pojistka.py", "hooks.json", "spust.sh"))
+
+
+def _cile_kopie(jmeno, slova):
+    """Cíle zápisu příkazu kopie (seznam slov); None = cíl je aktuální složka."""
+    pozice, cile, mod, i = [], [], "", 0
+    while i < len(slova):
+        s, _ = slova[i]
+        mala = s.lower()
+        nazev, rovna, za = s.partition("=") if s.startswith("--") else s.partition(":") if jmeno in (
+            "copy-item", "cpi", "move-item", "mi", "expand-archive") else (s, "", "")
+        if jmeno in ("tar", "bsdtar") and i == 0 and re.fullmatch(r"-?[a-zA-Z]+", s) and not s.startswith("--"):
+            mod = s.lstrip("-")
+            if "f" in mod and i + 1 < len(slova):
+                pozice.append(("-f", slova[i + 1][0]))
+                i += 1
+        elif nazev.lower() in ("-t", "--target-directory", "-destination", "-destinationpath") or (
+                jmeno == "unzip" and s == "-d") or (jmeno in ("tar", "bsdtar") and nazev in ("-C", "--directory")) or (
+                jmeno == "7z" and s.startswith("-o")):
+            cile.append(za if rovna else s[2:] if jmeno == "7z" else slova[i + 1][0] if i + 1 < len(slova) else "")
+            i += 0 if rovna or jmeno == "7z" else 1
+        elif jmeno in ("tar", "bsdtar") and nazev in ("-f", "--file"):
+            pozice.append(("-f", za if rovna else slova[i + 1][0] if i + 1 < len(slova) else ""))
+            i += 0 if rovna else 1
+        elif s.startswith("-") or jmeno in ("robocopy", "xcopy") and s.startswith("/"):
+            if mala in KOPIE_HODNOTA and not rovna:
+                i += 1
+            if jmeno in ("tar", "bsdtar") and not s.startswith("--"):
+                mod += s.lstrip("-")
+        else:
+            pozice.append(("", s))
+        i += 1
+    if jmeno in ("tar", "bsdtar"):
+        if "c" in mod or "r" in mod or "u" in mod:  # tar -cf cíl: archiv je zápis
+            return [c for d, c in pozice if d == "-f"]
+        return cile or None if "x" in mod or "--extract" in mod else cile
+    if jmeno in ("unzip", "7z"):
+        return cile or None
+    holo = [c for d, c in pozice if not d]
+    if cile:
+        return cile
+    if jmeno == "robocopy":
+        return holo[1:2] or None
+    if jmeno == "expand-archive":
+        return holo[1:2] or None
+    if len(holo) >= 2 or jmeno in ("ln", "install") and holo:
+        return holo[-1:]
+    if jmeno in ("xcopy", "copy", "cpi", "copy-item", "move", "move-item", "mi") and len(holo) == 1:
+        return None  # copy x bez cíle kopíruje do aktuální složky
+    return []
+
+
+def kopie_riziko(seznam, cwd):
+    """Popis rizika kopie do chráněné složky, nebo None. Sleduje cd v témže příkazu."""
+    slozka = cwd or os.getcwd()
+    for p in seznam:
+        if not p.slova:
             continue
-        # POST na cestu, jejíž poslední část je proměnná ($CESTA, repos/o/r/$X), nejde posoudit.
-        if metoda != "POST" or GH_API_POST_RIZIKO.search(cesta) or (cesta_prom and re.search(r"[$`][^/]*$", cesta)) \
-                or not cesta or skok:
-            return f"zápis přes GitHub API ({metoda} {cesta or '?'})"
+        jmeno = nazev_programu(p.slova[0][0])
+        if jmeno in CD and p.argumenty and not p.argumenty[0][1]:
+            slozka = os.path.join(slozka, os.path.expanduser(p.argumenty[0][0]))
+            continue
+        if jmeno not in KOPIE:
+            continue
+        cile = _cile_kopie(jmeno, p.argumenty)
+        for cil in [None] if cile is None else cile:
+            cesta = slozka if cil is None else os.path.join(slozka, os.path.expanduser(cil))
+            if cil is not None and re.search(r"[$%`]", cil):
+                continue
+            try:
+                # Soubor jiného jména do .agents projde (.agents/jiny.json); do složky hooků ne.
+                if chranena_slozka(cesta) or cil is not None and not os.path.isdir(cesta) \
+                        and os.path.basename(os.path.dirname(os.path.normpath(cesta))).lower() != ".agents" \
+                        and chranena_slozka(os.path.dirname(cesta)):
+                    return f"úprava pojistky nebo hooků ({jmeno} do chráněné složky)"
+            except (OSError, ValueError):
+                return f"úprava pojistky nebo hooků ({jmeno}; cíl nejde ověřit)"
+    return None
+
+
+def _jmena(slovo):
+    """Možné názvy programu: i zápis po kouskách se zpětným lomítkem (g\\h → gh), který shell spojí."""
+    jmena = {nazev_programu(slovo)}
+    if "\\" in slovo and "/" not in slovo:
+        jmena.add(nazev_programu(slovo.replace("\\", "")))
+    return jmena
+
+
+def _jen_ssh(promenna, hodnota):
+    """GIT_SSH_COMMAND="ssh -i klíč -o …" (běžné nastavení klíče) projde; ProxyCommand a LocalCommand spouští program."""
+    return promenna.upper() in ("GIT_SSH_COMMAND", "GIT_SSH") and bool(
+        re.fullmatch(r"(\S*[\\/])?ssh(\.exe)?(\s+[^;&|`$()<>]*)?", hodnota.strip(), re.I)) and not re.search(
+        r"(proxy|local)command|permitlocalcommand|knownhostscommand|match\s+exec", hodnota, re.I)
+
+
+def tabulka_riziko(seznam, cwd=None):
+    """Rozbor po příkazech (audit Brixyy/agent-kit#275, krok 4): git, gh, vercel, railway, curl a spol., mazání a find.
+    Vrátí popis rizika, nebo None."""
+    for p in seznam:
+        if p.skryty:
+            return "příkaz, jehož obsah pojistka nevidí (eval nebo iex s proměnnou, -EncodedCommand)"
+        if not p.slova:
+            continue
+        slova = p.argumenty
+        jmena = _jmena(p.slova[0][0])
+        nastavene = list(p.prirazeni)
+        if jmena & {"export", "declare", "typeset", "set", "setx", "set-item", "set-variable"}:
+            nastavene += [(re.sub(r"^(env:|\$env:)", "", s.split("=", 1)[0], flags=re.I), s.partition("=")[2])
+                          for s, _ in slova if not s.startswith("-")]
+        for promenna, hodnota in nastavene:
+            if (GIT_PROMENNE.match(promenna) or "git" in jmena and PROMENNE_PROGRAMU.match(promenna)) \
+                    and not _jen_ssh(promenna, hodnota) and not (re.search(r"PAGER|EDITOR|VISUAL", promenna, re.I)
+                                                                 and hodnota.strip().lower() in NESKODNY_PROGRAM):
+                return f"proměnná {promenna}, kterou git spustí jiný program"
+        for jmeno in jmena:
+            popis = None
+            if jmeno == "git":
+                popis = _git_slova(slova, cwd)
+            elif jmeno == "gh":
+                popis = _gh_slova(slova)
+            elif jmeno in ("vercel", "railway"):
+                popis = _cli_slova(jmeno, slova)
+            elif jmeno in ("curl", "wget", "invoke-restmethod", "irm", "invoke-webrequest", "iwr"):
+                popis = _http_slova(jmeno, slova)
+            elif jmeno in MAZE:
+                popis = _mazani_slova(jmeno, slova, p.z_roury)
+            elif jmeno == "find":
+                popis = _find_slova(slova)
+            if popis:
+                return popis
     return None
 
 
@@ -1690,7 +2041,7 @@ def _do_konce_prikazu(text, od):
 
 
 # Cíl zápisu v kódu: jen cesta k vlastní kontrole, ne holé slovo „hooks“ (React hooks, git hooks; review #170).
-CIL_V_KODU = re.compile(r"(" + VLASTNI_KONTROLY + r"|" + HOOKS_AK + r"[\\/])", re.I)
+CIL_V_KODU = re.compile(r"(" + VLASTNI_KONTROLY + r"|" + HOOKS_AK + r"[\\/]|\.agents[\\/]?[\"'`])", re.I)
 
 
 def _zapis_do_kontrol(kod, prikaz):
@@ -1746,6 +2097,52 @@ MAZANI_KODEM = re.compile(r"\b(rmtree|remove_tree|rm_rf|rm_r|remove_dir|remove_e
                           r"|\bFileUtils\.(rm_rf|rm_r|remove_dir|remove_entry(_secure)?)\b"
                           r"|\b(rmSync|rm|rmdirSync|rmdir)\s*\((?=[^;]{0,300}?\brecursive\s*:\s*true)")
 CESTA_V_KODU = re.compile(r"\s*\(?\s*[rbfu]?(['\"`])([^'\"`]*)\1")
+
+
+# Příkaz shellu spuštěný z kódu (audit Brixyy/agent-kit#275, krok 4): os.system("…"), subprocess.run([…]),
+# execSync("…"), spawnSync("rm", […]). Řetězce a seznamy řetězců se složí do příkazu a posoudí jako příkaz v terminálu.
+VOLANI_SHELLU = re.compile(r"(?:\bos\s*\.\s*(?:system|popen|exec\w*|spawn\w*)|\bsubprocess\s*\.\s*\w+"
+                           r"|[\w)\]]\s*\.\s*(?:run|call|check_call|check_output|Popen|system|popen|exec\w*|spawn\w*)"
+                           r"|(?<![\w.])(?:system|exec(?:Sync|File|FileSync)?|spawn(?:Sync)?|Popen|qx|run|call|check_call"
+                           r"|check_output))\s*\(\s*")
+RETEZEC_V_KODU = re.compile(r"[rbfu]?('(?:\\.|[^'\\\n])*'|\"(?:\\.|[^\"\\\n])*\"|`[^`]*`)")
+
+
+def _retezec(text):
+    return re.sub(r"\\(.)", r"\1", text[1:-1])
+
+
+def prikazy_v_kodu(prikaz):
+    """Příkazy shellu, které kód interpretu v příkazu spouští (jen zapsané řetězcem nebo seznamem řetězců)."""
+    vysledek = []
+    for kod in kody_interpretu(prikaz):
+        for m in VOLANI_SHELLU.finditer(kod):
+            casti, i = [], m.end()
+            for _ in range(2):  # spawnSync("rm", ["-rf", x]): program a pak seznam argumentů
+                r = RETEZEC_V_KODU.match(kod, i)
+                if r:
+                    casti.append(_retezec(r.group(1)) if len(casti) == 0 and not kod[i:].startswith("[") else
+                                 shlex_quote(_retezec(r.group(1))))
+                    i = r.end()
+                elif kod.startswith("[", i):
+                    konec = kod.find("]", i)
+                    polozky = RETEZEC_V_KODU.findall(kod[i:konec if konec > 0 else len(kod)])
+                    casti += [shlex_quote(_retezec(p)) for p in polozky] + (["$PROMENNA"] if re.search(
+                        r"[\[,]\s*[A-Za-z_]", kod[i:konec if konec > 0 else len(kod)]) else [])
+                    i = konec + 1 if konec > 0 else len(kod)
+                else:
+                    break
+                n = re.match(r"\s*,\s*", kod[i:])
+                if not n:
+                    break
+                i += n.end()
+            if casti:
+                vysledek.append(" ".join(casti))
+    return vysledek
+
+
+def shlex_quote(slovo):
+    return slovo if re.fullmatch(r"[\w./:=@%+-]+", slovo) else "'" + slovo.replace("'", "'\"'\"'") + "'"
 
 
 def mazani_kodem(prikaz):
@@ -1845,8 +2242,9 @@ def potvrzeno(tool_use_id):
 ENV = "čtení .env"
 
 
-def rozbor_prikazu(prikaz):
-    """Vrátí ENV (čtení .env, zakázané bez potvrzení), popis rizika, nebo None."""
+def rozbor_prikazu(prikaz, ps=False, cwd=None, _hloubka=0):
+    """Vrátí ENV (čtení .env, zakázané bez potvrzení), popis rizika, nebo None. ps: příkaz pro PowerShell;
+    cwd: složka příkazu (git checkout <soubor>)."""
     if ENV_CTENI.search(prikaz):
         return ENV
     # Text v uvozovkách se ignoruje, kromě případů, kdy se spouští jako příkaz (sh -c, eval, PowerShell -Command).
@@ -1862,9 +2260,17 @@ def rozbor_prikazu(prikaz):
     popis = mazani_kodem(prikaz)
     if popis:
         return popis
+    if _hloubka < 2:
+        for kod in prikazy_v_kodu(prikaz):
+            popis = rozbor_prikazu(kod, False, cwd, _hloubka + 1)
+            if popis:
+                return popis
+    seznam = prikazy(prikaz, ps)
+    popis = tabulka_riziko(seznam, cwd) or kopie_riziko(seznam, cwd) or cli_obecne_riziko(bez_textu(prikaz), seznam)
+    if popis:
+        return popis
     for text in (bez_heredocu(prikaz), *obsah_spusteni(prikaz)):
-        popis = (cli_riziko(text) or room_riziko(text) or gh_api_riziko(text) or mazani_riziko(text)
-                 or http_zapis_riziko(text))
+        popis = room_riziko(text)
         if popis:
             return popis
     # Vzdálený příkaz bývá v uvozovkách: hledá se v textu s maskovanými uvozovkami, posuzuje v původním.
@@ -1878,15 +2284,16 @@ def rozbor_prikazu(prikaz):
     return None
 
 
-def rozbor_v_podprocesu(prikaz):
+def rozbor_v_podprocesu(prikaz, ps=False, cwd=None):
     """Rozbor s časovým limitem. Vrátí (popis, pushe k ověření). Nestihnutý nebo selhaný rozbor je zákaz:
     s .env v textu bez možnosti potvrzení."""
     # Bajty, ne text: textový režim by převedl konce řádků (\r) a podproces by viděl jiný příkaz než shell.
     duvod = f"příkaz, který pojistka nestihla rozebrat ({len(prikaz)} znaků); příkaz zjednoduš, dlouhý text zapiš do souboru nástrojem Write"
     try:
-        vysledek = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "--rozbor"],
+        argumenty = ["--rozbor"] + (["--ps"] if ps else []) + ([f"--cwd={cwd}"] if cwd else [])
+        vysledek = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), *argumenty],
                                   input=prikaz.encode("utf-8", "surrogatepass"), capture_output=True,
-                                  timeout=CAS_ROZBORU_S)
+                                  timeout=CAS_ROZBORU_S, cwd=cwd if cwd and os.path.isdir(cwd) else None)
         if vysledek.returncode == 0:
             data = json.loads(vysledek.stdout)
             if not isinstance(data["pushe"], list):
@@ -1932,23 +2339,31 @@ def riziko_nastroje(data, v_podprocesu=True):
             return None, None
         cela = cela.replace("\\", "/")
         text = " ".join(str(vstup.get(k, "")) for k in ("old_string", "new_string", "content"))
-        if re.search(VLASTNI_KONTROLY + "$", cela, re.I) or (
+        # Projektové výjimky z repozitáře souboru, soubor mimo repozitář ze složky příkazu (#275, krok 4).
+        try:
+            cwd = data.get("cwd") if isinstance(data.get("cwd"), str) and data.get("cwd") else os.getcwd()
+            slozka = os.path.dirname(os.path.abspath(cela)) if _v_repu(os.path.dirname(os.path.abspath(cela))) else cwd
+            vlastni = vlastni_kontroly(_nejsou_kontroly(nastaveni_projektu(slozka)))
+        except (OSError, ValueError):
+            vlastni = VLASTNI_KONTROLY
+        if re.search(vlastni + "$", cela, re.I) or (
                 je_nastaveni_agenta(cela) and re.search(r"\bhooks\b|disableAllHooks|PreToolUse|pojistka|agent-kit@", text)):
             return "potvrzeni", "úprava pojistky nebo hooků"
         return None, None
 
     if nastroj in ("Bash", "PowerShell") or (vstup.get("command") and "__" not in nastroj):
         prikaz = str(vstup.get("command", ""))
+        ps = nastroj == "PowerShell"
+        cwd = data.get("cwd") if isinstance(data.get("cwd"), str) and data.get("cwd") else os.getcwd()
         if v_podprocesu:
-            popis, pushe = rozbor_v_podprocesu(prikaz)
+            popis, pushe = rozbor_v_podprocesu(prikaz, ps, cwd)
         else:
-            popis, pushe = rozbor_prikazu(prikaz), pushe_k_overeni(prikaz)
+            popis, pushe = rozbor_prikazu(prikaz, ps, cwd), pushe_k_overeni(prikaz)
         if popis == ENV:
             return "deny", ENV_SHELL
         # Push do main/master chce potvrzení v každém repu, i v agent-kitu a šabloně (Brixyy/agent-kit#95).
         # Push bez cílové větve jde do aktuální větve: tu zjistí git ve složce příkazu (Brixyy/agent-kit#123).
-        cwd = data.get("cwd")
-        popis = popis or riziko_pushe(pushe, cwd if isinstance(cwd, str) and cwd else os.getcwd())
+        popis = popis or riziko_pushe(pushe, cwd)
         return ("potvrzeni", popis) if popis else (None, None)
 
     if nastroj.startswith("mcp__"):
@@ -1962,7 +2377,8 @@ def main():
     sys.stderr.reconfigure(encoding="utf-8")
     if "--rozbor" in sys.argv:
         prikaz = sys.stdin.buffer.read().decode("utf-8", "surrogatepass")
-        print(json.dumps({"vysledek": rozbor_prikazu(prikaz), "pushe": pushe_k_overeni(prikaz)}))
+        cwd = next((a[6:] for a in sys.argv if a.startswith("--cwd=")), None)
+        print(json.dumps({"vysledek": rozbor_prikazu(prikaz, "--ps" in sys.argv, cwd), "pushe": pushe_k_overeni(prikaz)}))
         sys.exit(0)
     # Pojistka při vlastní chybě zakazuje (audit Brixyy/agent-kit#275, krok 5): exit(0) při neplatném vstupu
     # akci pustil vždy, pád s kódem 1 tam, kde neplatí „onFailure: block“ (Codex, ~/.agents). V Claude Code

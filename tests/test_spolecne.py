@@ -1,4 +1,4 @@
-"""Test zápisu chyb háčků do ~/.agents/logs/hooky.log (audit Brixyy/agent-kit#275, krok 20): python -I tests/test_spolecne.py"""
+"""Test společného modulu háčků (log chyb, spouštění, repozitář, účet, rozbor shellu): python -I tests/test_spolecne.py"""
 import importlib.util
 import json
 import os
@@ -108,6 +108,33 @@ zapis(spolecne.repozitar("x", lambda prikaz, cwd: "C:/repo" if "rev-parse" in pr
       == ("a/b", "C:/repo"), "repozitar: s kořenem")
 os.environ["AGENT_KIT_UCET"] = "nekdo"
 zapis(spolecne.ucet() == "nekdo", "ucet: z AGENT_KIT_UCET")
+
+
+# Rozbor shellu pro pojistku a budík (krok 4): program na prvním místě, obálky pryč, text v uvozovkách není příkaz.
+def _rozbor(text, ps=False):
+    return [[s for s, _ in p.slova] for p in spolecne.prikazy(text, ps) if p.slova]
+
+
+for text, ps, ocekavano in [
+    ("sudo -u x env A=1 timeout 5 git status", False, [["git", "status"]]),
+    ("echo 'a; git gc' && gh pr list", False, [["echo", "a; git gc"], ["gh", "pr", "list"]]),
+    ('sh -c "git gc"', False, [["git", "gc"]]),
+    ("bash <<'EOF'\ngit gc\nEOF", False, [["git", "gc"]]),
+    ("cat <<EOF\ngit gc\nEOF", False, [["cat"]]),
+    ("x=$(git gc) ; echo ok", False, [["git", "gc"], ["echo", "ok"]]),
+    ("git -C 'my repo' log 2>&1 | tail -1", False, [["git", "-C", "my repo", "log"], ["tail", "-1"]]),
+    ('cmd /c "rd /s /q x"', False, [["rd", "/s", "/q", "x"]]),
+    ("g''h pr list # komentář", False, [["gh", "pr", "list"]]),
+    ("$r = gh pr list", True, [["gh", "pr", "list"]]),
+    ("& \"C:\\Program Files\\gh.exe\" pr list", True, [["C:\\Program Files\\gh.exe", "pr", "list"]]),
+    ("@'\ngit gc\n'@ | Out-File x", True, [["git gc"], ["Out-File", "x"]]),
+]:
+    zapis(_rozbor(text, ps) == ocekavano, f"prikazy: {text!r} → {_rozbor(text, ps)}")
+roura = spolecne.prikazy("find . | xargs -0 rm")
+zapis(roura[-1].program == "rm" and roura[-1].z_roury, "prikazy: xargs předá cíle z roury")
+zapis(any(p.skryty for p in spolecne.prikazy('eval "$X"')), "prikazy: eval s proměnnou nejde rozebrat")
+zapis(spolecne.nazev_programu("C:\\bin\\GH.EXE") == "gh" and spolecne.nazev_programu("vercel@latest") == "vercel",
+      "nazev_programu: cesta, přípona a verze")
 
 shutil.rmtree(DOMOV, ignore_errors=True)
 print("Vše prošlo" if not chyby else f"Selhalo: {len(chyby)}")
