@@ -1725,11 +1725,15 @@ def jednotne(text):
 
 
 def konkretni_krok(krok):
-    """Krok dávky: víc slov, nebo jedno slovo s cestou či názvem nástroje (execute_sql, hooks/pojistka.py).
-    Samotný název programu (git, gh, vercel.cmd) by pustil cokoli s tím slovem (audit Brixyy/agent-kit#275)."""
-    if len(krok.split()) > 1:
+    """Krok dávky: aspoň 10 znaků a buď víc slov s písmeny (supabase db push, vercel --prod), nebo jedno slovo
+    s cestou či názvem nástroje (execute_sql, hooks/pojistka.py). Samotný název programu nebo program s jedním
+    obecným slovem (git, vercel.cmd, git push, gh api, rm -rf) by pustil skoro cokoli (audit Brixyy/agent-kit#275)."""
+    krok = krok.strip()
+    if len(krok) < 10:
+        return False
+    if len([s for s in krok.split() if re.search(r"[^\W_]", s)]) > 1:
         return True
-    return len(krok) >= 8 and bool(re.search(r"[_/\\]|\.(?!(exe|cmd|ps1)$)\w", krok, re.I))
+    return len(krok.split()) == 1 and bool(re.search(r"[_/\\]|\.(?!(exe|cmd|ps1|bat|sh)$)\w", krok, re.I))
 
 
 def potvrzeno_davkou(akce):
@@ -1745,8 +1749,10 @@ def potvrzeno_davkou(akce):
     except OSError:
         return False
     akce = jednotne(akce)
-    # Celá slova: „krok: git push“ nepustí „legit pushover“.
-    return any(re.search(r"(?<!\w)" + re.escape(jednotne(k)) + r"(?!\w)", akce) for k in kroky if konkretni_krok(k))
+    # Celá slova: „krok: git push --force“ nepustí „legit push --forced“. Podtržítko je hranice slova, ať krok
+    # execute_sql platí i pro nástroj mcp__plugin_supabase_supabase__execute_sql.
+    return any(re.search(r"(?<![^\W_])" + re.escape(jednotne(k)) + r"(?![^\W_])", akce)
+               for k in kroky if konkretni_krok(k))
 
 
 def potvrzeno(tool_use_id):
