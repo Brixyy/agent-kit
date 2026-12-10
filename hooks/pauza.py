@@ -77,7 +77,8 @@ def zapni(ted=None, room_cli=None):
     with open(SOUBOR, "w", encoding="utf-8") as f:
         f.write(konec.strftime("%Y-%m-%dT%H:%M") + "\n")
     try:
-        vlakna = json.loads(room_cli(["room-cli", "thread", "list", "--json", "--all", "--include-archived"]) or "[]")
+        vlakna = json.loads(room_cli(["room-cli", "thread", "list", "--json", "--all", "--include-archived",
+                                         "--fields", "id,title,parentThreadId,archivedAt"]) or "[]")
     except ValueError:
         vlakna = []
     sam = os.environ.get("ROOM_THREAD_ID")
