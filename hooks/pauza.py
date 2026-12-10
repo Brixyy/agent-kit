@@ -32,7 +32,7 @@ ZPRAVA = (
     "⏸️ PAUZA od uživatele do {konec}: nic nového.\n"
     "- Nezačínej žádný nový ticket ani nové pracovní pod-vlákno a nedoplňuj kapacitu.\n"
     "- Dotáhni jen rozběhnutou práci: běžící pod-vlákna, jejich už otevřená PR (review, CI, sloučení podle pravidel), "
-    "ověření nasazení.\n"
+    "ověření nasazení. Rozhodnutí, na kterém rozběhnutá práce stojí, polož uživateli hned, ne ráno.\n"
     "- Nenastavuj budíky na hledání nové práce; budíky `wake`, které čekají jen na novou práci, smaž.\n"
     "- Až rozběhnutá práce doběhne, zapiš stav do ticketů (prace-workflow, bod 6) a skonči tah kartou se slovem „pauza“.\n"
     "- Pauza platí do {konec}, nebo dokud uživatel výslovně neřekne pokračovat (zpráva „konec pauzy“)."
