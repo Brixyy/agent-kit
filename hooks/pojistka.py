@@ -1611,10 +1611,27 @@ def main():
         prikaz = sys.stdin.buffer.read().decode("utf-8", "surrogatepass")
         print(json.dumps({"vysledek": rozbor_prikazu(prikaz), "pushe": pushe_k_overeni(prikaz)}))
         sys.exit(0)
+    # Pojistka při vlastní chybě zakazuje (audit Brixyy/agent-kit#275, krok 5): exit(0) při neplatném vstupu
+    # akci pustil vždy, pád s kódem 1 tam, kde neplatí „onFailure: block“ (Codex, ~/.agents). V Claude Code
+    # pád mimo tento obal (nejde spustit Python, chyba syntaxe, časový limit) zastaví „onFailure: block“
+    # v hooks/hooks.json (Claude Code 2.1.295+).
+    # Vstup se čte jako bajty v UTF-8: textový stdin by na Windows dekódoval kódováním systému (cp1250).
     try:
-        data = json.load(sys.stdin)
-    except ValueError:
-        sys.exit(0)
+        data = json.loads(sys.stdin.buffer.read())
+        if not isinstance(data, dict):
+            raise ValueError("vstup není objekt JSON")
+    except ValueError as chyba:
+        vystup("deny", f"Pojistka: neplatný vstup háčku ({chyba}), akce je pro jistotu zakázaná. {OPRAVA}")
+    try:
+        posud(data)
+    except Exception as chyba:
+        vystup("deny", f"Pojistka selhala ({type(chyba).__name__}: {chyba}), akce je pro jistotu zakázaná. {OPRAVA}")
+
+
+OPRAVA = "Potvrzení tu nepomůže; řekni to uživateli a nech opravit hooks/pojistka.py (agent-kit)."
+
+
+def posud(data):
     druh, popis = riziko_nastroje(data)
     if druh == "deny":
         vystup("deny", popis)
