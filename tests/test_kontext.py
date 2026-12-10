@@ -8,6 +8,9 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
+# Háčky s rozbitým vstupem zapisují chybu do logu: v testech do dočasného, ne do ~/.agents/logs/hooky.log.
+os.environ["AGENT_KIT_LOG"] = os.path.join(tempfile.mkdtemp(prefix="hooky-log-"), "hooky.log")
 
 sys.stdout.reconfigure(encoding="utf-8")
 KOREN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")

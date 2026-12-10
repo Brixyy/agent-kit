@@ -17,6 +17,8 @@ os.makedirs(os.path.join(ULOZISTE, "karty"))
 open(os.path.join(ULOZISTE, "karty", "karta-20261205-150818-2cc6.html"), "w").close()
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
 import karta  # noqa: E402  (skutečná šablona karty, aby test četl totéž, co píše skript)
+# Háčky s rozbitým vstupem zapisují chybu do logu: v testech do dočasného, ne do ~/.agents/logs/hooky.log.
+os.environ["AGENT_KIT_LOG"] = os.path.join(tempfile.mkdtemp(prefix="hooky-log-"), "hooky.log")
 
 
 def karta_s(na_tobe):

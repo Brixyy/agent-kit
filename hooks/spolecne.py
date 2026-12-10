@@ -8,7 +8,8 @@ import sys
 import time
 import traceback
 
-LOG = os.path.join(os.path.expanduser("~"), ".agents", "logs", "hooky.log")
+# $AGENT_KIT_LOG přesměruje log (testy háčků ho nastaví, ať falešné chyby nekončí ve skutečném logu).
+LOG = os.environ.get("AGENT_KIT_LOG") or os.path.join(os.path.expanduser("~"), ".agents", "logs", "hooky.log")
 MAX_LOG = 256 * 1024  # větší log se přesune do hooky.log.1 (jedna záloha)
 
 

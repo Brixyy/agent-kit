@@ -1,5 +1,6 @@
 """Test zápisu chyb háčků do ~/.agents/logs/hooky.log (audit Brixyy/agent-kit#275, krok 20): python -I tests/test_spolecne.py"""
 import importlib.util
+import json
 import os
 import shutil
 import subprocess
@@ -54,12 +55,42 @@ except Exception as chyba:  # noqa: BLE001
 for hacek in ("hlavni_vetev", "koordinator", "obrazky", "otazka", "pro_tebe", "verze"):
     domov = tempfile.mkdtemp(prefix=hacek + "-", dir=DOMOV)
     prostredi = dict(os.environ, HOME=domov, USERPROFILE=domov, PYTHONIOENCODING="utf-8")
+    prostredi.pop("AGENT_KIT_LOG", None)
     vysledek = subprocess.run([sys.executable, "-I", os.path.join(HOOKS, hacek + ".py")], input="{rozbitý json",
                               capture_output=True, text=True, encoding="utf-8", env=prostredi, timeout=30)
     log = os.path.join(domov, ".agents", "logs", "hooky.log")
     obsah = open(log, encoding="utf-8").read() if os.path.exists(log) else ""
     zapis(vysledek.returncode == 0 and not vysledek.stdout and f" {hacek}: JSONDecodeError" in obsah
           and "hooky.log" in vysledek.stderr, f"{hacek}: rozbitý vstup → log ({vysledek.returncode}, {obsah.strip()[:80]})")
+
+
+
+def beh(hacek, vstup, cwd=None, log=None):
+    """Spustí háček s dočasným domovem; vrátí obsah logu (výchozího, nebo $AGENT_KIT_LOG)."""
+    domov = tempfile.mkdtemp(prefix=hacek + "-", dir=DOMOV)
+    prostredi = dict(os.environ, HOME=domov, USERPROFILE=domov, PYTHONIOENCODING="utf-8")
+    prostredi.pop("AGENT_KIT_LOG", None)
+    if log:
+        prostredi["AGENT_KIT_LOG"] = log
+    subprocess.run([sys.executable, "-I", os.path.join(HOOKS, hacek + ".py")], input=vstup, capture_output=True, text=True,
+                   encoding="utf-8", env=prostredi, cwd=cwd, timeout=60)
+    cesta = log or os.path.join(domov, ".agents", "logs", "hooky.log")
+    return open(cesta, encoding="utf-8").read() if os.path.exists(cesta) else ""
+
+
+# 5. kontext: rozbitý vstup při startu session.
+zapis(" kontext: JSONDecodeError" in beh("kontext", "{rozbitý json"), "kontext: rozbitý vstup → log")
+# 6. pro_tebe: chybějící nastavení projektu se přeskočí potichu, neplatné se zapíše.
+projekt = tempfile.mkdtemp(prefix="projekt-", dir=DOMOV)
+vstup = json.dumps({"hook_event_name": "Stop", "cwd": projekt, "transcript_path": ""})
+zapis("pro_tebe" not in beh("pro_tebe", vstup), "pro_tebe: chybějící nastavení projektu nic nezapíše")
+os.makedirs(os.path.join(projekt, ".claude"))
+with open(os.path.join(projekt, ".claude", "settings.json"), "w", encoding="utf-8") as f:
+    f.write("{rozbité")
+zapis(" pro_tebe: JSONDecodeError" in beh("pro_tebe", vstup), "pro_tebe: neplatné nastavení projektu → log")
+# 7. $AGENT_KIT_LOG přesměruje log (testy háčků ho používají, ať nepíšou do skutečného logu).
+jiny = os.path.join(DOMOV, "jiny", "hooky.log")
+zapis(" otazka: JSONDecodeError" in beh("otazka", "{x", log=jiny), "AGENT_KIT_LOG přesměruje log")
 
 shutil.rmtree(DOMOV, ignore_errors=True)
 print("Vše prošlo" if not chyby else f"Selhalo: {len(chyby)}")
