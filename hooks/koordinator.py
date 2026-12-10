@@ -15,11 +15,9 @@ Test: python -I tests/test_koordinator.py
 import json
 import os
 import re
-import shutil
-import subprocess
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from spolecne import zapis_chybu  # noqa: E402
+from spolecne import repozitar as spolecny_repozitar, spust, zapis_chybu  # noqa: E402
 
 MIN_DETI = 2  # tolik pod-vláken `#<č> …` musí vlákno založit, aby bylo koordinátor (jednorázové delegování z běžného vlákna nestačí)
 DETE = re.compile(r"#\d+\b")
@@ -39,31 +37,9 @@ DUVOD = (
 
 
 def pust(prikaz, cwd=None):
-    """Výstup příkazu jako text, při chybě nebo vypršení času None. `room-cli` je na Windows `.cmd` s procesem node, který drží
-    roury i po zabití cmd: po vypršení se zabije celý strom (jako v budik.py), jinak by hook přesáhl limit a Claude Code ho přeskočil."""
-    if prikaz[0] == "room-cli":
-        prikaz = [shutil.which("room-cli") or os.environ.get("ROOM_CLI_CMD") or os.environ.get("ROOM_CLI") or "room-cli"] + prikaz[1:]
-    try:
-        proces = subprocess.Popen(prikaz, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=cwd,
-                                  start_new_session=(os.name != "nt"))
-    except OSError:
-        return None
-    try:
-        vystup, _ = proces.communicate(timeout=LIMIT_S)
-    except subprocess.TimeoutExpired:
-        try:
-            if os.name == "nt":
-                subprocess.run(["taskkill", "/T", "/F", "/PID", str(proces.pid)], capture_output=True, timeout=1)
-            else:
-                os.killpg(proces.pid, 9)
-        except (OSError, subprocess.TimeoutExpired):
-            pass
-        try:
-            proces.kill()
-        except OSError:
-            pass
-        return None
-    return vystup.decode("utf-8", "replace") if proces.returncode == 0 else None
+    """Výstup příkazu jako text, při chybě nebo vypršení času None (spolecne.spust: room-cli z PATH nebo $ROOM_CLI_CMD,
+    po vypršení se zabije celý strom procesů, jinak by hook přesáhl limit a Claude Code ho přeskočil)."""
+    return spust(prikaz, LIMIT_S, cwd)
 
 
 def volne_vlakno(vlakno_id, room_cli=pust):
@@ -90,9 +66,8 @@ def volne_vlakno(vlakno_id, room_cli=pust):
 
 def repozitar(cwd):
     """`owner/repo` z `origin` složky cwd."""
-    url = pust(["git", "remote", "get-url", "origin"], cwd=cwd)
-    m = re.search(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?\s*$", url or "")
-    return m.group(1) if m else None
+    r = spolecny_repozitar(cwd, lambda prikaz, c: pust(prikaz, cwd=c), s_korenem=False)
+    return r[0] if r else None
 
 
 def pripravene(repo):

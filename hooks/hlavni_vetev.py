@@ -21,12 +21,10 @@ Test: python -I tests/test_hlavni_vetev.py
 """
 import json
 import os
-import re
-import subprocess
 import sys
 import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from spolecne import zapis_chybu  # noqa: E402
+from spolecne import repozitar as spolecny_repozitar, spust as spolecne_spust, zapis_chybu  # noqa: E402
 
 STROP = 3.0  # s, celý hook; start session se nesmí zdržet
 PLATNOST = 600  # s, mezipaměť výsledku na repozitář
@@ -34,7 +32,6 @@ STARI = 2 * 24 * 3600  # záznamy starší 2 dní se smažou
 CERVENE = {"failure", "timed_out", "startup_failure"}
 ZELENE = {"success", "neutral"}
 UDALOSTI = {"push", "schedule"}  # běhy, které ukazují stav kódu na větvi
-GITHUB = re.compile(r"github\.com[:/]+([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$")
 ZACATEK = time.monotonic()
 
 
@@ -43,16 +40,10 @@ def zbyva():
 
 
 def spust(prikaz, cwd=None):
-    """Výstup příkazu, nebo None při chybě, nenulovém kódu nebo vyčerpaném stropu."""
+    """Oříznutý výstup příkazu, nebo None při chybě, nenulovém kódu nebo vyčerpaném stropu."""
     cas = zbyva()
-    if cas <= 0.1:
-        return None
-    try:
-        p = subprocess.run(prikaz, cwd=cwd, capture_output=True, text=True, encoding="utf-8",
-                           timeout=cas, stdin=subprocess.DEVNULL)
-    except (OSError, subprocess.SubprocessError, ValueError):
-        return None
-    return p.stdout.strip() if p.returncode == 0 else None
+    vystup = spolecne_spust(prikaz, cas, cwd) if cas > 0.1 else None
+    return vystup.strip() if vystup is not None else None
 
 
 def gh(*args):
@@ -90,12 +81,7 @@ def uloz(stav):
 
 def repozitar(cwd):
     """(owner/repo, kořen checkoutu) pro GitHub repozitář ve cwd, jinak None."""
-    if not cwd or not os.path.isdir(cwd):
-        return None
-    koren = spust(["git", "rev-parse", "--show-toplevel"], cwd)
-    adresa = koren and spust(["git", "remote", "get-url", "origin"], cwd)
-    shoda = adresa and GITHUB.search(adresa)
-    return (shoda.group(1) + "/" + shoda.group(2), koren) if shoda else None
+    return spolecny_repozitar(cwd, spust)
 
 
 def vychozi_vetev(repo, koren):

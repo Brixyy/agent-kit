@@ -21,9 +21,10 @@ a důvodem na stderr. Test: python -I tests/test_budik.py
 import json
 import os
 import re
-import shutil
-import subprocess
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from spolecne import spust  # noqa: E402
 
 EXIT_KOD = "--exit-code" in sys.argv
 LIMIT_MIN = 60
@@ -119,39 +120,13 @@ def vlakno_z_loopu():
     přesáhl svůj limit 5 s a Claude Code by budík pustil (review PR #211). Plugin `automations` zakládá i vlákna
     skenů (Workflow scan, Cyber scan); i v nich by delší budík prošel, dopad je jen budík (review PR #211)."""
     vlakno = os.environ.get("ROOM_THREAD_ID")
-    program = shutil.which("room-cli") or os.environ.get("ROOM_CLI_CMD") or os.environ.get("ROOM_CLI")
-    if not vlakno or not program:
+    if not vlakno:
         return False
+    vystup = spust(["room-cli", "thread", "show", vlakno, "--json"], LIMIT_ROOM_CLI_S)
     try:
-        proces = subprocess.Popen([program, "thread", "show", vlakno, "--json"], stdin=subprocess.DEVNULL,
-                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                  start_new_session=(os.name != "nt"))
-    except OSError:
-        return False
-    try:
-        vystup, _ = proces.communicate(timeout=LIMIT_ROOM_CLI_S)
-    except subprocess.TimeoutExpired:
-        _zabij_strom(proces)
-        return False
-    try:
-        return proces.returncode == 0 and z_loopu(json.loads(vystup.decode("utf-8", "replace")))
+        return vystup is not None and z_loopu(json.loads(vystup))
     except ValueError:
         return False
-
-
-def _zabij_strom(proces):
-    """Ukončí proces i s potomky (stejně jako pojistka.py) a nečeká na roury."""
-    try:
-        if os.name == "nt":
-            subprocess.run(["taskkill", "/T", "/F", "/PID", str(proces.pid)], capture_output=True, timeout=1)
-        else:
-            os.killpg(proces.pid, 9)
-    except (OSError, subprocess.TimeoutExpired):
-        pass
-    try:
-        proces.kill()
-    except OSError:
-        pass
 
 
 def main():
