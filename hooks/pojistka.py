@@ -494,6 +494,10 @@ RIZIKOVE_PRIKAZY = [
      r"\s-Method\s+(Delete|Put|Patch)\b", "zápis nebo mazání přes HTTP (PowerShell)"),
     (r"\bdocker(-compose|\s+compose)\b[^\n;&|]*\sdown\b[^\n;&|]*\s(-v|--volumes|--rmi)\b", "smazání dat kontejnerů (docker compose down -v)"),
     (r"\bdocker\s+(volume\s+(rm|remove|prune)|system\s+prune\b[^\n;&|]*--volumes)\b", "smazání svazků dockeru"),
+    # Místní mazání (audit Brixyy/agent-kit#275, nález 2): zahození neuložených a nesledovaných souborů.
+    (r"\bgit\s+reset\b[^\n;&|]*\s--hard\b", "zahození neuložených změn (git reset --hard)"),
+    (r"\bgit\s+clean\b(?![^\n;&|]*\s(-[a-zA-Z]*n|--dry-run)\b)[^\n;&|]*\s(-[a-zA-Z]*f|--force)\b",
+     "smazání nesledovaných souborů (git clean -f)"),
     # Sloučení přes administrátora obchází povinné kontroly (audit Brixyy/agent-kit#96).
     (r"\bgh\s+pr\s+merge\b[^\n;&|]*\s--admin\b", "sloučení PR mimo povinné kontroly (gh pr merge --admin)"),
     # Úpravy issues (zavřít, štítek, komentář) jsou vratné a sloučení PR je trvale povolené (i přes REST v cloudu);
@@ -770,6 +774,64 @@ def cli_riziko(text):
         cli = "vercel" if m.group("vercel") else "railway"
         if m.start(cli) not in rozebrane:
             return f"změna přes {cli} (příkaz, který pojistka nerozebrala)"
+    return None
+
+
+# Místní mazání (audit Brixyy/agent-kit#275, nález 2): rekurzivní rm, Remove-Item -Recurse, rd /s, del /s chtějí
+# potvrzení, když některý cíl není v dočasné složce ani výstupem buildu. Cíl z proměnné nebo z roury se nedá ověřit.
+VYSTUPY_BUILDU = {"node_modules", "dist", "build", "out", ".next", ".nuxt", ".svelte-kit", ".turbo", ".cache",
+                  ".parcel-cache", ".vite", ".expo", ".output", "coverage", "htmlcov", "__pycache__", ".pytest_cache",
+                  ".mypy_cache", ".ruff_cache", ".tox", ".nox", "target", "storybook-static"}
+DOCASNA_SLOZKA = re.compile(
+    r"^(/tmp/|/var/tmp/|/private/tmp/|\$\{?(TMPDIR|TEMP|TMP|RUNNER_TEMP)\}?/|\$env:(TEMP|TMP)/|%(TEMP|TMP)%/"
+    r"|([a-z]:|/[a-z])/Users/[^/]+/AppData/Local/Temp/|~/AppData/Local/Temp/)", re.I)
+MAZE_VOLANI = _volani(r"(?P<nazev>rm|Remove-Item|ri|del|erase|rd|rmdir)(\.exe)?")
+PS_HODNOTA = {"erroraction", "ea", "include", "exclude", "filter", "credential", "stream", "warningaction", "wa",
+              "informationaction", "infa", "errorvariable", "ev", "outvariable", "ov"}
+
+
+def _smazatelna_cesta(cesta):
+    """Cesta v dočasné složce (ne celá dočasná složka) nebo uvnitř výstupu buildu, bez „..“."""
+    c = cesta.replace("\\", "/")
+    casti = [x for x in c.split("/") if x not in ("", ".")]
+    if not casti or ".." in casti:
+        return False
+    if DOCASNA_SLOZKA.match(c):
+        return bool(DOCASNA_SLOZKA.sub("", c).strip("/*"))
+    return any(x.lower() in VYSTUPY_BUILDU or x.lower().endswith(".egg-info") for x in casti)
+
+
+def mazani_riziko(text):
+    """Popis rizika rekurzivního mazání mimo dočasné složky a výstupy buildu, nebo None."""
+    text = re.sub(r"[\\`]\r?\n", lambda m: " " * len(m.group(0)), _bez_presmerovani(text))
+    maskovany = _maskuj(text)
+    for m in MAZE_VOLANI.finditer(maskovany):
+        nazev = m.group("nazev").lower()
+        slova = _slova(text[m.end():_konec_prikazu(maskovany, m.end())])
+        rekurze, cile, i = False, [], 0
+        while i < len(slova):
+            s, prom = slova[i]
+            mala = s.lower()
+            if s == "--":
+                cile += slova[i + 1:]
+                break
+            if nazev in ("rd", "del", "erase", "rmdir") and re.fullmatch(r"/[a-z]", mala):
+                rekurze |= mala == "/s"
+            elif mala.startswith("--"):
+                rekurze |= mala == "--recursive"
+            elif mala.startswith("-") and len(s) > 1:
+                jmeno = mala[1:].split(":", 1)[0]
+                if "recurse".startswith(jmeno):  # PowerShell -r, -Rec, -Recurse (i rm -r, rm -R)
+                    rekurze = True
+                elif nazev == "rm" and re.fullmatch(r"[rRfivdI]+", s[1:]) and re.search(r"[rR]", s):
+                    rekurze = True  # rm -rf, rm -fR
+                elif jmeno in PS_HODNOTA:
+                    i += 1
+            else:
+                cile += [(c, prom) for c in s.split(",") if c]
+            i += 1
+        if rekurze and (not cile or not all(_smazatelna_cesta(c) for c, _ in cile)):
+            return f"mazání složky ({nazev} rekurzivně) mimo dočasné složky a výstupy buildu"
     return None
 
 
@@ -1316,10 +1378,8 @@ VYPIS_S_TEXTEM = re.compile(r"<<<|--format|--pretty|\bformat:", re.I)
 BEZ_UVOZOVEK = re.compile(r"'[^']*'|\"(\\.|[^\"\\])*\"")
 
 
-def zapis_interpretem(prikaz, hloubka=0, cely=None):
-    """True, když kód interpretu v příkazu (-c/-e, heredoc, roura do interpretu, i uvnitř sh -c) zapisuje
-    do vlastních kontrol."""
-    cely = cely if cely is not None else prikaz
+def kody_interpretu(prikaz, hloubka=0):
+    """Kód interpretu v příkazu (-c/-e, heredoc, roura do interpretu, i uvnitř sh -c do hloubky 2)."""
     telesa = []
     text = bez_heredocu(prikaz, telesa)
     maskovany = _maskuj(text)
@@ -1337,9 +1397,31 @@ def zapis_interpretem(prikaz, hloubka=0, cely=None):
                 if not VYPIS_DO_ROURY.match(usek) or VYPIS_S_TEXTEM.search(usek):
                     kody.append(usek)
     kody += [telo for prvni, telo in telesa if INTERPRET.search(_maskuj(prvni))]
-    if any(_zapis_do_kontrol(k, cely) for k in kody):
-        return True
-    return hloubka < 2 and any(zapis_interpretem(t, hloubka + 1, cely) for t in obsah_spusteni(prikaz))
+    if hloubka < 2:
+        for t in obsah_spusteni(prikaz):
+            kody += kody_interpretu(t, hloubka + 1)
+    return kody
+
+
+def zapis_interpretem(prikaz):
+    """True, když kód interpretu v příkazu zapisuje do vlastních kontrol."""
+    return any(_zapis_do_kontrol(k, prikaz) for k in kody_interpretu(prikaz))
+
+
+# Rekurzivní mazání kódem: Python a Perl rmtree, Perl remove_tree, Ruby FileUtils, Node fs.rm s recursive.
+MAZANI_KODEM = re.compile(r"\b(rmtree|remove_tree|rm_rf|rm_r|remove_dir|remove_entry(_secure)?)\s*\(?"
+                          r"|\b(rmSync|rm|rmdirSync|rmdir)\s*\((?=[^)]*\brecursive\s*:\s*true)")
+CESTA_V_KODU = re.compile(r"\s*\(?\s*[rbfu]?(['\"`])([^'\"`]*)\1")
+
+
+def mazani_kodem(prikaz):
+    """Popis rizika, když kód interpretu maže složku jinde než v dočasné složce nebo výstupu buildu, jinak None."""
+    for kod in kody_interpretu(prikaz):
+        for m in MAZANI_KODEM.finditer(kod):
+            cesta = CESTA_V_KODU.match(kod, m.end())
+            if not (cesta and _smazatelna_cesta(cesta.group(2))):
+                return "mazání složky kódem (rmtree, rm_rf, fs.rm) mimo dočasné složky a výstupy buildu"
+    return None
 
 
 def vystup(rozhodnuti, duvod):
@@ -1426,8 +1508,11 @@ def rozbor_prikazu(prikaz):
             return nazev
     if zapis_interpretem(prikaz):
         return "úprava pojistky nebo hooků"
+    popis = mazani_kodem(prikaz)
+    if popis:
+        return popis
     for text in (bez_heredocu(prikaz), *obsah_spusteni(prikaz)):
-        popis = cli_riziko(text) or room_riziko(text)
+        popis = cli_riziko(text) or room_riziko(text) or mazani_riziko(text)
         if popis:
             return popis
     # Vzdálený příkaz bývá v uvozovkách: hledá se v textu s maskovanými uvozovkami, posuzuje v původním.
