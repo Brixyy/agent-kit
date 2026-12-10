@@ -809,6 +809,10 @@ MCP_PRIPADY = [
 ]
 
 SOUBORY = [
+    # Projektové výjimky jsou vlastní kontrolou (audit Brixyy/agent-kit#275, krok 17).
+    ("Write", "C:\\Users\\Admin\\Dev\\elyon\\.agents\\pojistka.json", "{}", "deny"),
+    ("Edit", "/code/elyon/.agents/pojistka.json", "x", "deny"),
+    ("Write", "/code/elyon/.agents/jiny.json", "{}", "PROJDE"),
     ("Edit", "C:\\Users\\Admin\\Dev\\agent-kit\\hooks\\pojistka.py", "x", "deny"),
     ("Write", "/home/u/.codex/hooks.json", "{}", "deny"),
     ("Edit", "C:\\Users\\Admin\\.claude\\settings.json", '"hooks": {}', "deny"),
@@ -1400,6 +1404,50 @@ ulohy.append(("hook: room-cli loop create --cron", lambda: hook(bash("room-cli l
 ulohy.append(("hook: room-cli loop create --in", lambda: hook(bash("room-cli loop create --project p --name x --in 5m")), "PROJDE"))
 ulohy.append(("hook: room-cli loop update", lambda: hook(bash("room-cli loop update auto_1 --project p --prompt y")), "PROJDE"))
 ulohy.append(("hook: python zápis do pojistky", lambda: hook(bash(f"python -c \"open('{_H}','w')\"")), "deny"))
+# Projektové výjimky (audit Brixyy/agent-kit#275, krok 17): bez nastavení v pracovní složce (repo VETEV) se čtecí
+# skript Elyonu i úprava modulu prove_statika ptají; úprava nastavení chce potvrzení i z terminálu.
+for prikaz in (SSH + f" vps '{CTENI} sql' < dotaz.sql", SSH + f" vps '{API} /status'",
+               "sed -i s/a/b/ src/prove_statika/" + "pojistka.py", "echo {} > .agents/" + "pojistka.json"):
+    ulohy.append(("bez nastavení projektu: " + prikaz[:50], lambda p=prikaz: hook(bash(p), slozka=VETEV), "deny"))
+
+
+def nastaveni_v_repu():
+    """Nastavení se hledá od složky nahoru po kořen repa, nad ním už ne; mimo repo jen ve složce."""
+    koren = tempfile.mkdtemp()
+    repo = os.path.join(koren, "repo")
+    podslozka = os.path.join(repo, "a", "b")
+    os.makedirs(podslozka)
+    os.makedirs(os.path.join(repo, ".git"))
+    for kde in (koren, repo):
+        os.makedirs(os.path.join(kde, ".agents"))
+        with open(os.path.join(kde, ".agents", "pojistka.json"), "w", encoding="utf-8") as f:
+            json.dump({"kde": os.path.basename(kde)}, f)
+    vysledky = [pojistka.nastaveni_projektu(podslozka).get("kde"), pojistka.nastaveni_projektu(repo).get("kde"),
+                pojistka.nastaveni_projektu(os.path.join(koren)).get("kde")]
+    os.remove(os.path.join(repo, ".agents", "pojistka.json"))
+    vysledky.append(pojistka.nastaveni_projektu(podslozka).get("kde"))
+    os.makedirs(os.path.join(koren, "mimo", "x"))
+    vysledky.append(pojistka.nastaveni_projektu(os.path.join(koren, "mimo", "x")).get("kde"))
+    ocekavano = ["repo", "repo", os.path.basename(koren), None, None]
+    return vysledky == ocekavano, f"{vysledky}"
+
+
+ulohy.append(("nastavení projektu: hledání v repu", nastaveni_v_repu, None))
+
+
+def neplatne_vyjimky():
+    """Neplatné položky se nepoužijí: libovolný příkaz, skok .., host se znaky shellu, hooks a skrytá složka."""
+    vzory = pojistka.ssh_cteci_vzory({"ssh_cteni": [
+        {"host": "vps", "prikaz": "sudo reboot", "cesta_api": True}, {"host": "vps; x", "prikaz": "/opt/a.sh", "cesta_api": True},
+        {"host": "vps", "prikaz": "/opt/x/../y.sh", "cesta_api": True}, {"host": "vps", "prikaz": "/opt/a.sh'; rm x; '", "cesta_api": True},
+        {"host": "vps", "prikaz": "/opt/a.sh", "rezimy": ["sql|.*"]}, "text", {"host": "vps", "prikaz": "/opt/a.sh"}]})
+    vyjimky = pojistka._nejsou_kontroly({"nejsou_kontroly": ["hooks/pojistka.py", ".x/pojistka.py", "pojistka.py",
+                                                            "src/jiny.py", 5, "src/modul/pojistka.py"]})
+    spatne = pojistka.ssh_cteci_vzory({"ssh_cteni": "x"}) + pojistka._nejsou_kontroly({"nejsou_kontroly": "x"})
+    return vzory == [] and vyjimky == ["modul"] and spatne == [], f"{len(vzory)} vzorů, výjimky {vyjimky}, {spatne}"
+
+
+ulohy.append(("nastavení projektu: neplatné položky", neplatne_vyjimky, None))
 ulohy.append(("hook: python čtení pojistky", lambda: hook(bash(f"python -c \"print(open('{_H}').read())\"")), "PROJDE"))
 ulohy.append(("hook: room-cli thread archive --self",lambda: hook(bash("room-cli thread archive --self")), "PROJDE"))
 ulohy.append(("codex: room-cli instructions set", lambda: hook({"tool_input": {"command": "room-cli instructions set x"}}, "--exit-code"), "deny"))
