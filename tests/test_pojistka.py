@@ -651,6 +651,45 @@ PRIPADY = [
 
 
 # Push bez cílové větve jde do aktuální větve (Brixyy/agent-kit#123): (příkaz, složka, očekávání).
+# Další zápisy do produkce (audit Brixyy/agent-kit#275, nález 3): viditelnost repa a HTTP do API Supabase, Vercelu
+# a Railway. Čtení (GET) a GraphQL dotaz Railway bez mutation projdou.
+SUPA_API = "https://api.supabase.com/v1/projects/abc/database/query"
+PRIPADY += [(p, "deny") for p in (
+    "gh repo edit --visibility public", "gh repo edit Brixyy/x --visibility public --accept-visibility-change-consequences",
+    f"curl -X POST {SUPA_API} -H 'Authorization: Bearer $T' -d '{{\"query\": \"select 1\"}}'",
+    f"curl {SUPA_API} --data @dotaz.json", f"curl -s {SUPA_API} --json '{{}}'", f"curl -XPOST {SUPA_API}",
+    "curl --request=PATCH https://api.supabase.com/v1/projects/abc/config/auth",
+    "curl -X PATCH https://abc.supabase.co/rest/v1/users?id=eq.1 -d '{\"a\":1}'",
+    "curl https://abc.supabase.co/rest/v1/users -d '{\"a\":1}'",
+    "curl -X DELETE https://api.vercel.com/v9/projects/x", "curl https://api.vercel.com/v10/projects/x/env -d '{}'",
+    "curl -H \"Authorization: Bearer $V\" -X POST https://api.vercel.com/v13/deployments --data-binary @d.json",
+    "wget --post-data='a=1' https://api.vercel.com/v1/x",
+    "curl https://backboard.railway.app/graphql/v2 -d '{\"query\": \"mutation { serviceDelete(id: \\\"x\\\") }\"}'",
+    "curl https://backboard.railway.com/graphql/v2 -d @dotaz.json", "curl https://backboard.railway.com/graphql/v2 -d \"$Q\"",
+    "Invoke-RestMethod -Method Post -Uri https://api.vercel.com/v1/x -Body $b",
+    "irm https://api.supabase.com/v1/projects/abc/database/query -Method POST -Body '{}'",
+    "iwr -Uri https://api.vercel.com/v1/x -Body '{}'",
+    f"bash -c 'curl -X POST {SUPA_API}'",
+    # Review PR #300: spojené krátké přepínače, adresa s & v uvozovkách, PowerShell s dvojtečkou, nastavení ze souboru.
+    "curl -sX POST https://api.vercel.com/v1/x", "curl -sSX DELETE https://api.vercel.com/v9/projects/x",
+    "curl -sd '{}' https://api.vercel.com/v10/projects/x/env",
+    "curl \"https://abc.supabase.co/rest/v1/users?id=eq.1&name=eq.x\" -X DELETE",
+    "curl 'https://abc.supabase.co/rest/v1/users?id=eq.1&name=eq.x' -d '{\"a\":1}'",
+    "Invoke-RestMethod -Uri https://api.vercel.com/v1/x -Method:Delete",
+    "Invoke-RestMethod -Uri:https://api.vercel.com/v1/x -Method Delete",
+    "curl --url=https://api.vercel.com/v1/x -X POST", "curl -K nastaveni.txt https://api.vercel.com/v1/x",
+    "curl -sBX DELETE https://api.vercel.com/v1/x", "curl -Bd x https://api.vercel.com/v1/x")]
+PRIPADY += [(p, "PROJDE") for p in (
+    "gh repo edit --description x", "gh repo view --json visibility",
+    f"curl {SUPA_API}", "curl -s https://api.vercel.com/v9/projects -H \"Authorization: Bearer $V\"",
+    "curl -G https://abc.supabase.co/rest/v1/users -d select=id", "curl -X GET https://api.vercel.com/v9/projects",
+    "curl https://backboard.railway.com/graphql/v2 -d '{\"query\": \"query { me { id } }\"}'",
+    "curl -x http://proxy:8080 https://api.vercel.com/v9/projects", "curl -d a=1 https://example.com/api",
+    "Invoke-RestMethod -Uri https://api.vercel.com/v9/projects -Headers $h",
+    'git commit -m "curl -X POST https://api.vercel.com/v1/x"',
+    "curl -sG -d select=id https://abc.supabase.co/rest/v1/users", "curl -sSL -H 'Authorization: Bearer x' https://api.vercel.com/v9/projects",
+    "curl -o out.json -sS https://abc.supabase.co/rest/v1/users?select=id", "curl -xPOST https://api.vercel.com/v9/projects",
+    "curl \"https://abc.supabase.co/rest/v1/users?id=eq.1&name=eq.x\" && echo -X DELETE")]
 # Místní mazání (audit Brixyy/agent-kit#275, nález 2): rekurzivní mazání mimo dočasné složky a výstupy buildu,
 # git reset --hard a git clean -f se ptají.
 PRIPADY += [(p, "deny") for p in (
@@ -815,6 +854,12 @@ SQL = SUPA_MCP + "execute_sql"
 MCP_PRIPADY = [
     ("mcp__scheduled-tasks__delete_scheduled_task", {}, "PROJDE"),
     ("mcp__x__delete_branch", {}, "deny"),
+    # Zápis souborů přes MCP GitHubu do main/master nebo bez větve (audit Brixyy/agent-kit#275, nález 3).
+    *[(n, v, "deny") for n in ("mcp__github__push_files", "mcp__github__create_or_update_file",
+                               "mcp__plugin_github_github__push_files", "mcp__gitlab__create_or_update_file")
+      for v in ({"branch": "main"}, {"branch": "master"}, {"branch": "refs/heads/main"}, {})],
+    *[(n, {"branch": "feat/x"}, "PROJDE") for n in ("mcp__github__push_files", "mcp__github__create_or_update_file")],
+    ("mcp__github__merge_pull_request", {"pullNumber": 5, "merge_method": "squash"}, "PROJDE"),
     *[(RAILWAY_MCP + n, {}, "deny") for n in (
         "delete-volume", "delete-service", "set-variables", "redeploy", "accept-deploy", "update-service",
         "create-deployment", "get-bucket-credentials", "railway-agent", "restart-service", "Delete-Volume")],
@@ -1396,6 +1441,14 @@ for prikaz, ocekavano in [("room-cli loop delete cl_hotovy --yes", "PROJDE"),
     zapis(skutecne == ocekavano, skutecne.ljust(7) + prikaz + " (bez ROOM_PROJECT_ID)")
 print(f"rozbor v jednom procesu: {time.time() - zacatek:.1f} s")
 
+# Konkrétní krok dávky (audit Brixyy/agent-kit#275, krok 18).
+for krok, ocekavano in [("execute_sql", True), ("agent-kit/hooks/pojistka.py", True), ("supabase db push", True),
+                        ("vercel --prod", True), ("git push --force", True), ("git", False), ("vercel", False),
+                        ("gh", False), ("git.exe", False), ("vercel.cmd", False), ("supabase", False),
+                        ("room-cli", False), ("git push", False), ("gh api", False), ("rm -rf", False),
+                        ("git -", False), ("deploy-prod.sh", False), ("vercel-cli.bat", False), ("--- --- ---", False)]:
+    zapis(pojistka.konkretni_krok(krok) == ocekavano, f"konkrétní krok {krok!r}: {ocekavano}")
+
 
 # 2. Celá cesta hooku ve vlastních procesech, souběžně: vzorek případů, Codex, potvrzení, výkon.
 def s_potvrzenim(obsah, prikazy, stari_s=0):
@@ -1408,7 +1461,8 @@ def s_potvrzenim(obsah, prikazy, stari_s=0):
     if stari_s:
         os.utime(cesta, (time.time() - stari_s,) * 2)
     prostredi = dict(PROSTREDI, HOME=domov, USERPROFILE=domov)
-    return [hook(dict(bash(p), tool_use_id=f"t{i}"), prostredi=prostredi) for i, p in enumerate(prikazy)]
+    return [hook(dict(p if isinstance(p, dict) else bash(p), tool_use_id=f"t{i}"), prostredi=prostredi)
+            for i, p in enumerate(prikazy)]
 
 
 def vykon(prikaz, ssh_zakaz=False):
@@ -1419,7 +1473,9 @@ def vykon(prikaz, ssh_zakaz=False):
 
 
 ulohy = []  # (popis, funkce, očekávání nebo None = funkce vrací (ok, text))
-for prikaz, ocekavano in PRIPADY[::15] + [p for p in PRIPADY if len(p[0]) > 1_000]:
+# Vzorek bez příkazů room-cli: ve vlastním procesu se ptají skutečného Cloudroomu (v CI chybí, výsledek by závisel
+# na prostředí); v jednom procesu výše běží všechny s náhradou room-cli.
+for prikaz, ocekavano in [p for p in PRIPADY if "room-cli" not in p[0]][::15] + [p for p in PRIPADY if len(p[0]) > 1_000]:
     ulohy.append(("hook: " + prikaz[:60], lambda p=prikaz: hook(bash(p)), ocekavano))
 for prikaz, cwd, ocekavano in PUSH_PRIPADY[:3] + PUSH_PRIPADY[-6:]:
     ulohy.append((f"hook [{os.path.basename(cwd)}]: " + prikaz[-40:], lambda p=prikaz, c=cwd: hook(bash(p, c)), ocekavano))
@@ -1437,6 +1493,16 @@ for nazev, obsah, prikazy, ocekavano, stari in [
     ("dávka: všechny kroky, opakovaně", "krok: vercel --prod\nkrok: supabase db push\n", [VERCEL, SUPA, SUPA, VERCEL], ["PROJDE"] * 4, 0),
     ("dávka: jiný krok zastaví", "krok: supabase db push\n", [PUSH, SUPA], ["deny", "PROJDE"], 0),
     ("dávka: po 15 minutách neplatí", "krok: supabase db push\n", [SUPA], ["deny"], 16 * 60),
+    # Krok jen s názvem programu neplatí, ani jako jednorázové potvrzení; shoda jen celých slov (#275, krok 18).
+    ("dávka: krok git nepustí nic", "krok: git\n", [PUSH, PUSH], ["deny", "deny"], 0),
+    ("dávka: krok supabase nepustí nic", "krok: supabase\n", [SUPA], ["deny"], 0),
+    ("dávka: kousek slova nepustí", "krok: supabase db pus\n", [SUPA], ["deny"], 0),
+    ("dávka: nekonkrétní krok vedle platného", "krok: git\nkrok: supabase db push\n", [PUSH, SUPA], ["deny", "PROJDE"], 0),
+    ("dávka: krok git push je obecný", "krok: git push\n", [PUSH], ["deny"], 0),
+    # Review PR #301: podtržítko je hranice slova, krok execute_sql platí pro nástroj MCP Supabase.
+    ("dávka: execute_sql pro nástroj MCP", "krok: execute_sql\n",
+     [mcp(SQL, {"query": "delete from users"}), mcp("mcp__plugin_supabase_supabase__execute_sql", {"query": "delete from users"})],
+     ["PROJDE", "PROJDE"], 0),
 ]:
     ulohy.append(("potvrzení: " + nazev, lambda o=obsah, p=prikazy, s=stari: s_potvrzenim(o, p, s), ocekavano))
 # Výkon: hook má 10 s; úmyslně sestavený dlouhý vstup musí skončit včas, rozborem nebo zákazem
