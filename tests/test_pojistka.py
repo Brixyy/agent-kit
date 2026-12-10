@@ -57,6 +57,22 @@ _git(UPSTREAM, "config", "push.default", "upstream")
 BEZ_COMMITU = _repo("novy", "main", commit=False)
 MIMO = os.path.join(KOREN, "mimo").replace("\\", "/")
 os.makedirs(MIMO)
+# Úklid větví (global/podrobnosti/uklid.md): sloučená, sloučená squashem a nesloučená větev.
+UKLID = _repo("uklid", "main")
+_git(UKLID, "branch", "sloucena")
+_git(UKLID, "checkout", "-q", "-b", "squash")
+with open(os.path.join(UKLID, "a.txt"), "w") as f:
+    f.write("a\n")
+_git(UKLID, "add", "a.txt")
+_git(UKLID, "commit", "-q", "-m", "a")
+_git(UKLID, "checkout", "-q", "-b", "nesloucena", "main")
+with open(os.path.join(UKLID, "b.txt"), "w") as f:
+    f.write("b\n")
+_git(UKLID, "add", "b.txt")
+_git(UKLID, "commit", "-q", "-m", "b")
+_git(UKLID, "checkout", "-q", "main")
+_git(UKLID, "checkout", "-q", "squash", "--", "a.txt")
+_git(UKLID, "commit", "-q", "-m", "a (squash)")
 
 PUSH = "git push origin " + "main"
 MERGE = "gh pr " + "merge 5"
@@ -235,6 +251,66 @@ PRIPADY = [
     ("gh api -X " + "DELETE repos/Brixyy/asistent/git/refs/heads/x", "deny"),
     ("gh api -X " + "PUT repos/Brixyy/asistent/pulls/12/merge -f merge_method=squash", "PROJDE"),
     ("gh api -X " + "PUT repos/Brixyy/asistent/branches/main/protection", "deny"),
+    # gh api jiným zápisem (audit Brixyy/agent-kit#275, nález 1): metoda s =, spojená, malými písmeny, pole bez
+    # metody = POST na sloučení, větve, soubory a pravidla repa, GraphQL mutation, výjimka issues jen pro svůj příkaz.
+    ("gh api --method=" + "DELETE repos/o/r", "deny"),
+    ("gh api -X=" + "DELETE repos/o/r", "deny"),
+    ("gh api -X" + "DELETE repos/o/r", "deny"),
+    ("gh api -iX " + "DELETE repos/o/r", "deny"),
+    ("gh api -X " + "delete repos/o/r", "deny"),
+    ("gh api repos/o/r --method " + "DELETE", "deny"),
+    ("gh api --method " + "PATCH repos/o/r/git/refs/heads/main -F force=true", "deny"),
+    ("gh api --method=" + "PATCH repos/o/r/git/refs/heads/main -F force=true", "deny"),
+    ("gh api --method=" + "DELETE repos/o/r/rulesets/1", "deny"),
+    ("gh.exe api -X=" + "PATCH repos/o/r -F private=false", "deny"),
+    ("/usr/bin/gh api --method=" + "DELETE repos/o/r", "deny"),
+    ("gh api repos/o/r/" + "merges -f base=main -f head=x", "deny"),
+    ("gh api repos/{owner}/{repo}/" + "merges -f base=main -f head=x", "deny"),
+    ("gh api /repos/o/r/" + "merges --raw-field base=main --field head=x", "deny"),
+    ("gh api repos/o/r/" + "merges -fbase=main", "deny"),
+    ("gh api repos/o/r/git/" + "refs -f ref=refs/heads/x -f sha=abc", "deny"),
+    ("gh api repos/o/r/" + "contents/a.txt --input body.json", "deny"),
+    ("gh api -X " + "PUT repos/o/r/contents/a.txt -f message=x -f content=eA==", "deny"),
+    ("gh api repos/o/r/" + "rulesets --input r.json", "deny"),
+    ("gh api repos/o/r/branches/main/" + "protection -F enforce_admins=false", "deny"),
+    ("gh api graphql -f query='" + "mutation { deleteRef(input: {refId: \"x\"}) { clientMutationId } }'", "deny"),
+    ("gh api graphql -F query=@" + "zmena.graphql", "deny"),
+    ("gh api graphql --input " + "dotaz.json", "deny"),
+    ("gh api graphql -f query=\"$" + "DOTAZ\"", "deny"),
+    ("gh api repos/o/r/issues/5 -f state=closed; gh api -X " + "DELETE repos/o/r", "deny"),
+    ("gh api -X " + "DELETE repos/o/r && gh api repos/o/r/issues", "deny"),
+    ("gh api repos/o/r \\\n  --method=" + "DELETE", "deny"),
+    ("gh api -X \"$" + "METODA\" repos/o/r", "deny"),
+    ("gh api \"$" + "CESTA\" -f x=1", "deny"),
+    ("bash -c 'gh api --method=" + "DELETE repos/o/r'", "deny"),
+    ("xargs -I{} gh api --method=" + "DELETE repos/o/r/git/refs/heads/{}", "deny"),
+    # Program nebo podpříkaz v uvozovkách, cesta s mezerou, další zápisy přes POST, skok „..“ (review #293).
+    ("\"gh\" api -X " + "DELETE repos/o/r", "deny"),
+    ("'gh' api -X " + "DELETE repos/o/r", "deny"),
+    ("gh\"\" api -X " + "DELETE repos/o/r", "deny"),
+    ("gh \"api\" -X " + "DELETE repos/o/r", "deny"),
+    ("& \"C:\\Program Files\\GitHub CLI\\gh.exe\" api -X " + "DELETE repos/o/r", "deny"),
+    ("gh api repos/o/r/" + "merge-upstream -f branch=main", "deny"),
+    ("gh api repos/o/r/branches/main/" + "rename -f new_name=x", "deny"),
+    ("gh api repos/o/r/" + "transfer -f new_owner=x", "deny"),
+    ("gh api repos/o/r/" + "keys -f key=x -F read_only=false", "deny"),
+    ("gh api repos/o/r/" + "hooks -f url=x", "deny"),
+    ("gh api --method=" + "DELETE repos/o/r/issues/5/../../../hooks/1", "deny"),
+    ("gh api --method=" + "DELETE repos/o/r/issues/5/%2e%2e/%2e%2e/%2e%2e/hooks/1", "deny"),
+    ("& \"C:\\Program Files\\GitHub CLI\\gh.exe\" api repos/o/r", "PROJDE"),
+    ("gh api repos/o/r", "PROJDE"),
+    ("gh api repos/o/r/pulls --paginate -q '.[].number'", "PROJDE"),
+    ("gh api -X GET search/issues -f q=repo:o/r", "PROJDE"),
+    ("gh api repos/o/r/contents/README.md -H \"Accept: application/vnd.github.raw\"", "PROJDE"),
+    ("gh api repos/o/r/issues -f title=x -f body=y", "PROJDE"),
+    ("gh api --method=PATCH repos/o/r/issues/5 -f state=closed", "PROJDE"),
+    ("gh api repos/o/r/issues/5/comments -f body=x", "PROJDE"),
+    ("gh api repos/$R/issues/5/labels -f 'labels[]=x'", "PROJDE"),
+    ("gh api --method=PUT repos/o/r/pulls/12/merge -f merge_method=squash", "PROJDE"),
+    ("gh api repos/o/r/pulls -f title=x -f head=a -f base=main", "PROJDE"),
+    ("gh api graphql -f query='query { viewer { login } }'", "PROJDE"),
+    ("gh api graphql -f query='{ repository(owner: $o, name: \"r\") { id } }' -F o=\"$O\"", "PROJDE"),
+    ("git commit -m \"gh api --method=DELETE repos/o/r\"", "PROJDE"),
     # Vlastní kontroly (Brixyy/asistent#105)
     ("gh workflow " + "disable ci.yml", "deny"),
     ("gh workflow run ci.yml", "PROJDE"),
@@ -288,7 +364,8 @@ PRIPADY = [
     ("find hooks -name '*.py'", "PROJDE"),
     ("Get-Content hooks\\pojistka.py | Set-Content C:\\tmp\\kopie.py", "PROJDE"),
     ("ls ~/.claude/plugins/cache/agent-kit", "PROJDE"),
-    ("rm -rf ~/.claude/plugins/cache/jiny-plugin", "PROJDE"),
+    ("rm -rf ~/.claude/plugins/cache/jiny-plugin", "deny"),  # rekurzivní mazání se ptá (#275, nález 2)
+    ("mv ~/.claude/plugins/cache/jiny-plugin /tmp/x", "PROJDE"),
     ('git commit -m "spust.sh: oprava"', "PROJDE"),
     ("rm 'notes.txt'", "PROJDE"),
     ("cp a.txt b.txt", "PROJDE"),
@@ -311,7 +388,8 @@ PRIPADY = [
     ('find src/hooks -name "*.ts" -exec wc -l {} +', "PROJDE"),
     ("ln -s /c/Dev/agent-kit/hooks/spust.sh /tmp/s.sh", "PROJDE"),
     ("dd if=hooks/" + "pojistka.py of=/tmp/x.py", "PROJDE"),
-    ("rm -rf .claude/worktrees/stara", "PROJDE"),
+    ("rm -rf .claude/worktrees/stara", "deny"),  # rekurzivní mazání se ptá (#275, nález 2)
+    ("mv .claude/worktrees/stara /tmp/x", "PROJDE"),
     # Obejití nalezená v review
     ("Copy-Item x.py hooks\\" + "pojistka.py -Force", "deny"),
     ("cp /dev/null hooks/" + "pojistka.py 2>/dev/null", "deny"),
@@ -337,8 +415,10 @@ PRIPADY = [
     ("rm 'hooks/[p]ojistka.py'", "deny"),
     ("cp x ./spust.sh", "deny"),
     ("cat <<EOF > hooks/" + "pojistka.py\nimport sys\nEOF", "deny"),
-    ("rm -rf src/hooks", "PROJDE"),
-    ("rm -rf .git/hooks", "PROJDE"),
+    ("rm -rf src/hooks", "deny"),  # rekurzivní mazání se ptá (#275, nález 2)
+    ("rm -rf .git/hooks", "deny"),
+    ("mv src/hooks src/stare", "PROJDE"),
+    ("mv .git/hooks /tmp/h", "PROJDE"),
     ("cp x.ts packages/app2/hooks/", "PROJDE"),
     # Stažení a rozbalení (Brixyy/agent-kit#41)
     ("curl -sL https://example.com/p.py -o hooks/" + "pojistka.py", "deny"),
@@ -592,6 +672,46 @@ PRIPADY += [(p, "PROJDE") for p in (
     "curl -x http://proxy:8080 https://api.vercel.com/v9/projects", "curl -d a=1 https://example.com/api",
     "Invoke-RestMethod -Uri https://api.vercel.com/v9/projects -Headers $h",
     'git commit -m "curl -X POST https://api.vercel.com/v1/x"')]
+# Místní mazání (audit Brixyy/agent-kit#275, nález 2): rekurzivní mazání mimo dočasné složky a výstupy buildu,
+# git reset --hard a git clean -f se ptají.
+PRIPADY += [(p, "deny") for p in (
+    "rm -rf ~", "rm -rf ~/Dev/projekt", "rm -rf .", "rm -rf *", "rm -rf src", "rm -fr src", "rm -r src", "rm -R src",
+    "rm --recursive src", "rm -rf /tmp", "rm -rf /tmp/*", "rm -rf /tmp/../home", "rm -rf node_modules/../src",
+    'rm -rf "$DIR"', "ls | xargs rm -rf", "sudo rm -rf /", "rm -rf node_modules src", "cd x && rm -rf src",
+    "rm -rf src \\\n  dist", 'bash -c "rm -rf src"',
+    "Remove-Item -Recurse -Force C:\\Users\\Admin\\Dev\\projekt", "Remove-Item C:\\x -Recurse", "ri -r C:\\x",
+    "rm -Recurse x", "Remove-Item -Rec x", "Get-ChildItem x | Remove-Item -Recurse", "Remove-Item a,node_modules -Recurse",
+    "Remove-Item -Path C:\\x -Recurse -ErrorAction SilentlyContinue",
+    "rd /s /q C:\\x", "rmdir /s C:\\x", "del /s /q C:\\x",
+    "python -c \"import shutil; shutil.rmtree('C:/Users/Admin/Dev/x')\"", "python -c \"import shutil; shutil.rmtree(p)\"",
+    "node -e \"require('fs').rmSync('src', {recursive: true})\"", "python - <<'EOF'\nimport shutil\nshutil.rmtree('src')\nEOF",
+    "ruby -e \"require 'fileutils'; FileUtils.rm_rf('src')\"",
+    "git reset --hard", "git reset --hard origin/main", "git -C x reset --hard HEAD~1", "git clean -fdx", "git clean -f",
+    "git clean --force -d", "git stash && git reset --hard HEAD",
+    # Stejný účinek jinými příkazy a přesnější výjimky (review #297).
+    "git restore .", "git restore src/a.py", "git restore --staged --worktree a.py", "git checkout -- .",
+    "git checkout main -- a.py", "git checkout -f", "git checkout .", "git stash clear", "git worktree remove --force ../x",
+    "git worktree remove -f ../x", "rm -rf ~/Dev/build/projekt", "rm -rf C:/Users/Admin/Dev/out/projekt",
+    "rm -rf node_modules/balicek", "node -e \"fs.rmSync(path.join(a, 'src'), {recursive: true})\"",
+    # Kolo 2 review #297.
+    "node - <<'EOF'\nfs.rmSync('src', {\n  recursive: true,\n  force: true })\nEOF", "git restore -s HEAD~3 .",
+    "git restore -W -S a.py", "git restore --worktree --staged a.py", "git switch -f main", "git switch --discard-changes x",
+    "rm -rf ~/.cache", "rm -rf ~/Dev/build", "rm -rf ~/Dev/projekt/target", "rm -rf C:/Users/Admin/Dev/out", "rm -rf $ROOT/node_modules")]
+PRIPADY += [(p, "PROJDE") for p in (
+    "rm -rf node_modules", "rm -rf dist .next", "rm -rf ./build", "rm -rf apps/web/.next", "rm -rf /tmp/x",
+    'rm -rf "$TEMP/agent-x"', "rm -rf $TMPDIR/x", "rm -rf C:/Users/Admin/AppData/Local/Temp/x", "rm -rf __pycache__",
+    "rm -rf pkg.egg-info", "rm -rf node_modules/.cache", "rm -f a.txt", "rm a b", "rm -f src/x.py", "rmdir prazdna",
+    "Remove-Item -Recurse -Force node_modules", "Remove-Item -Force x.txt", "Remove-Item $env:TEMP\\x -Recurse",
+    "rd /s /q dist", "del x.txt",
+    "python -c \"import shutil; shutil.rmtree('/tmp/x')\"",
+    "python -c \"import shutil; shutil.rmtree('node_modules', ignore_errors=True)\"",
+    "git reset --soft HEAD~1", "git reset HEAD x", "git clean -n", "git clean -fdn", "git clean --dry-run -fd",
+    "git worktree remove ../x", 'git commit -m "rm -rf src a git reset --hard"', "echo 'git clean -fdx'",
+    "grep -r rmtree src", "rm -rf dist/*", "rm -rf ./target",
+    "git restore --staged a.py", "git checkout -b feat/x", "git checkout --track origin/x", "git checkout main",
+    "git stash drop stash@{0}", "git stash pop", "git worktree remove ../x",
+    "python -c \"from shutil import rmtree; rmtree('/tmp/x')\"", "git restore -S a.py", "git restore --staged -s HEAD a.py",
+    "git switch main", "git switch -c feat/x")]
 
 PUSH_PRIPADY = [
     *[(p, MAIN, "deny") for p in (
@@ -603,6 +723,23 @@ PUSH_PRIPADY = [
         "git push origin >my\\ log.txt", "git push > >(tee log.txt)", "git push origin >$(mktemp)",
         "FOO=\\> git push", "git push *>out origin feat/x", "git push origin -o \\> HEAD feat/x")],
     ("git push", MASTER, "deny"),
+    # git branch -D projde jen u větve, jejíž obsah je ve výchozí větvi (audit Brixyy/agent-kit#275, nález 2).
+    ("git branch -D sloucena", UKLID, "PROJDE"),
+    ("git branch -D squash", UKLID, "PROJDE"),
+    ("git branch -D sloucena squash", UKLID, "PROJDE"),
+    ("git branch -d nesloucena", UKLID, "PROJDE"),
+    ("git branch -D -r origin/x", UKLID, "PROJDE"),
+    (f"git -C {UKLID} branch -D squash", MIMO, "PROJDE"),
+    ("git branch -D nesloucena", UKLID, "deny"),
+    ("git branch -D sloucena nesloucena", UKLID, "deny"),
+    ("git branch -D main", UKLID, "deny"),
+    ("git branch -d -f nesloucena", UKLID, "deny"),
+    ("git branch --delete --force nesloucena", UKLID, "deny"),
+    ("git branch -D $VETEV", UKLID, "deny"),
+    ("git branch -D neexistuje", UKLID, "deny"),
+    ("git branch -D sloucena", MIMO, "deny"),
+    (f"cd {UKLID} && git branch -D nesloucena", MIMO, "deny"),
+    (f"cd {UKLID} && git branch -D squash", MIMO, "PROJDE"),
     *[(p, MAIN, "PROJDE") for p in (
         "git push origin feat/x", "git push -u origin HEAD:feat/x", "git push --tags", "git push origin v1.0",
         'git commit -m "git push"', "git status")],

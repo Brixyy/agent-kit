@@ -1,16 +1,17 @@
 {
   "sirka": 1460,
   "vyska": 800,
-  "uvod": "agent-kit drží společná pravidla a nástroje pro AI agenty všech projektů: agent je upraví v PR, testy je ověří, po sloučení se samy rozvezou do počítače i cloudu a v každé session je hlídají hooky; nevratné akce jen s tvým souhlasem.",
+  "uvod": "agent-kit drží společná pravidla a nástroje pro AI agenty všech projektů: agent je upraví v PR, testy je ověří, po sloučení se samy rozvezou do počítače i cloudu a v každé session je hlídají hooky; nezávislý kritik a audit hlídají směr projektu a nevratné akce jdou jen s tvým souhlasem.",
   "bloky": [
     { "id": "pise", "x": 30, "y": 70, "w": 300, "h": 470, "druh": "box" },
-    { "id": "agent", "x": 48, "y": 100, "w": 264, "h": 100, "druh": "lead", "nazev": "Agent agent-kitu", "popis": "upraví pravidla nebo nástroj podle ticketu", "skill": "Cloudroom vlákno", "cislo": "1", "hlida": [{ "loop": "Audit – celý projekt" }] },
-    { "id": "pravidla", "x": 48, "y": 240, "w": 264, "h": 96, "druh": "", "nazev": "Pravidla", "popis": "jádro global/AGENTS.md a podrobnosti po tématech", "skill": "Markdown" },
-    { "id": "skilly", "x": 48, "y": 360, "w": 264, "h": 96, "druh": "", "nazev": "Skilly a hooky", "popis": "pracovní postupy, kontroly a skripty", "skill": "Agent Skills · Python" },
+    { "id": "agent", "x": 48, "y": 100, "w": 264, "h": 100, "druh": "lead", "nazev": "Agent agent-kitu", "popis": "upraví pravidla nebo nástroj podle ticketu", "skill": "Cloudroom vlákno", "cislo": "1" },
+    { "id": "pravidla", "x": 48, "y": 228, "w": 264, "h": 80, "druh": "", "nazev": "Pravidla", "popis": "jádro global/AGENTS.md a podrobnosti po tématech", "skill": "Markdown" },
+    { "id": "skilly", "x": 48, "y": 332, "w": 264, "h": 80, "druh": "", "nazev": "Skilly a skripty", "popis": "pracovní postupy a pomocné skripty", "skill": "Agent Skills · Python" },
 
     { "id": "overuje", "x": 380, "y": 70, "w": 250, "h": 470, "druh": "box" },
     { "id": "testy", "x": 398, "y": 100, "w": 214, "h": 110, "druh": "", "nazev": "Testy", "popis": "povinné testy a kontrola verze pluginu", "skill": "GitHub Actions", "cislo": "2", "hlida": [{ "workflow": "testy" }] },
     { "id": "review", "x": 398, "y": 260, "w": 214, "h": 110, "druh": "", "nazev": "Nezávislé review", "popis": "jiné vlákno změnu jen čte a posoudí", "skill": "skill reviewer", "cislo": "3" },
+    { "id": "kritik", "x": 398, "y": 420, "w": 214, "h": 110, "druh": "", "nazev": "Kritik a audit", "popis": "nezávislý pohled na směr projektu, jen čte", "skill": "skills kritik, audit", "hlida": [{ "loop": "Kritik projektu" }, { "loop": "Audit – celý projekt" }] },
 
     { "id": "rozvazi", "x": 680, "y": 70, "w": 320, "h": 470, "druh": "box" },
     { "id": "main", "x": 698, "y": 100, "w": 284, "h": 96, "druh": "lead", "nazev": "Větev main", "popis": "sloučením je změna hned platná všude", "skill": "GitHub", "cislo": "4", "hlida": [{ "workflow": "testy" }] },
@@ -22,6 +23,7 @@
     { "id": "hooky", "x": 1068, "y": 100, "w": 234, "h": 100, "druh": "lead", "nazev": "Hooky v session", "popis": "vloží pravidla a výtah z paměti, hlídají průběh", "skill": "Claude Code hooky", "cislo": "5" },
     { "id": "pojistka", "x": 1068, "y": 240, "w": 108, "h": 140, "druh": "", "nazev": "Pojistka", "popis": "zastaví nevratné akce", "skill": "pojistka.py" },
     { "id": "karta", "x": 1194, "y": 240, "w": 108, "h": 140, "druh": "", "nazev": "Karta shrnutí", "popis": "jednotný tvar hlášení", "skill": "karta.py", "cislo": "6" },
+    { "id": "koordinator", "x": 48, "y": 436, "w": 264, "h": 84, "druh": "", "nazev": "Hook koordinátora", "popis": "po tahu bez práce pošle koordinátora k dalšímu úkolu", "skill": "koordinator.py" },
 
     { "id": "ty", "x": 1085, "y": 610, "w": 200, "h": 72, "druh": "pill you", "nazev": "Ty", "popis": "pravidla a souhlasy" },
     { "id": "asistent", "x": 1350, "y": 90, "w": 96, "h": 120, "druh": "side", "nazev": "Asistent", "popis": "výtah z paměti o tobě" },
@@ -47,13 +49,17 @@
     ["plugin", "hooky", ""],
     ["hooky", "pojistka", ""],
     ["hooky", "karta", ""],
+    ["koordinator", "agent", "d"],
+    ["kritik", "agent", "d"],
     ["karta", "ty", ""],
     ["ty", "pojistka", "w", "tvůj souhlas"],
     ["asistent", "hooky", "d"]
   ],
   "zvlastni": {
-    "agent>skilly": { "d": "M48,170 L40,170 Q36,170 36,180 L36,398 Q36,408 46,408 L48,408" },
+    "agent>skilly": { "d": "M48,170 L40,170 Q36,170 36,180 L36,362 Q36,372 46,372 L48,372" },
     "main>cloud": { "d": "M698,180 L690,180 Q686,180 686,190 L686,428 Q686,438 696,438 L698,438" },
+    "koordinator>agent": { "d": "M312,478 L318,478 Q322,478 322,468 L322,135 Q322,125 312,125" },
+    "kritik>agent": { "d": "M398,475 L350,475 Q340,475 340,465 L340,195 Q340,185 330,185 L312,185" },
     "karta>ty": { "d": "M1248,380 L1248,610" },
     "ty>pojistka": { "d": "M1122,610 L1122,380", "popisek": [1144, 499] }
   },
@@ -63,14 +69,14 @@
       "nazev": "Agent agent-kitu",
       "co": "Vlákno v Cloudroomu vezme ticket z Brixyy/agent-kit, upraví pravidla, skilly nebo hooky a otevře PR. Změny vlastních kontrol (pojistka) jen po tvém souhlasu.",
       "kdo": "agent Claude Code, koordinátor projektu",
-      "kdy": "při ticketu; audit projektu dvakrát měsíčně (Loop)",
+      "kdy": "při ticketu nebo úkolu z fronty koordinátora",
       "dostane": "Ticket, tvůj podnět přes asistenta",
       "vrati": "PR se změnou a vyšší verzí pluginu",
       "kazi": "Zapomenutá verze pluginu, souběh dvou PR se stejnou verzí."
     },
     "pravidla": {
       "nazev": "Pravidla",
-      "co": "Jádro global/AGENTS.md (do 8 500 znaků, vkládá se do každé session) a podrobnosti po tématech v global/podrobnosti s rejstříkem.",
+      "co": "Jádro global/AGENTS.md (do 8 500 znaků, vkládá se do každé session) a podrobnosti po tématech v global/podrobnosti s rejstříkem (strop 100 tis. znaků, cíl pod 80 tis.; hlídá test).",
       "kdo": "agent agent-kitu",
       "kdy": "při změně pravidla",
       "dostane": "Rozhodnutí a podněty",
@@ -78,13 +84,13 @@
       "kazi": "Jádro přeroste limit a agent uvidí jen začátek."
     },
     "skilly": {
-      "nazev": "Skilly a hooky",
-      "co": "Pracovní postupy (skills/, např. prace-workflow, reviewer, audit), hooky Claude Code (hooks/), skripty (scripts/) a styl odpovědí Pro tebe.",
+      "nazev": "Skilly a skripty",
+      "co": "Pracovní postupy (skills/: prace-workflow, reviewer, koordinator, kritik, audit, poznamka, telegram-zprava a další), pomocné skripty (scripts/: install, karta, úklid, kontrola verze, štítky) a styl odpovědí Pro tebe. Hooky jsou zvlášť v pravém sloupci; hook koordinátora je tady, protože řídí agenta.",
       "kdo": "agent agent-kitu",
-      "kdy": "při změně postupu nebo kontroly",
+      "kdy": "při změně postupu nebo skriptu",
       "dostane": "Opakovaný postup nebo chybu k pohlídání",
-      "vrati": "Skill, hook nebo skript",
-      "kazi": "Hook zablokuje běžnou práci nebo potichu nic nehlídá."
+      "vrati": "Skill nebo skript",
+      "kazi": "Skill radí něco jiného než pravidla, nebo ho nikdo nepoužívá."
     },
     "testy": {
       "nazev": "Testy",
@@ -142,8 +148,8 @@
     },
     "hooky": {
       "nazev": "Hooky v session",
-      "co": "Při startu vloží jádro pravidel a výtah z paměti, hlásí novou verzi a červenou main; během práce hlídají budíky, otázky a obrázky; na konci uklidí dev servery.",
-      "kdo": "hooks/ (kontext, uzivatel, verze, hlavni_vetev, budik, otazka, obrazky, uklid_hook)",
+      "co": "Při startu vloží jádro pravidel a výtah z paměti, hlásí novou verzi a červenou main; během práce hlídají budíky, otázky a obrázky; na konci kontrolují tvar odpovědi a uklidí dev servery.",
+      "kdo": "hooks/ (kontext, uzivatel, verze, hlavni_vetev, budik, otazka, obrazky, pro_tebe, koordinator, uklid_hook, pojistka)",
       "kdy": "v každé session Claude Code",
       "dostane": "Pravidla z pluginu, výtah od asistenta",
       "vrati": "Kontext a připomínky agentovi",
@@ -175,6 +181,24 @@
       "dostane": "Kartu shrnutí, klikací otázku",
       "vrati": "Ano / ne, nové pravidlo",
       "kazi": "Otázka zapadne mezi zprávami."
+    },
+    "kritik": {
+      "nazev": "Kritik a audit",
+      "co": "Nezávislé vlákno jen čte a říká, co děláme špatně a jestli projekt míří k cíli v CIL.md; audit prochází celý projekt podle AUDIT.md. Nálezy jdou do issues (štítek kritik, audit-projektu) a do deníku kritika; nic se nemění bez tvého souhlasu.",
+      "kdo": "skills kritik a audit, projektové části CIL.md, KRITIK.md a AUDIT.md",
+      "kdy": "kritik týdně v noci na pondělí, audit dvakrát měsíčně (Loops)",
+      "dostane": "Cíl a měřítka z CIL.md, repo, PR a issues",
+      "vrati": "Posudek se semaforem a návrhy kroků",
+      "kazi": "Bez cíle v CIL.md nemá kritik podle čeho měřit; audit se pouští jen při nových commitech."
+    },
+    "koordinator": {
+      "nazev": "Hook koordinátora",
+      "co": "Koordinátor (vlákno bez rodiče, které založilo aspoň dvě pod-vlákna) někdy skončí tah, ač repo má otevřené issue se štítkem k práci. Hook mu jednou za tah připomene vzít další úkol podle skillu koordinator. Nic nespouští ani nevypíná; při chybě pustí.",
+      "kdo": "hooks/koordinator.py (Stop hook)",
+      "kdy": "na konci tahu koordinátora bez běžícího pod-vlákna",
+      "dostane": "Stav vláken a issues se štítkem k práci",
+      "vrati": "Pokyn vzít další úkol, nebo napsat, co ho drží",
+      "kazi": "Při chybě hook mlčky pustí a zapomenutý úkol nikdo nepřipomene."
     },
     "asistent": {
       "nazev": "Asistent",
