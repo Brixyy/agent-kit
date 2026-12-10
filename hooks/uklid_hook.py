@@ -13,6 +13,8 @@ import json
 import os
 import subprocess
 import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from spolecne import zapis_chybu  # noqa: E402
 
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UKLID = os.path.join(KIT, "scripts", "uklid.py")
@@ -129,5 +131,5 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as chyba:  # úklid nesmí nikdy rozbít start ani konec session
-        print(f"agent-kit úklid: {chyba}", file=sys.stderr)
+        zapis_chybu("uklid_hook", chyba)
     sys.exit(0)

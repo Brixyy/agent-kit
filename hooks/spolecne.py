@@ -17,16 +17,16 @@ def zapis_chybu(hacek, chyba):
     Háček dál nic neblokuje; rozbitá kontrola ale už nemlčí. Zápis sám nikdy nespadne."""
     radek = traceback.extract_tb(chyba.__traceback__)[-1:] if chyba.__traceback__ else []
     misto = f" ({os.path.basename(radek[0].filename)}:{radek[0].lineno})" if radek else ""
-    zprava = f"{time.strftime('%Y-%m-%d %H:%M:%S')} {hacek}: {type(chyba).__name__}: {chyba}{misto}"
+    popis = f"{hacek}: {type(chyba).__name__}: {chyba}".replace("\r", " ").replace("\n", " ")
     try:
         os.makedirs(os.path.dirname(LOG), exist_ok=True)
         if os.path.exists(LOG) and os.path.getsize(LOG) > MAX_LOG:
             os.replace(LOG, LOG + ".1")
         with open(LOG, "a", encoding="utf-8") as f:
-            f.write(zprava.replace("\n", " ") + "\n")
+            f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {popis}{misto}\n")
     except OSError:
         pass  # log je jen pomůcka; háček kvůli němu nesmí spadnout
     try:
-        print(f"agent-kit {hacek}: {type(chyba).__name__}: {chyba} (podrobnosti v {LOG})", file=sys.stderr)
+        print(f"agent-kit {popis} (podrobnosti v {LOG})", file=sys.stderr)
     except Exception:  # noqa: BLE001 – stderr může být zavřený
         pass
