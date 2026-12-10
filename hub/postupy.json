@@ -21,7 +21,7 @@
         {"id": "w3", "x": 860, "y": 348, "w": 190, "h": 96, "druh": "", "nazev": "Pod-vlákno C", "popis": "jen když se práce dá rozdělit", "skill": "…"},
         {"id": "kontrola", "x": 1120, "y": 70, "w": 200, "h": 330, "druh": "box"},
         {"id": "review", "x": 1138, "y": 100, "w": 164, "h": 120, "druh": "", "nazev": "Review", "popis": "jiný model PR jen čte a hledá chyby", "skill": "reviewer", "cislo": "6"},
-        {"id": "ci", "x": 1138, "y": 250, "w": 164, "h": 120, "druh": "", "nazev": "Testy CI", "popis": "GitHub Actions: testy, lint, typy", "skill": "GitHub", "cislo": "7"},
+        {"id": "ci", "x": 1138, "y": 250, "w": 164, "h": 120, "druh": "", "nazev": "Automatické testy", "popis": "GitHub Actions: testy, lint, typy", "skill": "GitHub", "cislo": "7"},
         {"id": "merge", "x": 1138, "y": 450, "w": 164, "h": 84, "druh": "", "nazev": "Sloučení", "popis": "Vercel pak nasadí sám", "skill": "koordinator", "cislo": "8"},
         {"id": "over", "x": 900, "y": 600, "w": 220, "h": 92, "druh": "", "nazev": "Ověření jako ty", "popis": "proklikání na PC i mobilu, i přihlášená část", "skill": "overovatel-ui", "cislo": "9"},
         {"id": "karta", "x": 600, "y": 610, "w": 200, "h": 72, "druh": "pill you", "nazev": "Karta shrnutí → ty", "popis": "co je hotové a kde to uvidíš"},
@@ -55,7 +55,7 @@
         ["loops", "ci", "d"]
       ],
       "zvlastni": {
-        "ci>w2": {"d": "M1138,330 L1090,330 Q1080,330 1080,320 L1080,284 Q1080,274 1070,274 L1050,274", "popisek": [1086, 300]},
+        "ci>w2": {"d": "M1138,330 L1090,330 Q1080,330 1080,320 L1080,284 Q1080,274 1070,274 L1050,274", "popisek": [972, 338]},
         "karta>ty": {"d": "M600,646 L100,646 Q90,646 90,636 L90,394"},
         "over>karta": {"d": "M900,646 L800,646"},
         "merge>over": {"d": "M1220,534 L1220,580 Q1220,590 1210,590 L1020,590 Q1010,590 1010,600 L1010,600"},
@@ -78,7 +78,7 @@
         "ukol": {"nazev": "Úkol a větev", "co": "Každá práce má úkol na GitHubu, vlastní větev a jedno malé PR.", "kdo": "skill prace-workflow", "kdy": "před stavbou", "dostane": "Specifikace", "vrati": "Úkol, větev", "kazi": "Dvě vlákna na stejném úkolu."},
         "w1": {"nazev": "Pod-vlákno", "co": "Staví svůj díl ve vlastní kopii kódu, aby si vlákna nešlapala do práce.", "kdo": "Claude Code / Codex v Cloudroomu", "kdy": "když koordinátor rozdělí práci", "dostane": "Úplné zadání", "vrati": "PR jako koncept", "kazi": "Chybí přihlášení modelu; zasekne se a nikdo to neví."},
         "review": {"nazev": "Review", "co": "Jiný model PR jen čte a hledá chyby. Nic nemění.", "kdo": "skill reviewer", "kdy": "před sloučením", "dostane": "PR", "vrati": "Nálezy, nebo v pořádku", "kazi": "Projde, ale chyba je vidět až v prohlížeči."},
-        "ci": {"nazev": "Testy CI", "co": "Testy, lint a typy na GitHubu, až u PR připraveného ke sloučení.", "kdo": "GitHub Actions", "kdy": "po „ready“", "dostane": "PR", "vrati": "prošly / selhaly", "kazi": "Sloučí se na přeskočeném běhu."},
+        "ci": {"nazev": "Automatické testy", "co": "Testy, lint a typy na GitHubu, až u PR připraveného ke sloučení.", "kdo": "GitHub Actions", "kdy": "po „ready“", "dostane": "PR", "vrati": "prošly / selhaly", "kazi": "Sloučí se na přeskočeném běhu."},
         "merge": {"nazev": "Sloučení", "co": "Po review a zeleném CI se PR sloučí; Vercel nasadí produkci sám.", "kdo": "koordinátor", "kdy": "po kontrolách", "dostane": "Schválené PR", "vrati": "Nová verze na webu", "kazi": "Limit 100 nasazení denně."},
         "over": {"nazev": "Ověření jako ty", "co": "Agent proklikne výsledek na PC i mobilu, i přihlášenou část, a zapíše výsledek do úkolu.", "kdo": "skill overovatel-ui", "kdy": "po nasazení", "dostane": "Nasazená verze", "vrati": "Chyby se snímky, nebo hotovo", "kazi": "Hotovo bez ověření."},
         "karta": {"nazev": "Karta shrnutí", "co": "Na konci dostaneš kartu: co je hotové, co čeká na tebe, kde to uvidíš.", "kdo": "styl Pro tebe", "kdy": "na konci", "dostane": "Výsledek", "vrati": "Karta v chatu, případně Telegram", "kazi": "Otázka zapadne v dlouhém textu."},
@@ -97,7 +97,7 @@
     },
     {
       "id": "vzhled",
-      "nazev": "Ladění vzhledu",
+      "nazev": "Úpravy vzhledu",
       "vysledek": "Od připomínky po vzhled, který sedí",
       "sirka": 1290,
       "vyska": 560,
@@ -114,7 +114,7 @@
         {"id": "review", "x": 1068, "y": 90, "w": 164, "h": 110, "druh": "", "nazev": "Review a testy", "popis": "jiný model + GitHub Actions", "skill": "reviewer", "cislo": "4"},
         {"id": "merge", "x": 1068, "y": 230, "w": 164, "h": 100, "druh": "", "nazev": "Sloučení", "popis": "Vercel pak nasadí sám", "skill": "koordinator", "cislo": "5"},
         {"id": "over", "x": 1068, "y": 360, "w": 164, "h": 100, "druh": "", "nazev": "Ověření jako ty", "popis": "PC i mobil, i přihlášená část", "skill": "overovatel-ui", "cislo": "6"},
-        {"id": "rules", "x": 30, "y": 500, "w": 1220, "h": 46, "druh": "side rule", "nazev": "agent-kit · při ladění vzhledu se nic neslučuje ani nenasazuje, dokud neřekneš"}
+        {"id": "rules", "x": 30, "y": 500, "w": 1220, "h": 46, "druh": "side rule", "nazev": "agent-kit · při úpravách vzhledu se nic neslučuje ani nenasazuje, dokud neřekneš"}
       ],
       "boxy": {
         "lead": "LADÍ · hlavní vlákno na tvém PC",
@@ -166,7 +166,7 @@
         {"id": "oprava", "x": 604, "y": 210, "w": 144, "h": 110, "druh": "", "nazev": "Oprava a test", "popis": "všude, kde se opakuje; test hlídá návrat", "skill": "koordinator", "cislo": "3"},
         {"id": "kontrola", "x": 820, "y": 60, "w": 200, "h": 310, "druh": "box"},
         {"id": "review", "x": 838, "y": 90, "w": 164, "h": 110, "druh": "", "nazev": "Review", "popis": "jiný model PR jen čte", "skill": "reviewer", "cislo": "4"},
-        {"id": "ci", "x": 838, "y": 230, "w": 164, "h": 110, "druh": "", "nazev": "Testy CI", "popis": "testy, lint a typy", "skill": "GitHub Actions", "cislo": "5"},
+        {"id": "ci", "x": 838, "y": 230, "w": 164, "h": 110, "druh": "", "nazev": "Automatické testy", "popis": "testy, lint a typy", "skill": "GitHub Actions", "cislo": "5"},
         {"id": "otazka", "x": 1090, "y": 200, "w": 170, "h": 84, "druh": "pill you", "nazev": "Otázka na tebe", "popis": "po 2 nepovedených opravách"},
         {"id": "merge", "x": 838, "y": 430, "w": 164, "h": 84, "druh": "", "nazev": "Sloučení", "popis": "Vercel nasadí sám", "skill": "koordinator", "cislo": "6"},
         {"id": "over", "x": 560, "y": 530, "w": 220, "h": 84, "druh": "", "nazev": "Ověření v produkci", "popis": "a zápis výsledku do úkolu", "skill": "overovatel-ui", "cislo": "7"},
@@ -317,7 +317,7 @@
       "bloky": [
         {"id": "dep", "x": 30, "y": 180, "w": 170, "h": 96, "druh": "side", "nazev": "Dependabot", "popis": "PR s novou verzí knihovny", "skill": "Dependabot", "cislo": "1"},
         {"id": "kontrola", "x": 250, "y": 60, "w": 220, "h": 330, "druh": "box"},
-        {"id": "ci", "x": 268, "y": 90, "w": 184, "h": 110, "druh": "", "nazev": "Testy CI", "popis": "testy, lint a typy", "skill": "GitHub Actions", "cislo": "2"},
+        {"id": "ci", "x": 268, "y": 90, "w": 184, "h": 110, "druh": "", "nazev": "Automatické testy", "popis": "testy, lint a typy", "skill": "GitHub Actions", "cislo": "2"},
         {"id": "kriticke", "x": 268, "y": 230, "w": 184, "h": 130, "druh": "", "nazev": "Kritická knihovna?", "popis": "např. next-auth: jednotlivě a s kontrolou"},
         {"id": "session", "x": 520, "y": 60, "w": 260, "h": 330, "druh": "box"},
         {"id": "slouceni", "x": 540, "y": 90, "w": 220, "h": 110, "druh": "", "nazev": "Sloučení", "popis": "když testy projdou", "skill": "koordinator", "cislo": "3"},
