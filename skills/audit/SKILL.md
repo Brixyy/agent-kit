@@ -8,11 +8,11 @@ user-invocable: false
 
 Obecný postup pro všechny projekty. **Projektová část je v `AUDIT.md` v kořeni projektu** (kam ukládat zprávu, přístup k produkci, otázky a měřítka projektu); má přednost před tímto skillem, stejně jako `AGENTS.md` projektu a globální pravidla. Když `AUDIT.md` chybí: s uživatelem ho založ podle šablony níže v malém PR; při běhu Loopem bez uživatele ho nezakládej, audituj podle tohoto skillu a návrh `AUDIT.md` dej do zprávy.
 
-Audit odpovídá na tři otázky: **Míří aplikace tam, kam má? Funguje opravdu, nebo jen vypadá, že funguje? Kde je nejvíc rizika a co s tím?** Obsahová kontrola sama nestačí: audit vždy zahrne i kód, testy, bezpečnost a provoz.
+Audit odpovídá na tři otázky: **Míří aplikace tam, kam má? Funguje opravdu, nebo jen vypadá, že funguje? Kde je nejvíc rizika a co s tím?** Obsahová kontrola sama nestačí: audit vždy zahrne i kód, testy (v auditu z rutiny jen čtením), bezpečnost a provoz.
 
 ## Kdy a v jakém rozsahu
-- **Kadence podle rizika projektu:** každý projekt má vlastní Loop „Audit – celý projekt“ (`room-cli loop`), který audit spustí jen tehdy, když od posledního souhrnu přibyly commity; zakládá a spravuje ho hlavní vlákno asistenta (`Brixyy/asistent`), termíny jsou v jeho rejstříku `portfolio/RUTINY.md`. Mimořádně na požádání. Oblasti, na které prostředí Loopu nestačí (prohlížeč, přihlášení do produkce), dá do zprávy jako „neověřeno“.
-- **Rozsah úměrný projektu:** malé repo bez produkce dostane lehký audit (oblasti 1, 3, 4, 5, 9, 10), ostatní plný. Rozsah může určit `AUDIT.md`.
+- **Kadence podle rizika projektu:** každý projekt má vlastní Loop „Audit – celý projekt“ (`room-cli loop`), který audit spustí jen tehdy, když od posledního souhrnu přibyly commity; zakládá a spravuje ho hlavní vlákno asistenta (`Brixyy/asistent`), termíny jsou v jeho exportu `portfolio/loops.json`. Mimořádně na požádání. Oblasti, na které prostředí Loopu nestačí (prohlížeč, přihlášení do produkce), dá do zprávy jako „neověřeno“.
+- **Rozsah úměrný projektu:** malé repo bez produkce dostane lehký audit (oblasti 1, 3, 4, 5, 9, 10; v auditu z rutiny bez oblasti 4), ostatní plný. Rozsah může určit `AUDIT.md`.
 
 ## Pravidla
 - **Audit jen čte** (globální pravidla, Autonomie: audity a průzkumy jen čtou). Nic neopravuje, nenasazuje, nemigruje, nemění data ani nastavení. Produkční databáze jen čtením podle `podrobnosti/pojistka-a-tajemstvi.md` (Čtení produkční databáze bez ptaní): `SELECT` účtem jen pro čtení (s vlastní funkcí v `BEGIN READ ONLY; …; COMMIT`). Výstupem jsou zpráva, souhrnné issue a issues nálezů, nic jiného.
@@ -75,8 +75,8 @@ Závažnost: **kritická** (ohrožuje data, peníze, bezpečnost nebo cíl teď)
 Projektová část skillu `audit` (agent-kit). Pravidla projektu jsou v `AGENTS.md`.
 
 ## Kdy a kam
-- Kdy: Loop „Audit – celý projekt“, termín v rejstříku `portfolio/RUTINY.md` (Brixyy/asistent); mimořádně na požádání
-- Rozsah: <plný / lehký (oblasti 1, 3, 4, 5, 9, 10)>
+- Kdy: Loop „Audit – celý projekt“, termín v exportu `portfolio/loops.json` (Brixyy/asistent); mimořádně na požádání
+- Rozsah: <plný / lehký (oblasti 1, 3, 4, 5, 9, 10; z rutiny bez 4)>
 - Zpráva: <složka nebo místo, mimo git>; souhrnné issue „Audit projektu RRRR-MM-DD“ se štítkem `audit-projektu` v <repo>
 - Předchozí audit: <jak ho najít>
 - Upozornění uživateli při běhu Loopem: <kanál a příkaz>
