@@ -74,7 +74,7 @@ def vercel_api(cesta):
     try:
         return json.loads(vystup)
     except ValueError:
-        raise Neovereno(f"vercel api {cesta.split('?')[0]}: odpověď není JSON")
+        raise Neovereno(f"vercel api {cesta.split('?')[0]}: odpověď není JSON") from None
 
 
 def gh_soubor(vlastnik, repozitar, cesta, vetev):
