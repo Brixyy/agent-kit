@@ -9,6 +9,8 @@ import time
 sys.stdout.reconfigure(encoding="utf-8")
 KOREN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, os.path.join(KOREN, "hooks"))
+# Skutečná pauza uživatele (~/.agents/pauza.txt) nesmí test ovlivnit.
+os.environ["AGENT_KIT_PAUZA"] = os.path.join(tempfile.mkdtemp(prefix="pauza-"), "pauza.txt")
 import koordinator as k  # noqa: E402
 # Háčky s rozbitým vstupem zapisují chybu do logu: v testech do dočasného, ne do ~/.agents/logs/hooky.log.
 os.environ["AGENT_KIT_LOG"] = os.path.join(tempfile.mkdtemp(prefix="hooky-log-"), "hooky.log")
@@ -18,8 +20,8 @@ ZASOBNIK = [(3, "První"), (12, "Druhý")]
 REPO = lambda cwd: "Brixyy/test"  # noqa: E731
 
 
-def rozhodni(vstup=None, bezi=lambda v: 0, zasobnik=lambda r: ZASOBNIK, repo=REPO, strop=lambda c: 1):
-    return k.rozhodni(vstup or {}, bezi=bezi, zasobnik=zasobnik, repo=repo, strop_cwd=strop)
+def rozhodni(vstup=None, bezi=lambda v: 0, zasobnik=lambda r: ZASOBNIK, repo=REPO, strop=lambda c: 1, pauza=lambda: None):
+    return k.rozhodni(vstup or {}, bezi=bezi, zasobnik=zasobnik, repo=repo, strop_cwd=strop, pauza=pauza)
 
 
 def vlakno(deti, rodic=None, **navic):
@@ -169,6 +171,7 @@ pripady = [
     ("pust: příkaz po limitu dá None a zabije strom", casovy_limit()),
     ("skript: rozbitý JSON na vstupu nespadne a nic nevypíše", skript("ne json") == (0, "")),
     ("skript: stop_hook_active nic nevypíše", skript('{"stop_hook_active": true}') == (0, "")),
+    ("pauza uživatele: mlčí", rozhodni(pauza=lambda: "2026-12-11T08:00") is None),
     ("bez ROOM_THREAD_ID pustí", (os.environ.pop("ROOM_THREAD_ID"), rozhodni())[1] is None),
 ]
 
