@@ -495,6 +495,21 @@ RIZIKOVE_PRIKAZY = [
      r"\s-Method\s+(Delete|Put|Patch)\b", "zápis nebo mazání přes HTTP (PowerShell)"),
     (r"\bdocker(-compose|\s+compose)\b[^\n;&|]*\sdown\b[^\n;&|]*\s(-v|--volumes|--rmi)\b", "smazání dat kontejnerů (docker compose down -v)"),
     (r"\bdocker\s+(volume\s+(rm|remove|prune)|system\s+prune\b[^\n;&|]*--volumes)\b", "smazání svazků dockeru"),
+    # Místní mazání (audit Brixyy/agent-kit#275, nález 2): zahození neuložených a nesledovaných souborů.
+    (r"\bgit\s+reset\b[^\n;&|]*\s--hard\b", "zahození neuložených změn (git reset --hard)"),
+    (r"\bgit\s+clean\b(?![^\n;&|]*\s(-[a-zA-Z]*n[a-zA-Z]*|--dry-run)\b)[^\n;&|]*\s(-[a-zA-Z]*f[a-zA-Z]*|--force)\b",
+     "smazání nesledovaných souborů (git clean -f)"),
+    # Stejný účinek jako reset --hard (review #297): zahození změn v souborech a pracovní kopie s neuloženými změnami.
+    # git restore --staged jen vrací soubory z přípravy; git stash drop maže jednu vybranou položku (vědomě, projde).
+    # -S a -W rozlišují velikost písmen (-s je --source); --worktree kdekoli v příkazu (review #297, kolo 2).
+    (r"\bgit\s+restore\b(?!(?=[^\n;&|]*\s((?-i:-S)|--staged)(?=[\s;&|)]|$))"
+     r"(?![^\n;&|]*\s((?-i:-W)|--worktree)(?=[\s;&|)]|$)))", "zahození neuložených změn (git restore)"),
+    (r"\bgit\s+switch\b[^\n;&|]*\s(-f|--force|--discard-changes)(?=[\s;&|)]|$)",
+     "zahození neuložených změn (git switch -f / --discard-changes)"),
+    (r"\bgit\s+checkout\b[^\n;&|]*\s(-f|--force|--|\.)(?=[\s;&|)]|$)", "zahození neuložených změn (git checkout -- / -f)"),
+    (r"\bgit\s+stash\s+clear\b", "smazání všech uložených změn (git stash clear)"),
+    (r"\bgit\s+worktree\s+remove\b[^\n;&|]*\s(-f|--force)(?=[\s;&|)]|$)",
+     "smazání pracovní kopie i s neuloženými změnami (git worktree remove --force)"),
     # Sloučení přes administrátora obchází povinné kontroly (audit Brixyy/agent-kit#96).
     (r"\bgh\s+pr\s+merge\b[^\n;&|]*\s--admin\b", "sloučení PR mimo povinné kontroly (gh pr merge --admin)"),
     # gh api posuzuje gh_api_riziko (rozbor po slovech).
@@ -769,6 +784,70 @@ def cli_riziko(text):
         cli = "vercel" if m.group("vercel") else "railway"
         if m.start(cli) not in rozebrane:
             return f"změna přes {cli} (příkaz, který pojistka nerozebrala)"
+    return None
+
+
+# Místní mazání (audit Brixyy/agent-kit#275, nález 2): rekurzivní rm, Remove-Item -Recurse, rd /s, del /s chtějí
+# potvrzení, když některý cíl není v dočasné složce ani výstupem buildu. Cíl z proměnné nebo z roury se nedá ověřit.
+VYSTUPY_BUILDU = {"node_modules", "dist", "build", "out", ".next", ".nuxt", ".svelte-kit", ".turbo", ".cache",
+                  ".parcel-cache", ".vite", ".expo", ".output", "coverage", "htmlcov", "__pycache__", ".pytest_cache",
+                  ".mypy_cache", ".ruff_cache", ".tox", ".nox", "target", "storybook-static"}
+DOCASNA_SLOZKA = re.compile(
+    r"^(/tmp/|/var/tmp/|/private/tmp/|\$\{?(TMPDIR|TEMP|TMP|RUNNER_TEMP)\}?/|\$env:(TEMP|TMP)/|%(TEMP|TMP)%/"
+    r"|([a-z]:|/[a-z])/Users/[^/]+/AppData/Local/Temp/|~/AppData/Local/Temp/)", re.I)
+MAZE_VOLANI = _volani(r"(?P<nazev>rm|Remove-Item|ri|del|erase|rd|rmdir)(\.exe)?")
+PS_HODNOTA = {"erroraction", "ea", "include", "exclude", "filter", "credential", "stream", "warningaction", "wa",
+              "informationaction", "infa", "errorvariable", "ev", "outvariable", "ov"}
+
+
+def _smazatelna_cesta(cesta):
+    """Cesta v dočasné složce (ne celá dočasná složka) nebo výstup buildu, bez „..“. Výstup buildu musí být
+    relativní cesta a její poslední část (dist, apps/web/.next, node_modules/.cache, dist/*), ne složka uprostřed."""
+    c = cesta.replace("\\", "/")
+    casti = [x for x in c.split("/") if x not in ("", ".")]
+    if not casti or ".." in casti:
+        return False
+    if DOCASNA_SLOZKA.match(c):
+        return bool(DOCASNA_SLOZKA.sub("", c).strip("/*"))
+    if re.match(r"[/~$%\\]|[A-Za-z]:", c):
+        return False  # výstup buildu jen relativně ke složce projektu (ne ~/.cache, C:/Dev/out; review #297)
+    while len(casti) > 1 and casti[-1] == "*":
+        casti.pop()
+    posledni = casti[-1].lower()
+    return posledni in VYSTUPY_BUILDU or posledni.endswith(".egg-info")
+
+
+def mazani_riziko(text):
+    """Popis rizika rekurzivního mazání mimo dočasné složky a výstupy buildu, nebo None."""
+    text = re.sub(r"[\\`]\r?\n", lambda m: " " * len(m.group(0)), _bez_presmerovani(text))
+    maskovany = _maskuj(text)
+    for m in MAZE_VOLANI.finditer(maskovany):
+        nazev = m.group("nazev").lower()
+        slova = _slova(text[m.end():_konec_prikazu(maskovany, m.end())])
+        rekurze, cile, i = False, [], 0
+        while i < len(slova):
+            s, prom = slova[i]
+            mala = s.lower()
+            if s == "--":
+                cile += slova[i + 1:]
+                break
+            if nazev in ("rd", "del", "erase", "rmdir") and re.fullmatch(r"/[a-z]", mala):
+                rekurze |= mala == "/s"
+            elif mala.startswith("--"):
+                rekurze |= mala == "--recursive"
+            elif mala.startswith("-") and len(s) > 1:
+                jmeno = mala[1:].split(":", 1)[0]
+                if "recurse".startswith(jmeno):  # PowerShell -r, -Rec, -Recurse (i rm -r, rm -R)
+                    rekurze = True
+                elif nazev == "rm" and re.fullmatch(r"[rRfivdI]+", s[1:]) and re.search(r"[rR]", s):
+                    rekurze = True  # rm -rf, rm -fR
+                elif jmeno in PS_HODNOTA:
+                    i += 1
+            else:
+                cile += [(c, prom) for c in s.split(",") if c]
+            i += 1
+        if rekurze and (not cile or not all(_smazatelna_cesta(c) for c, _ in cile)):
+            return f"mazání složky ({nazev} rekurzivně) mimo dočasné složky a výstupy buildu"
     return None
 
 
@@ -1094,7 +1173,7 @@ CD_VOLANI = re.compile(r"(?:^|(?<=[;&|(\n{]))[ \t]*(?:cd|chdir|pushd|Set-Locatio
 GIT_PUSH = re.compile(
     r"(?<![\w./\\-])(?:[\"']?\S*[\\/])?git(?:\.exe)?[\"']?(?P<prep>(?:\s+(?:-C|-c|--git-dir|--work-tree|--namespace"
     r"|--super-prefix|--config-env|--attr-source)(?:\s+|=)" + HODNOTA + r"|\s+--?[\w-]+(?:=" + HODNOTA + r")?)*)"
-    r"\s+push(?=[\s;&|)<>]|$)",
+    r"\s+(?P<podprikaz>push|branch)(?=[\s;&|)<>]|$)",
     re.I,
 )
 PUSH_HODNOTA = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
@@ -1140,6 +1219,11 @@ def _pushe_textu(text):
             elif s == "-c" and i + 1 < len(prep) and PUSH_NASTAVENI.match(prep[i + 1][0]):
                 neznama = True
         args = _slova(text[m.end():_konec_prikazu(maskovany, m.end())])
+        if m.group("podprikaz").lower() == "branch":
+            vetve = _smazani_vetvi(args)
+            if vetve is not None:
+                vysledek.append({"vetve": vetve, "slozky": slozky, "neznama": neznama})
+            continue
         vzdaleny, refspecy, vse, tagy, i = None, [], False, False, 0
         while i < len(args):
             s, prom = args[i]
@@ -1174,9 +1258,29 @@ def _pushe_textu(text):
     return vysledek
 
 
+def _smazani_vetvi(args):
+    """Větve, které git branch smaže násilím (-D, -d -f, --delete --force), jako [(název, proměnná)], jinak None.
+    Smazání bez síly (-d) git sám odmítne u nesloučené větve; vzdálené sledovací větve (-r) jdou znovu stáhnout."""
+    smazat = sila = vzdalene = False
+    nazvy = []
+    for s, prom in args:
+        if s.startswith("--"):
+            smazat |= s == "--delete"
+            sila |= s == "--force"
+            vzdalene |= s == "--remotes"
+        elif s.startswith("-") and len(s) > 1:
+            smazat |= "d" in s or "D" in s
+            sila |= "D" in s or "f" in s
+            vzdalene |= "r" in s
+        else:
+            nazvy.append((s, prom))
+    return nazvy if smazat and sila and not vzdalene else None
+
+
 def pushe_k_overeni(prikaz):
-    """Pushe, jejichž cíl závisí na aktuální větvi (nebo hotový popis rizika); ověří je riziko_pushe."""
-    if not re.search(r"push", prikaz, re.I):
+    """Pushe, jejichž cíl závisí na aktuální větvi, a násilná smazání lokálních větví (nebo hotový popis rizika);
+    ověří je riziko_pushe ve složce příkazu."""
+    if not re.search(r"push|branch", prikaz, re.I):
         return []
     vnejsi = bez_heredocu(prikaz)
     pushe = _pushe_textu(vnejsi)
@@ -1203,20 +1307,58 @@ def _slozka(cesta, zaklad):
     return os.path.normpath(os.path.join(zaklad, cesta))
 
 
+def _vychozi_vetev(slozka, konec_casu):
+    vychozi = _git(slozka, "rev-parse", "--abbrev-ref", "origin/HEAD", cas=konec_casu - time.monotonic())
+    if vychozi and vychozi != "origin/HEAD":
+        return vychozi
+    for kandidat in ("origin/main", "origin/master", "main", "master"):
+        if _git(slozka, "rev-parse", "--verify", "--quiet", kandidat + "^{commit}", cas=konec_casu - time.monotonic()):
+            return kandidat
+    return None
+
+
+def riziko_smazani_vetvi(slozka, vetve, konec_casu):
+    """git branch -D smí bez potvrzení jen větev, jejíž obsah je ve výchozí větvi: sloučení do výchozí větve
+    nic nezmění (git merge-tree), i po squash sloučení. Tak to chce úklid (global/podrobnosti/uklid.md)."""
+    vychozi = _vychozi_vetev(slozka, konec_casu)
+    if vychozi is None:
+        return "smazání lokální větve (git branch -D), výchozí větev nejde zjistit"
+    strom = _git(slozka, "rev-parse", vychozi + "^{tree}", cas=konec_casu - time.monotonic())
+    for nazev, prom in vetve:
+        if prom:
+            return "smazání lokální větve z proměnné (nejde ověřit, že je sloučená)"
+        if nazev in HLAVNI_VETVE or nazev == vychozi.split("/")[-1]:
+            return f"smazání lokální větve {nazev} (výchozí větev)"
+        if time.monotonic() > konec_casu:
+            return "příliš mnoho větví ke smazání k ověření"
+        sloucena = _git(slozka, "merge-tree", "--write-tree", vychozi, nazev, cas=konec_casu - time.monotonic())
+        if not strom or not sloucena or sloucena.splitlines()[0] != strom:
+            return (f"smazání lokální větve {nazev}, jejíž obsah není ve výchozí větvi {vychozi} (git branch -D); "
+                    "je-li PR sloučené, spusť nejdřív git fetch a zkus znovu")
+    return None
+
+
 def riziko_pushe(pushe, cwd):
-    """Popis rizika pro push, který jde do aktuální větve, když je jí main/master, nebo None.
-    Každá složka se ověří jednou; ověřování má strop CAS_PUSHU_S, aby hook stihl svůj limit (review #131)."""
+    """Popis rizika pro push, který jde do aktuální větve, když je jí main/master, a pro násilné smazání
+    nesloučené lokální větve, nebo None. Každá složka se ověří jednou; ověřování má strop CAS_PUSHU_S,
+    aby hook stihl svůj limit (review #131)."""
     konec_casu, overene = time.monotonic() + CAS_PUSHU_S, set()
     for p in pushe:
         if p.get("popis"):
             return p["popis"]
+        akce = "smazání větve" if "vetve" in p else "push bez cílové větve"
         if p.get("neznama"):
-            return "push bez cílové větve se složkou nebo cílem z prostředí (nejde ověřit aktuální větev)"
+            return f"{akce} se složkou nebo cílem z prostředí (nejde ověřit větev)"
         slozka = cwd
         for cesta, prom in p.get("slozky", []):
             if prom or cesta == "-":
-                return "push bez cílové větve ze složky, kterou nejde zjistit (proměnná, cd -)"
+                return f"{akce} ze složky, kterou nejde zjistit (proměnná, cd -)"
             slozka = _slozka(cesta, slozka)
+        if "vetve" in p:
+            popis = riziko_smazani_vetvi(slozka, p["vetve"], konec_casu)
+            if popis:
+                return popis
+            continue
         if (slozka, p.get("vychozi")) in overene:
             continue
         if time.monotonic() > konec_casu:
@@ -1411,10 +1553,8 @@ VYPIS_S_TEXTEM = re.compile(r"<<<|--format|--pretty|\bformat:", re.I)
 BEZ_UVOZOVEK = re.compile(r"'[^']*'|\"(\\.|[^\"\\])*\"")
 
 
-def zapis_interpretem(prikaz, hloubka=0, cely=None):
-    """True, když kód interpretu v příkazu (-c/-e, heredoc, roura do interpretu, i uvnitř sh -c) zapisuje
-    do vlastních kontrol."""
-    cely = cely if cely is not None else prikaz
+def kody_interpretu(prikaz, hloubka=0):
+    """Kód interpretu v příkazu (-c/-e, heredoc, roura do interpretu, i uvnitř sh -c do hloubky 2)."""
     telesa = []
     text = bez_heredocu(prikaz, telesa)
     maskovany = _maskuj(text)
@@ -1432,9 +1572,32 @@ def zapis_interpretem(prikaz, hloubka=0, cely=None):
                 if not VYPIS_DO_ROURY.match(usek) or VYPIS_S_TEXTEM.search(usek):
                     kody.append(usek)
     kody += [telo for prvni, telo in telesa if INTERPRET.search(_maskuj(prvni))]
-    if any(_zapis_do_kontrol(k, cely) for k in kody):
-        return True
-    return hloubka < 2 and any(zapis_interpretem(t, hloubka + 1, cely) for t in obsah_spusteni(prikaz))
+    if hloubka < 2:
+        for t in obsah_spusteni(prikaz):
+            kody += kody_interpretu(t, hloubka + 1)
+    return kody
+
+
+def zapis_interpretem(prikaz):
+    """True, když kód interpretu v příkazu zapisuje do vlastních kontrol."""
+    return any(_zapis_do_kontrol(k, prikaz) for k in kody_interpretu(prikaz))
+
+
+# Rekurzivní mazání kódem: Python a Perl rmtree, Perl remove_tree, Ruby FileUtils, Node fs.rm s recursive.
+MAZANI_KODEM = re.compile(r"\b(rmtree|remove_tree|rm_rf|rm_r|remove_dir|remove_entry(_secure)?)\s*\("
+                          r"|\bFileUtils\.(rm_rf|rm_r|remove_dir|remove_entry(_secure)?)\b"
+                          r"|\b(rmSync|rm|rmdirSync|rmdir)\s*\((?=[^;]{0,300}?\brecursive\s*:\s*true)")
+CESTA_V_KODU = re.compile(r"\s*\(?\s*[rbfu]?(['\"`])([^'\"`]*)\1")
+
+
+def mazani_kodem(prikaz):
+    """Popis rizika, když kód interpretu maže složku jinde než v dočasné složce nebo výstupu buildu, jinak None."""
+    for kod in kody_interpretu(prikaz):
+        for m in MAZANI_KODEM.finditer(kod):
+            cesta = CESTA_V_KODU.match(kod, m.end())
+            if not (cesta and _smazatelna_cesta(cesta.group(2))):
+                return "mazání složky kódem (rmtree, rm_rf, fs.rm) mimo dočasné složky a výstupy buildu"
+    return None
 
 
 def vystup(rozhodnuti, duvod):
@@ -1531,8 +1694,11 @@ def rozbor_prikazu(prikaz):
             return nazev
     if zapis_interpretem(prikaz):
         return "úprava pojistky nebo hooků"
+    popis = mazani_kodem(prikaz)
+    if popis:
+        return popis
     for text in (bez_heredocu(prikaz), *obsah_spusteni(prikaz)):
-        popis = cli_riziko(text) or room_riziko(text) or gh_api_riziko(text)
+        popis = cli_riziko(text) or room_riziko(text) or gh_api_riziko(text) or mazani_riziko(text)
         if popis:
             return popis
     # Vzdálený příkaz bývá v uvozovkách: hledá se v textu s maskovanými uvozovkami, posuzuje v původním.
