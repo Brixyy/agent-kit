@@ -69,7 +69,8 @@ with tempfile.TemporaryDirectory() as domov:
          r.returncode == 0 and os.path.isfile(os.path.join(domov, ".agents", "AGENTS.md"))
          and os.path.isfile(os.path.join(domov, ".agents", "scripts", "karta.py"))
          and not os.path.exists(os.path.join(domov, ".agents", "hooks"))
-         and not os.path.exists(os.path.join(domov, ".agents", "scripts", "uklid.py")))
+         and not os.path.exists(os.path.join(domov, ".agents", "scripts", "uklid.py"))
+         and not os.path.exists(os.path.join(domov, ".agents", "scripts", "uklid_lokalni.py")))
 
 with tempfile.TemporaryDirectory() as domov:
     r = spust(domov, "--neznamy")
