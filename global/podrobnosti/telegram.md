@@ -9,7 +9,7 @@ Platí pro všechny zprávy, které agent, rutina nebo aplikace posílá uživat
 
 ## Tlačítka
 - **Detail** otevře stránku nebo aplikaci přímo v Telegramu (u aplikace obrazovku, která ke zprávě patří).
-- **Rozhodnutí** jsou barevná tlačítka s volbami (doporučená první, zelená) a „Probrat“; žádné odkazy na GitHub, uživatel tam nic neřeší. U botů asistenta a newsletteru klepnutí převezme rutina „Telegram – tlačítka ze zpráv“: volba jde komentářem do ticketu (`rozhodnuti.ticket`) a agent projektu ji provede v novém vlákně. Klepnutí na volbu není souhlas k akci ze seznamu „Vždy se zeptej před“; o ten se agent zeptá jako dosud.
+- **Rozhodnutí** jsou barevná tlačítka s volbami (doporučená první, zelená) a „Probrat“; žádné odkazy na GitHub, uživatel tam nic neřeší. U botů asistenta a newsletteru klepnutí převezme rutina „Telegram – tlačítka ze zpráv“: volba jde komentářem do ticketu (`rozhodnuti.ticket`) a převezme ji koordinátor projektu (připnuté vlákno), jehož otázku k témuž rutina zavře, aby se uživatel nerozhodoval dvakrát; bez koordinátora ji provede agent v novém vlákně (Brixyy/asistent#590). Klepnutí na volbu není souhlas k akci ze seznamu „Vždy se zeptej před“; o ten se agent zeptá jako dosud.
 - Po dokončení práce z rozhodnutí pošle agent zprávu výsledku (druh ok, Detail = kde výsledek uvidí).
 
 ## Boti
