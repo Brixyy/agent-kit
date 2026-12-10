@@ -6,7 +6,7 @@ user-invocable: false
 
 # Revize testů
 
-Pouští se **v projektu** (koordinátor projektu nebo jeho pod-vlákno). Pravidla psaní testů a levného CI jsou v `podrobnosti/ci-a-testy.md` agent-kitu (Jak psát testy, Rozsah testů v CI podle rizika, Levné CI); tady se neopakují, jen se podle nich hodnotí. Úspory samotných běhů (zrušené běhy, opakování, koncepty, testování po sloučení) řeší Levné CI; tento skill řeší **testy samotné**.
+Pouští se **v projektu** (koordinátor projektu nebo jeho pod-vlákno). Navazuje na týdenní rutinu „Testy – cena a úplnost kontrol“ (skill `audit-testovani` v Brixyy/asistent): ta měří celé portfolio a repu s nejdražším CI založí ticket „Revize: testy“, tento skill ho provede. Cenový model CI (bod 3) je jen tady; `audit-testovani` na něj odkazuje. Pravidla psaní testů a levného CI jsou v `podrobnosti/ci-a-testy.md` agent-kitu (Jak psát testy, Rozsah testů v CI podle rizika, Levné CI); tady se neopakují, jen se podle nich hodnotí. Úspory samotných běhů (zrušené běhy, opakování, koncepty, testování po sloučení) řeší Levné CI; tento skill řeší **testy samotné**.
 
 ## 1. Cíl
 Nižší cena a kratší doba CI **bez ztráty kontroly chování**.
