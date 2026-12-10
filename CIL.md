@@ -10,7 +10,8 @@ Pro uživatele (Brixyy) a AI agenty, kteří pro něj pracují: Claude Code, Ant
 ## Úspěch poznáme podle
 - Pravidla vkládaná agentovi se vejdou celá: jádro do 8 500 znaků, celý vložený text pod 9 000; podrobnosti `global/podrobnosti/` do 100 tis. znaků, cíl pod 80 tis. (aktuální velikost měří `tests/test_kontext.py`).
 - Všechny počítače i cloud běží na aktuální verzi pluginu.
-- Opakovaná chyba agenta vede k pravidlu, kontrole nebo skriptu a přestane se opakovat (měření doplnit).
+- Opakovaná chyba agenta vede k pravidlu, kontrole nebo skriptu a přestane se opakovat (jak se měří a výchozí hodnota: `AUDIT.md`, Měřítka projektu).
+- Tvar odpovědí (styl „Pro tebe“, karta, Telegram) se mění zřídka: změna vzhledu se nejdřív odladí na vzorech a do pravidel jde jednou; počet změn těchto souborů v čase klesá (měření: `AUDIT.md`).
 
 ## Hotovo = scénáře
 1. Otevřu nové vlákno v Claude Code → agent zná pravidla i výtah z paměti o mně, nic nenačítám.
@@ -32,6 +33,7 @@ Pro uživatele (Brixyy) a AI agenty, kteří pro něj pracují: Claude Code, Ant
 - Sloučená změna musí být bezpečná hned, cloud bere `main` okamžitě.
 - Vlastní kontroly (pojistka, hooky) se mění jen po souhlasu uživatele.
 - Jádro pravidel do 8 500 znaků, podrobnosti v `global/podrobnosti/`.
+- Změny vzhledu (tvar odpovědí, karta, Telegram) nejdřív odladit na vzorech (ukázky a obrázky s uživatelem), do pravidel jednou; ne přepisovat pravidla po každé výhradě. Důvod: za prvních 10 dní prosince se styl odpovědí změnil 18× a Telegram 11× (i tam a zpět; audit Brixyy/agent-kit#275).
 
 Zdroj: README.md (Co obsahuje, Úpravy, testy, verze), AUDIT.md (Měřítka projektu), KOORDINACE.md, ~/.claude/CLAUDE.md (PR s povinnými testy od 18. 11. 2026), Brixyy/agent-kit#236, #137, PR #225–#250.
 Schváleno uživatelem: 2026-12-08
