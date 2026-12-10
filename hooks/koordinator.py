@@ -18,6 +18,8 @@ import re
 import shutil
 import subprocess
 import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from spolecne import zapis_chybu  # noqa: E402
 
 MIN_DETI = 2  # tolik pod-vláken `#<č> …` musí vlákno založit, aby bylo koordinátor (jednorázové delegování z běžného vlákna nestačí)
 DETE = re.compile(r"#\d+\b")
@@ -128,6 +130,6 @@ if __name__ == "__main__":
         vysledek = rozhodni(json.load(sys.stdin))
         if vysledek:
             print(json.dumps(vysledek, ensure_ascii=False))
-    except Exception:
-        pass
+    except Exception as chyba:
+        zapis_chybu("koordinator", chyba)
     sys.exit(0)

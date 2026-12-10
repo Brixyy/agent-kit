@@ -11,6 +11,8 @@ import json
 import os
 import re
 import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from spolecne import zapis_chybu  # noqa: E402
 
 KOD = re.compile(r"(```|~~~).*?(\1|\Z)|`[^`\n]*`", re.S)  # bloky kódu i `ukázka` v textu
 OBRAZEK = re.compile(r"!\[[^\]\n]*\]\(\s*[^)\s]|::inline-vis\{")
@@ -77,6 +79,6 @@ if __name__ == "__main__":
         vysledek = rozhodni(json.load(sys.stdin), bool(os.environ.get("ROOM_THREAD_ID")))
         if vysledek:
             print(json.dumps(vysledek, ensure_ascii=False))
-    except Exception:
-        pass
+    except Exception as chyba:
+        zapis_chybu("otazka", chyba)
     sys.exit(0)
