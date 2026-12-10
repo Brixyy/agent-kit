@@ -1442,7 +1442,9 @@ def vykon(prikaz, ssh_zakaz=False):
 
 
 ulohy = []  # (popis, funkce, očekávání nebo None = funkce vrací (ok, text))
-for prikaz, ocekavano in PRIPADY[::15] + [p for p in PRIPADY if len(p[0]) > 1_000]:
+# Vzorek bez příkazů room-cli: ve vlastním procesu se ptají skutečného Cloudroomu (v CI chybí, výsledek by závisel
+# na prostředí); v jednom procesu výše běží všechny s náhradou room-cli.
+for prikaz, ocekavano in [p for p in PRIPADY if "room-cli" not in p[0]][::15] + [p for p in PRIPADY if len(p[0]) > 1_000]:
     ulohy.append(("hook: " + prikaz[:60], lambda p=prikaz: hook(bash(p)), ocekavano))
 for prikaz, cwd, ocekavano in PUSH_PRIPADY[:3] + PUSH_PRIPADY[-6:]:
     ulohy.append((f"hook [{os.path.basename(cwd)}]: " + prikaz[-40:], lambda p=prikaz, c=cwd: hook(bash(p, c)), ocekavano))
