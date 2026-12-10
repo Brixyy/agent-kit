@@ -11,7 +11,8 @@ Spustí se, jen když platí všechno z toho:
   koordinátor dne spuštěný Loopem se počítá také;
 - běží méně jeho pod-vláken `#<č> …` (pracovníků), než je strop souběhu z `KOORDINACE.md` v kořeni repozitáře (součet Local
   a Cloud, jinak první číslo za „Strop souběhu:“; bez souboru nebo čísla strop 1, tedy zásah jen když neběží nic);
-  review a ověření UI se nepočítají; nečeká mu zpráva od uživatele;
+  review a ověření UI se nepočítají; nečeká mu zpráva od uživatele. Pracovníky převzaté od předchůdce (štafeta) hook
+  nevidí, protože jejich rodič je předchůdce: koordinátor je do stropu připočte sám (pokyn v textu důvodu);
 - repozitář vlákna (`origin`) má otevřené issue se štítkem `k práci` (stav „zadáno a připraveno“; má-li issue omylem i jiný stavový štítek, nepočítá se;
   `global/podrobnosti/stitky.md`).
 Podruhé v témže tahu (`stop_hook_active`) pustí, aby se nezacyklil; při jakékoli chybě pustí. Hranice z `KOORDINACE.md`
@@ -34,9 +35,9 @@ LIMIT_TICKETU = 5  # tolik ticketů se vypíše do důvodu
 LIMIT_S = 4  # jedno volání room-cli, git nebo gh; hook má limit 20 s (4 volání)
 
 DUVOD = (
-    "Jsi koordinátor, běží ti {bezi} pracovníků ze stropu {strop} a v zásobníku jsou připravené tickety (štítek `{stitek}`): {tickety}. Nekonči tah. "
+    "Jsi koordinátor, běžících pracovníků máš {bezi} ze stropu {strop} a v zásobníku jsou připravené tickety (štítek `{stitek}`): {tickety}. Nekonči tah. "
     "Podle skillu `koordinator` („Volné kapacity doplňuj sám a hned“) vezmi další úkol podle priority a rozjeď ho, "
-    "až do stropu souběhu z `KOORDINACE.md`; budík ani slib „zítra“ práci nenahrazuje. Nejdřív ověř proti Hranicím v `KOORDINACE.md` "
+    "až do stropu souběhu z `KOORDINACE.md` (připočti i pracovníky převzaté od předchůdce); budík ani slib „zítra“ práci nenahrazuje. Nejdřív ověř proti Hranicím v `KOORDINACE.md` "
     "a proti běžící práci nad týmiž soubory, co smíš vzít. Když nesmíš nic, napiš v ⏳ Dělám dál přesně čím (které tickety drží která "
     "Hranice nebo rozhodnutí) a ticketům, které připravené nejsou, oprav štítek. Čeká-li tah na odpověď uživatele na otázku, napiš to."
 )

@@ -128,7 +128,7 @@ pripady = [
     ("neznámý repozitář pustí", rozhodni(repo=lambda cwd: None) is None),
     ("není koordinátor pustí", rozhodni(bezi=lambda v: None) is None),
     ("pod stropem (1 z 6) blokuje", bool(rozhodni(bezi=lambda v: 1, strop=lambda c: 6))),
-    ("důvod říká, kolik běží ze stropu", "běží ti 1 pracovníků ze stropu 6" in rozhodni(bezi=lambda v: 1, strop=lambda c: 6)["reason"]),
+    ("důvod říká, kolik běží ze stropu", "běžících pracovníků máš 1 ze stropu 6" in rozhodni(bezi=lambda v: 1, strop=lambda c: 6)["reason"]),
     ("strop plný pustí", rozhodni(bezi=lambda v: 6, strop=lambda c: 6) is None),
     ("bez stropu (1) a jeden běží pustí", rozhodni(bezi=lambda v: 1) is None),
     ("strop: Local + Cloud", k.strop_z_textu("- Zásobník: x. Strop souběhu: Local 2, Cloud 3.") == 5),
