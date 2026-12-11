@@ -10,6 +10,8 @@ Uživatel 5.–8. 12. 2026 (Brixyy/asistent#514): agent čeká na připomínky, 
 Na tobě žádá posouzení, musí mít nad sebou obrázek, vizuál, odkaz na soubor nebo složku, adresu nebo blok draft.
 Uživatel 7. 12. 2026 (Brixyy/asistent#509: „Nikdy nevidím jako A, B nebo C. Nevím, co tím přesně myslíš.“): Na tobě s písmeny
 variant (A, B nebo C) smí být jen s obrázkem nebo vizuálem nad kartou; jinak patří volba do klikací otázky.
+Uživatel 9. 12. 2026 (Brixyy/asistent#572): Archivace „ne:“ s důvodem, že práce běží jinde (Loop, ticket, pilot, jiné vlákno),
+se vrátí; Archivace se týká jen tohoto vlákna.
 Podruhé (stop_hook_active) už pustí, aby se agent nezacyklil. Při jakékoli chybě pustí.
 Nastavení stylu se čte z CLAUDE_CONFIG_DIR (Cloudroom dává každému účtu vlastní složku), jinak z ~/.claude.
 Test: python -I tests/test_pro_tebe.py
@@ -39,9 +41,18 @@ DOKAZ = re.compile(r"!\[[^\]\n]*\]\(\s*[^)\s]|::inline-vis\{|(?:📄|📁)\s*\[[
 OBRAZ = re.compile(r"!\[[^\]\n]*\]\(\s*[^)\s]|::inline-vis\{")  # varianty se ukazují obrázkem nebo vizuálem (#509)
 PISMENA = re.compile(r"[Nn]apiš\s+[A-D]\b|(?<!\w)[A-D]\s*/\s*[A-D]\s*/\s*[A-D](?!\w)|(?<!\w)[A-D](?:\s*,\s*[A-D])*\s*(?:,|nebo|či)\s*[A-D](?!\w)")  # „A, B nebo C“
 POSUDEK = re.compile(r"posu[dď]|posou[dz]|připomín|kontrol|podívej|podívat|prohlédn|ohodno[ťt]|okomentuj|vyzkouš", re.I)
+# Archivace „ne:“ kvůli práci mimo toto vlákno (#572): běžící Loop, ticket, pilot, jiné vlákno. Vlastní čekání vlákna (CI, budík) projde.
+ARCHIVACE_JINDE = re.compile(
+    r"běž\w*\s+(?:jako\s+)?(?:loop|rutin)|\bloop\w*\s+běž|v\s+ticketu|do\s+ticketu|\bpilot|jiném\s+vlákn|jiných\s+vlákn|jiné\s+vlákno", re.I)
 KARTA = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "scripts", "karta.py"))
 STYL = "agent-kit:Pro tebe"  # hodnota outputStyle; jinde (cloudové rutiny, jiný styl) hook nic nevynucuje
 
+DUVOD_ARCHIVACE = (
+    "Archivace říká „ne“ kvůli práci, která běží jinde (Loop, ticket, pilot, jiné vlákno). Archivace se týká jen tohoto vlákna; "
+    "Director archivuje podle karty a hotová vlákna by se hromadila (Brixyy/asistent#572). Napiš kartu znovu: je-li práce "
+    "tohoto vlákna hotová, dej „ano: archivuji se“ a samo se archivuj, jinak jmenuj, co chybí tomuto vláknu. `postup` jen za práci "
+    "tohoto vlákna. Nic dalšího nedělej."
+)
 POKYN_KARTA = (
     "Pošli data jako JSON na stdin skriptu `python -I \"" + KARTA.replace("\\", "/") + "\"` (pole vysledek, body, "
     "na_tobe, dela_dal, prilezitost, archivace, postup; popis v hlavičce skriptu) a celý jeho výstup (odkazy `↗ @thread:…` "
@@ -154,7 +165,11 @@ def text_nad(text):
 
 
 def na_tobe(zprava):
-    """Text pruhu Na tobě z karty (soubor ve složce vlákna) nebo z náhradní tabulky; "" když ho nejde zjistit nebo je „nic“."""
+    return pruh(zprava, "Na tobě", "👉")
+
+
+def pruh(zprava, jmeno, znak):
+    """Text pruhu karty (soubor ve složce vlákna) nebo řádku náhradní tabulky; "" když ho nejde zjistit nebo je „nic“."""
     radky = [r.strip() for r in zprava.splitlines() if r.strip()]
     slozka = os.environ.get("ROOM_THREAD_STORAGE")
     hodnota = ""
@@ -163,20 +178,24 @@ def na_tobe(zprava):
             soubor = radky[-1].split('file="', 1)[1].split('"', 1)[0]
             try:
                 with open(os.path.join(slozka, *soubor.split("/")), encoding="utf-8") as f:
-                    nalez = re.search(r"<b>Na tobě</b> · (.*?)</div>", f.read(), re.S)
+                    nalez = re.search(r"<b>" + jmeno + r"</b> · (.*?)</div>", f.read(), re.S)
             except OSError:
                 nalez = None
             hodnota = html.unescape(nalez.group(1)) if nalez else ""
     else:
         for r in radky[-KONEC:]:
             bunky = [b.strip() for b in r.strip("|").split("|")]
-            if r.startswith("|") and len(bunky) > 1 and bunky[0].lstrip("* ").startswith("👉"):
+            if r.startswith("|") and len(bunky) > 1 and bunky[0].lstrip("* ").startswith(znak):
                 hodnota = "|".join(bunky[1:])
     return "" if hodnota.strip().lower() == "nic" else hodnota
 
 
 def chybi_podklad(zprava):
-    """Důvod vrácení, když Na tobě žádá posouzení nebo písmeno varianty a nad kartou chybí, co uživatel posoudí (#514, #509)."""
+    """Důvod vrácení: Archivace „ne“ kvůli práci jinde (#572), nebo Na tobě žádá posouzení či písmeno varianty a nad kartou
+    chybí, co uživatel posoudí (#514, #509)."""
+    archivace = pruh(zprava, "Archivace", "📦").strip().lower()
+    if archivace.startswith("ne") and ARCHIVACE_JINDE.search(archivace):
+        return DUVOD_ARCHIVACE
     pozadavek = na_tobe(zprava)
     if not pozadavek:
         return None
