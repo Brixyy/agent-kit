@@ -9,7 +9,7 @@ user-invocable: false
 Cloudroom nativní subagenty nespouští. Review je proto samostatné vlákno, které dostane zadání ze sekce „Zadání“ níže. Spouští ho vlastník PR, i když je sám pod-vláknem koordinátora; koordinátor jen u PR, která drží sám.
 
 ## Spuštění
-0. **PR jen s texty** (nízké riziko, jen dokumentace, texty a pravidla v Markdownu; definice v `podrobnosti/riziko-a-slouceni.md`, Kontroly podle rizika) review nespouštěj; do PR napiš `Review: vynecháno (jen texty)`.
+0. **PR jen s texty** (nízké riziko, jen dokumentace a texty, ne pokyny pro agenty; definice v `podrobnosti/riziko-a-slouceni.md`, Kontroly podle rizika) review nespouštěj; do PR napiš `Review: vynecháno (jen texty)`.
 1. Brána (`prace-workflow`, Kontrola a sloučení) musí být zelená: testy, lint a typy dotčené části prošly. Jinak review nespouštěj.
 2. Napiš soubor zadání do `$ROOM_THREAD_STORAGE`: nejdřív řádky `PR: <owner/repo#č>`, `Ticket: <owner/repo#č>` a `Kolo: 1` (u opakovaného kola `Kolo: 2` a nálezy z minula), pod ně celou sekci „Zadání“ (bez nadpisu). Do zadání nedávej svůj souhrn ani závěr, jen odkazy.
 3. Spusť:
@@ -18,7 +18,7 @@ Cloudroom nativní subagenty nespouští. Review je proto samostatné vlákno, k
    ```
    Název vlákna přesně `Review PR #<č>`, bez dalších slov. Větev PR musí být pushnutá, jinak by vlákno běželo nad hlavní větví a nic z PR by neviděl. Provider, model a úsilí (`--reasoning-level`) reviewera určuje jediné místo: `global/podrobnosti/orchestrace.md`, Volba modelů, řádek Review. Když zvolený model nejde (chybí přihlášení, došel limit), použij zálohu podle téhož řádku a napiš to do výsledku. Spawn nemá režim jen pro čtení, „jen čti“ drží text zadání.
 4. Ukonči tah, Cloudroom tě vzbudí, až review doběhne. Výsledek: `room-cli thread output <id>`. Pak vlákno archivuj: `room-cli thread archive <id>`.
-5. **Doklad review do PR** (audit Brixyy/hub#380: review bylo doložené jen u 10 z 25 PR): komentář v PR s verdiktem, rizikem, kdo review dělal (vlákno a model) a nálezy; každý nález oprav, nebo u něj v PR výslovně napiš, proč zůstává. PR bez dokladu se neslučuje. Opakované kolo podle `prace-workflow`, Review po opravách.
+5. **Doklad review do PR** (audit Brixyy/hub#380: review bylo doložené jen u 10 z 25 PR): komentář v PR s verdiktem, rizikem, kdo review dělal (vlákno a model) a nálezy; každý nález oprav, nebo u něj v PR výslovně napiš, proč zůstává. PR bez dokladu se neslučuje; u PR jen s texty je dokladem řádek z kroku 0. Opakované kolo podle `prace-workflow`, Review po opravách.
 
 ## Zadání
 Jsi nezávislý reviewer. Zkontroluj PR uvedené výše (`gh pr view`, `gh pr diff`) a **nic neupravuj**: žádný commit, push, komentář ani zápis dat. Nespouštěj nic, co mění data nebo nasazuje.
