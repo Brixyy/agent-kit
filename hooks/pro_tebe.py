@@ -196,16 +196,20 @@ def chybi_podklad(zprava):
 
 def ma_cizi_tabulku(zprava):
     """Je ve zprávě Markdown tabulka (řádky `|` s oddělovačem `|---|`), která není závěrečná tabulka karty (✅ 👉 💡 ⏳ 📦)?"""
-    bloky, blok = [], []
+    bloky, blok, plot = [], [], False
     for r in zprava.splitlines() + [""]:
         r = r.strip()
-        if r.startswith("|"):
+        if r.startswith(("```", "~~~")):  # tabulka v bloku kódu se vykreslí jako kód, nezmizí
+            plot = not plot
+        if not plot and r.startswith("|"):
             blok.append(r)
         else:
             if blok:
                 bloky.append(blok)
             blok = []
-    return any(any(re.fullmatch(r"\|[\s|:-]*-[\s|:-]*", r) for r in b) and not any(z in r for r in b for z in ZNAKY) for b in bloky)
+    def radek_karty(r):  # první sloupec řádku závěrečné tabulky: ✅ Výsledek, 👉 Na tobě, …
+        return r.strip("|").strip().lstrip("* ").startswith(ZNAKY)
+    return any(any(re.fullmatch(r"\|[\s|:-]*-[\s|:-]*", r) for r in b) and not any(radek_karty(r) for r in b) for b in bloky)
 
 
 def vrat(duvod, zprava):
@@ -234,7 +238,7 @@ def rozhodni(vstup, styl=None):
     if not ma_ramecek(zprava):
         return vrat(DUVOD, zprava)
     if dlouha_bunka(zprava):
-        return {"decision": "block", "reason": DUVOD_DELKA}
+        return vrat(DUVOD_DELKA, zprava)
     ma_tabulku = any(r.strip().startswith("|") for r in zprava.splitlines()[-KONEC - 3:])
     if ma_tabulku and text_nad(zprava) > NAD:
         return vrat(DUVOD_NAD, zprava)

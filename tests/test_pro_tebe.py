@@ -143,6 +143,12 @@ pripady = [
      and HINT not in duvod({"last_assistant_message": DLOUHY + "\n\n" + TABULKA})),
     ("tabulka dat nad závěrečnou tabulkou karty: hláška radí převést na vizuál",
      HINT in duvod({"last_assistant_message": DLOUHY + "\n\n" + TAB_DAT + "\n\n" + TABULKA})),
+    ("stavová tabulka s ✅ ve sloupci se za kartu nepovažuje: hláška radí vizuál",
+     HINT in duvod({"last_assistant_message": DLOUHY + "\n\n| Krok | Stav |\n|---|---|\n| Testy | ✅ |\n| Nasazení | ⏳ |"})),
+    ("tabulka v bloku kódu hlášku o vizuálu nevyvolá",
+     HINT not in duvod({"last_assistant_message": DLOUHY + "\n\n```\n" + TAB_DAT + "\n```"}) and duvod({"last_assistant_message": DLOUHY}) != ""),
+    ("dlouhá buňka a tabulka dat: hláška radí převést na vizuál",
+     HINT in duvod({"last_assistant_message": DLOUHY + "\n\n" + TAB_DAT + "\n\n" + TABULKA.replace("schval PR", "x" * 260)})),
     # Brixyy/asistent#514: Na tobě žádá posouzení, ale nad kartou chybí věc k posouzení
     ("posouzení bez odkazu se vrátí", blokuje({"last_assistant_message": karta_s("Podívej se na PDF a napiš připomínky.")}, uloziste=ULOZISTE)),
     ("posouzení s odkazem na soubor projde", pusti({"last_assistant_message": "📄 [vystup.pdf](<C:/a/vystup.pdf>)\n\n"
