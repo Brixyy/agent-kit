@@ -14,6 +14,9 @@ Uživatel 9. 12. 2026 (Brixyy/asistent#572): Archivace „ne:“ s důvodem, že
 se vrátí; Archivace se týká jen tohoto vlákna.
 Uživatel 10. 12. 2026 (Brixyy/asistent#614: „Tabulku nikdy nevidím“): vrací-li hook zprávu s Markdown tabulkou mimo kartu, připíše,
 že ji má agent převést na vizuál (`inline-vis`) nad kartou ve stejné zprávě.
+Uživatel 11. 12. 2026 (Brixyy/agent-kit#344: „jak mám odpovědět, když nevidím, že na mě čeká?“): Cloudroom ukáže štítek
+„Needs you“ jen u klikací otázky. Na tobě, které čeká na uživatele (mimo posouzení s podkladem a písmena variant s obrázkem),
+se vrátí, když agent v této odpovědi nepoložil AskUserQuestion (zápis vlákna transcript_path; bez zápisu pustí).
 Podruhé (stop_hook_active) už pustí, aby se agent nezacyklil. Při jakékoli chybě pustí.
 Nastavení stylu se čte z CLAUDE_CONFIG_DIR (Cloudroom dává každému účtu vlastní složku), jinak z ~/.claude.
 Test: python -I tests/test_pro_tebe.py
@@ -86,6 +89,12 @@ DUVOD_ODKAZ = (
     "Na tobě žádá uživatele o posouzení, ale nad kartou není věc, kterou má posoudit (uživatel ji jinak nevidí a neví, na co "
     "reagovat, Brixyy/asistent#514). Napiš odpověď znovu: nad kartu vlož obrázek, vizuál nebo odkaz na aktuální verzi "
     "(`📄 [název](<C:/…>)`, adresa `https://…`) a kartu doplň znovu. Nic dalšího nedělej."
+)
+DUVOD_OTAZKA = (
+    "Na tobě čeká na uživatele, ale v této odpovědi jsi nepoložil klikací otázku. Cloudroom ukáže štítek „Needs you“ jen "
+    "u klikací otázky; text v kartě uživatel v seznamu vláken nevidí a nedozví se, že na něj čekáš (Brixyy/agent-kit#344). "
+    "Polož teď otázku nástrojem AskUserQuestion (doporučená volba první, slovy, s kontextem) a po odpovědi pokračuj; "
+    "u kroku mimo chat (platba, přihlášení) dej volbu „Hotovo“. Nic dalšího nedělej."
 )
 DUVOD_PISMENA = (
     "Na tobě žádá o písmeno varianty (A, B, C), ale nad kartou není obrázek ani vizuál s variantami; písmena bez obrázku nic "
@@ -196,10 +205,45 @@ def pruh(zprava, jmeno, znak):
             bunky = [b.strip() for b in r.strip("|").split("|")]
             if r.startswith("|") and len(bunky) > 1 and bunky[0].lstrip("* ").startswith(znak):
                 hodnota = "|".join(bunky[1:])
-    return "" if hodnota.strip().lower() == "nic" else hodnota
+    holy = hodnota.strip().strip(".—–-").strip().lower()
+    return "" if not holy or re.match(r"(nic\b|žádn)", holy) else hodnota
 
 
-def chybi_podklad(zprava):
+CTENI = 4 * 1024 * 1024  # z dlouhého zápisu vlákna se čtou jen poslední 4 MB
+
+
+def polozil_otazku(cesta):
+    """Položil agent v tomto kole klikací otázku (AskUserQuestion)? None, když to ze zápisu vlákna nejde zjistit.
+    Kolo začíná i probuzením nebo zprávou jiného vlákna: otázka z dřívějšího kola je už zodpovězená (okno čeká na odpověď),
+    takže čekání na konci tohoto kola potřebuje novou (na skutečném zápisu Statiky by jinak jiná ranní otázka omluvila COO26).
+    Otázka položená dřív v tomtéž kole omluví i jiné čekání na konci (vědomě přijato). Meta záznamy (skill, obrázek) se přeskočí."""
+    if not cesta or not os.path.isfile(cesta):
+        return None
+    with open(cesta, "rb") as f:
+        f.seek(max(0, os.path.getsize(cesta) - CTENI))
+        cely = f.tell() == 0
+        radky = f.read().decode("utf-8", "replace").splitlines()
+    for radek in reversed(radky):
+        try:
+            zaznam = json.loads(radek)
+        except ValueError:
+            continue
+        if not isinstance(zaznam, dict) or zaznam.get("isMeta") or zaznam.get("isCompactSummary"):
+            continue
+        obsah = (zaznam.get("message") or {}).get("content")
+        if zaznam.get("type") == "user":
+            texty = [obsah] if isinstance(obsah, str) else [b.get("text", "") for b in obsah or []
+                                                           if isinstance(b, dict) and b.get("type") == "text"]
+            vysledek_nastroje = isinstance(obsah, list) and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in obsah)
+            if texty and not vysledek_nastroje:
+                return False  # zpráva, která začala toto kolo (uživatel, probuzení, zpráva vlákna)
+        if zaznam.get("type") == "assistant" and isinstance(obsah, list) and any(
+                isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") == "AskUserQuestion" for b in obsah):
+            return True
+    return False if cely else None
+
+
+def chybi_podklad(zprava, prepis=None):
     """Důvod vrácení: Archivace „ne“ kvůli práci jinde (#572), nebo Na tobě žádá posouzení či písmeno varianty a nad kartou
     chybí, co uživatel posoudí (#514, #509)."""
     archivace = pruh(zprava, "Archivace", "📦").strip().lower()
@@ -212,9 +256,11 @@ def chybi_podklad(zprava):
     nad = "\n".join(r for r in zprava.splitlines() if not r.lstrip().startswith("|") and 'file="karty/' not in r)
     if PISMENA.search(pozadavek):
         return None if OBRAZ.search(nad) else DUVOD_PISMENA
-    if not POSUDEK.search(pozadavek):
+    if POSUDEK.search(pozadavek):  # na posouzení odpovídá uživatel zprávou; podklad musí být nad kartou
+        return None if DOKAZ.search(nad) else DUVOD_ODKAZ
+    if re.search(r"koordinátor", pozadavek, re.I):  # pod-vlákno čeká na koordinátora, ne na uživatele
         return None
-    return None if DOKAZ.search(nad) else DUVOD_ODKAZ
+    return DUVOD_OTAZKA if polozil_otazku(prepis) is False else None
 
 
 def ma_cizi_tabulku(zprava):
@@ -248,15 +294,16 @@ def rozhodni(vstup, styl=None):
     zprava = vstup.get("last_assistant_message")
     if not isinstance(zprava, str):
         return None
+    prepis = vstup.get("transcript_path")
     if ma_kartu(zprava):
         if text_nad(zprava) > NAD:
             return vrat(DUVOD_NAD, zprava)
-        duvod = chybi_podklad(zprava)
+        duvod = chybi_podklad(zprava, prepis)
         return {"decision": "block", "reason": duvod} if duvod else None
     if 'file="karty/' in zprava.rstrip().rsplit("\n", 1)[-1]:  # řádek karty bez souboru: napsaný ručně, ne skriptem
         return vrat(DUVOD, zprava)
     if len(zprava) < LIMIT:  # krátká odpověď tabulku nepotřebuje, ale má-li ji, žádost o posouzení se kontroluje i tak
-        duvod = chybi_podklad(zprava) if any(r.strip().startswith("|") for r in zprava.splitlines()[-KONEC - 3:]) else None
+        duvod = chybi_podklad(zprava, prepis) if any(r.strip().startswith("|") for r in zprava.splitlines()[-KONEC - 3:]) else None
         return {"decision": "block", "reason": duvod} if duvod else None
     if not ma_ramecek(zprava):
         return vrat(DUVOD, zprava)
@@ -265,7 +312,7 @@ def rozhodni(vstup, styl=None):
     ma_tabulku = any(r.strip().startswith("|") for r in zprava.splitlines()[-KONEC - 3:])
     if ma_tabulku and text_nad(zprava) > NAD:
         return vrat(DUVOD_NAD, zprava)
-    duvod = chybi_podklad(zprava) if ma_tabulku else None
+    duvod = chybi_podklad(zprava, prepis) if ma_tabulku else None
     return {"decision": "block", "reason": duvod} if duvod else None
 
 
