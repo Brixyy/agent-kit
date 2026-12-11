@@ -83,6 +83,27 @@ def duvod(vstup):
     return json.loads(out)["reason"] if kod == 0 and out else ""
 
 
+def prepis(*zaznamy):
+    """Zápis vlákna (JSONL) s danými záznamy; vrátí cestu k souboru."""
+    f = tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8")
+    for z in zaznamy:
+        f.write(json.dumps(z, ensure_ascii=False) + "\n")
+    f.close()
+    return f.name
+
+
+UZIVATEL = {"type": "user", "message": {"content": "Pokračuj."}}
+OTAZKA = {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "AskUserQuestion", "input": {}}]}}
+VYSLEDEK = {"type": "user", "message": {"content": [{"type": "tool_result", "content": "odpověď"}]}}
+TEXT = {"type": "assistant", "message": {"content": [{"type": "text", "text": "Hotovo."}]}}
+BEZ_OTAZKY = prepis(OTAZKA, VYSLEDEK, UZIVATEL, TEXT)  # otázka padla jen v minulé odpovědi
+S_OTAZKOU = prepis(UZIVATEL, OTAZKA, VYSLEDEK, TEXT)
+
+
+def ceka(na_tobe, cesta, uvod=""):
+    return {"last_assistant_message": uvod + karta_s(na_tobe), "transcript_path": cesta}
+
+
 TAB_DAT = "| Projekt | Tokeny |\n|---|---|\n| Elyon | 120 |\n| Hub | 80 |"  # tabulka s daty, ne karta
 HINT = "převeď na vizuál"
 
@@ -202,6 +223,16 @@ pripady = [
     ("písmena v náhradní tabulce bez obrázku se vrátí", blokuje({"last_assistant_message": TABULKA.replace("schval PR", "napiš A, B nebo C")})),
     ("posouzení v náhradní tabulce s odkazem projde", pusti({"last_assistant_message": KOD_BEZ + "\n📄 [a.pdf](<C:/a.pdf>)\n\n"
                                                             + TABULKA.replace("schval PR", "zkontroluj výstup")})),
+    # Brixyy/agent-kit#344: čekání na uživatele jen textem v kartě nezobrazí v Cloudroomu „Needs you“
+    ("Na tobě s otázkou bez klikací otázky se vrátí", blokuje(ceka("Napiš, jestli je COO26 ukotvené k budově.", BEZ_OTAZKY), uloziste=ULOZISTE)),
+    ("Na tobě s položenou klikací otázkou projde", pusti(ceka("Odpověz na otázku výše.", S_OTAZKOU), uloziste=ULOZISTE)),
+    ("Na tobě „nic“ bez klikací otázky projde", pusti(ceka("", BEZ_OTAZKY), uloziste=ULOZISTE)),
+    ("posouzení s podkladem bez klikací otázky projde", pusti(ceka("Posuď návrh.", BEZ_OTAZKY, "![návrh](<C:/a/navrh.png>)\n\n"),
+                                                          uloziste=ULOZISTE)),
+    ("písmena s obrázkem bez klikací otázky projdou", pusti(ceka("Vyber variantu: napiš A, B nebo C", BEZ_OTAZKY,
+                                                                 "![varianty](<C:/a/v.png>)\n\n"), uloziste=ULOZISTE)),
+    ("náhradní tabulka s čekáním bez klikací otázky se vrátí", blokuje({"last_assistant_message": TABULKA, "transcript_path": BEZ_OTAZKY})),
+    ("chybí zápis vlákna → čekání projde", pusti(ceka("Schval PR.", os.path.join(ULOZISTE, "neni.jsonl")), uloziste=ULOZISTE)),
     ("krátká věta nad kartou projde", pusti({"last_assistant_message": "Hotovo.\n\n" + KARTA})),
     ("prostý text nad kartou se vrátí i v kratší zprávě", blokuje({"last_assistant_message": "Podrobnost. " * 25 + "\n\n" + KARTA})),
     ("jiný vizuál než karta nenahradí tabulku", blokuje({"last_assistant_message": DLOUHY + "\n\n" + KARTA.replace("karty/", "navrhy/")})),
