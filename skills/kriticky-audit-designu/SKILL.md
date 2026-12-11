@@ -63,7 +63,7 @@ Výstup do `$ROOM_THREAD_STORAGE/audit-designu-RRRR-MM-DD/`:
   6. Zbylé nálezy po obrazovkách se závažností a souborem v kódu.
   7. Kontrola předchozího auditu: kolik nálezů je pryč, kolik trvá a kolik je nových (u prvního auditu vynech).
   8. Návrhy změn pravidel, rozdělené na (a) `DESIGN.md` projektu, (b) sdílený Brixyy/design, (c) globální `vzhled-a-ladeni.md` (agent-kit); u každého znění nového nebo změněného pravidla a důvod.
-- **Makety** pro 3 nejdůležitější změny: „teď / navrženo“ vedle sebe jako statické HTML se skutečnými tokeny aplikace (`makety.html`) a snímky `maketa-1.png` až `maketa-3.png`.
+- **Makety** pro 3 nejdůležitější změny: „teď / navrženo“ vedle sebe (`makety.html`) a snímky `maketa-1.png` až `maketa-3.png`. **Věrné skutečné obrazovce** (uživatel 9. 12. 2026, Brixyy/asistent#567: „když mi děláš ty makety, tak přece musí být věrohodný, ne? Proč mi je zjednodušuješ?“): „teď“ je snímek skutečné obrazovky; „navrženo“ je táž skutečná obrazovka, na které je změněno jen to, co návrh říká (třeba dočasným CSS ve vlastní kartě prohlížeče). Maketu nekresli od nuly, nic nezjednodušuj ani nevypouštěj (spojnice a šipky diagramů, stavy, popisky). Před odevzdáním zkontroluj, že vše z „teď“ je i v „navrženo“ kromě změn, které jsou v maketě vyjmenované.
 - Česky, srozumitelně pro laika; odborný termín vysvětli půl větou.
 
 Poslední zpráva vlákna (krátce): celkové skóre, 3 hlavní změny jednou větou, co je neověřeno a **absolutní cesty** ke složce, `kritika.md`, `skore.md` a maketám.
