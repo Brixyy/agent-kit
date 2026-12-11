@@ -132,6 +132,8 @@ pripady = [
     ("Archivace ne kvůli jinému vláknu se vrátí", blokuje({"last_assistant_message": karta_s("", "ne: práce v jiném vlákně")}, uloziste=ULOZISTE)),
     ("Archivace ne kvůli vlastnímu CI projde", pusti({"last_assistant_message": karta_s("", "ne: čeká CI u PR #12")}, uloziste=ULOZISTE)),
     ("Archivace ne kvůli budíku vlákna projde", pusti({"last_assistant_message": karta_s("", "ne: čeká budík na ověření po nasazení")}, uloziste=ULOZISTE)),
+    ("Archivace ne u vlákna, do kterého Loop píše opakovaně, projde", pusti({"last_assistant_message": karta_s("", "ne: Loop do něj píše opakovaně (same-thread)")}, uloziste=ULOZISTE)),
+    ("Archivace ne kvůli budíku vlákna běžícího z Loopu projde", pusti({"last_assistant_message": karta_s("", "ne: čeká budík, který nastavil Loop")}, uloziste=ULOZISTE)),
     ("Archivace ano s Loopem v důvodu projde", pusti({"last_assistant_message": karta_s("", "ano: běh Loopu je hotový, archivuji se")}, uloziste=ULOZISTE)),
     ("Archivace ne kvůli Loopu v náhradní tabulce se vrátí", blokuje({"last_assistant_message": KOD + "\n\n" + TABULKA.replace("ne: čeká PR", "ne: běží Loop")})),
     # Brixyy/asistent#514: Na tobě žádá posouzení, ale nad kartou chybí věc k posouzení

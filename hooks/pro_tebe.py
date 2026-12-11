@@ -44,6 +44,8 @@ POSUDEK = re.compile(r"posu[dď]|posou[dz]|připomín|kontrol|podívej|podívat|
 # Archivace „ne:“ kvůli práci mimo toto vlákno (#572): běžící Loop, ticket, pilot, jiné vlákno. Vlastní čekání vlákna (CI, budík) projde.
 ARCHIVACE_JINDE = re.compile(
     r"běž\w*\s+(?:jako\s+)?(?:loop|rutin)|\bloop\w*\s+běž|v\s+ticketu|do\s+ticketu|\bpilot|jiném\s+vlákn|jiných\s+vlákn|jiné\s+vlákno", re.I)
+# Vlákno, do kterého Loop píše opakovaně, nebo vlákno s vlastním budíkem se archivovat nesmí: „ne“ je správně (rutiny.md, uklid.md).
+ARCHIVACE_VLASTNI = re.compile(r"same-thread|opakovaně|budík|wake", re.I)
 KARTA = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "scripts", "karta.py"))
 STYL = "agent-kit:Pro tebe"  # hodnota outputStyle; jinde (cloudové rutiny, jiný styl) hook nic nevynucuje
 
@@ -194,7 +196,7 @@ def chybi_podklad(zprava):
     """Důvod vrácení: Archivace „ne“ kvůli práci jinde (#572), nebo Na tobě žádá posouzení či písmeno varianty a nad kartou
     chybí, co uživatel posoudí (#514, #509)."""
     archivace = pruh(zprava, "Archivace", "📦").strip().lower()
-    if archivace.startswith("ne") and ARCHIVACE_JINDE.search(archivace):
+    if archivace.startswith("ne") and ARCHIVACE_JINDE.search(archivace) and not ARCHIVACE_VLASTNI.search(archivace):
         return DUVOD_ARCHIVACE
     pozadavek = na_tobe(zprava)
     if not pozadavek:
