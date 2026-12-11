@@ -6,7 +6,9 @@ Agenti ho přesto nastavovali na kontrolu za hodiny nebo na druhý den (5× za 2
 `room-cli wake`, když:
 - odklad je delší než 60 minut (`90m`, `2h`, `1h30m`, `1d`), nebo
 - je zadaný pevný čas či datum (`19:00`, `2026-12-05T09:00`, `tomorrow`, `zítra`).
-Krátké odklady (`2m`, `30m`, `1h`) projdou. Výjimka: vlákno, které spustil Loop (`originPluginId` = `automations`),
+Krátké odklady (`2m`, `30m`, `1h`) projdou. Stejně zastaví jednorázový Loop (`room-cli loop create --at/--in`)
+bez `--new-thread` nebo s `--same-thread`/`--target-thread`: ten by vzbudil toto vlákno, a to by pak nešlo
+archivovat (Brixyy/agent-kit#317). Výjimka: vlákno, které spustil Loop (`originPluginId` = `automations`),
 budík na déle smí: Cloudroom mu Loop založit nedovolí („Automation-spawned threads cannot create automations“)
 a samo je samostatnou kontrolou, ne pracovním vláknem uživatele (audit budíků 4. 12. 2026). Zastavení nejde potvrdit souborem jako u pojistky: správná cesta
 je jednorázový Loop v novém vlákně, ne výjimka. Odklad v proměnné (`$ODKLAD`) hook neověří a pustí.
@@ -44,6 +46,13 @@ DUVOD = (
     "nebo `--in <za jak dlouho>`, zadání do `--prompt-file` (global/podrobnosti/rutiny.md, Jednorázová kontrola). "
     "`room-cli wake` jen na čekání v rozpracované práci do ~1 h (`2m`, `30m`, `1h`)."
 )
+DUVOD_LOOP = (
+    "Jednorázový Loop {co} se zastavil: vzbudil by toto vlákno, takže by kontrola zůstala vázaná na session "
+    "a vlákno by nešlo archivovat. Odložená kontrola běží v novém vlákně: přidej `--new-thread` "
+    "(bez `--same-thread` a `--target-thread`), tedy `room-cli loop create --project \"$ROOM_PROJECT_ID\" "
+    "--name <název> --new-thread --at <čas>` nebo `--in <za jak dlouho>` (global/podrobnosti/rutiny.md, "
+    "Jednorázová kontrola bez ptaní)."
+)
 
 
 def minuty(kdy):
@@ -54,12 +63,21 @@ def minuty(kdy):
 
 
 def riziko(prikaz, ps=False):
-    """Popis zakázaného budíku („na 2h“, „na pevný čas 19:00“), nebo None. Příkazy rozebere společný rozbor shellu
-    (spolecne.prikazy), stejný jako v pojistce."""
+    """Důvod zákazu (budík na 2h nebo pevný čas, jednorázový Loop bez nového vlákna), nebo None. Příkazy rozebere
+    společný rozbor shellu (spolecne.prikazy), stejný jako v pojistce."""
     for p in prikazy(prikaz, ps):
         if not p.slova or not (p.program == "room-cli" or PROGRAM_V_PROMENNE.fullmatch(p.slova[0][0])):
             continue
         slova = [s for s in p.argumenty if not s[0].startswith("-")]
+        prepinace = {s.split("=", 1)[0] for s, _ in p.argumenty if s.startswith("--")}
+        napoveda = any(s in ("--help", "-h") for s, _ in p.argumenty)
+        if [s for s, _ in slova[:2]] in (["loop", "create"], ["automation", "create"]) and prepinace & {"--at", "--in"} \
+                and not napoveda:
+            if spatne := prepinace & {"--same-thread", "--target-thread"}:
+                return DUVOD_LOOP.format(co="s " + ", ".join(sorted(spatne)))
+            if "--new-thread" not in prepinace:
+                return DUVOD_LOOP.format(co="bez --new-thread")
+            continue
         if not slova or slova[0][0] != "wake":
             continue
         kdy, prom = slova[1] if len(slova) > 1 else ("", False)
@@ -67,9 +85,9 @@ def riziko(prikaz, ps=False):
             continue  # bez času (nápověda, chyba) nebo odklad v proměnné: nejde ověřit
         min_ = minuty(kdy)
         if min_ is None:
-            return f"s časem „{kdy}“ (pevný čas, datum nebo neznámý formát)"
+            return DUVOD.format(co=f"s časem „{kdy}“ (pevný čas, datum nebo neznámý formát)")
         if min_ > LIMIT_MIN:
-            return f"na {kdy}"
+            return DUVOD.format(co=f"na {kdy}")
     return None
 
 
@@ -105,10 +123,9 @@ def main():
     prikaz = vstup.get("command") if isinstance(vstup, dict) else None
     if not isinstance(prikaz, str):
         sys.exit(0)
-    popis = riziko(prikaz, data.get("tool_name") == "PowerShell")
-    if popis is None or vlakno_z_loopu():
+    duvod = riziko(prikaz, data.get("tool_name") == "PowerShell")
+    if duvod is None or vlakno_z_loopu():
         sys.exit(0)
-    duvod = DUVOD.format(co=popis)
     if EXIT_KOD:
         print(duvod, file=sys.stderr)
         sys.exit(2)
