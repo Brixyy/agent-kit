@@ -12,6 +12,8 @@ Uživatel 7. 12. 2026 (Brixyy/asistent#509: „Nikdy nevidím jako A, B nebo C. 
 variant (A, B nebo C) smí být jen s obrázkem nebo vizuálem nad kartou; jinak patří volba do klikací otázky.
 Uživatel 9. 12. 2026 (Brixyy/asistent#572): Archivace „ne:“ s důvodem, že práce běží jinde (Loop, ticket, pilot, jiné vlákno),
 se vrátí; Archivace se týká jen tohoto vlákna.
+Uživatel 10. 12. 2026 (Brixyy/asistent#614: „Tabulku nikdy nevidím“): vrací-li hook zprávu s Markdown tabulkou mimo kartu, připíše,
+že ji má agent převést na vizuál (`inline-vis`) nad kartou ve stejné zprávě.
 Podruhé (stop_hook_active) už pustí, aby se agent nezacyklil. Při jakékoli chybě pustí.
 Nastavení stylu se čte z CLAUDE_CONFIG_DIR (Cloudroom dává každému účtu vlastní složku), jinak z ~/.claude.
 Test: python -I tests/test_pro_tebe.py
@@ -76,6 +78,10 @@ DUVOD_NAD = (
     "Obrázek nebo vizuál nad kartou nech. Nic dalšího nedělej."
 )
 
+DUVOD_TABULKA = (
+    "Ve zprávě je Markdown tabulka; Cloudroom text nad kartou sbalí a uživatel tabulku neuvidí (Brixyy/asistent#614). "
+    "Tabulku převeď na vizuál (`inline-vis`) a dej ji nad kartu ve stejné zprávě."
+)
 DUVOD_ODKAZ = (
     "Na tobě žádá uživatele o posouzení, ale nad kartou není věc, kterou má posoudit (uživatel ji jinak nevidí a neví, na co "
     "reagovat, Brixyy/asistent#514). Napiš odpověď znovu: nad kartu vlož obrázek, vizuál nebo odkaz na aktuální verzi "
@@ -211,6 +217,31 @@ def chybi_podklad(zprava):
     return None if DOKAZ.search(nad) else DUVOD_ODKAZ
 
 
+def ma_cizi_tabulku(zprava):
+    """Je ve zprávě Markdown tabulka (řádky `|` s oddělovačem `|---|`), která není závěrečná tabulka karty (✅ 👉 💡 ⏳ 📦)?"""
+    bloky, blok, plot = [], [], False
+    for r in zprava.splitlines() + [""]:
+        r = r.strip()
+        if r.startswith(("```", "~~~")):  # tabulka v bloku kódu se vykreslí jako kód, nezmizí
+            plot = not plot
+        if not plot and r.startswith("|"):
+            blok.append(r)
+        else:
+            if blok:
+                bloky.append(blok)
+            blok = []
+    def radek_karty(r):  # první sloupec řádku závěrečné tabulky: ✅ Výsledek, 👉 Na tobě, …
+        return r.strip("|").strip().lstrip("* ").startswith(ZNAKY)
+    return any(any(re.fullmatch(r"\|[\s|:-]*-[\s|:-]*", r) for r in b) and not any(radek_karty(r) for r in b) for b in bloky)
+
+
+def vrat(duvod, zprava):
+    """Zpětná vazba hooku; obsahuje-li zpráva tabulku mimo kartu, připíše, kam s ní (Brixyy/asistent#614)."""
+    if ma_cizi_tabulku(zprava):
+        duvod += " " + DUVOD_TABULKA
+    return {"decision": "block", "reason": duvod}
+
+
 def rozhodni(vstup, styl=None):
     if vstup.get("stop_hook_active") or styl != STYL:
         return None
@@ -219,21 +250,21 @@ def rozhodni(vstup, styl=None):
         return None
     if ma_kartu(zprava):
         if text_nad(zprava) > NAD:
-            return {"decision": "block", "reason": DUVOD_NAD}
+            return vrat(DUVOD_NAD, zprava)
         duvod = chybi_podklad(zprava)
         return {"decision": "block", "reason": duvod} if duvod else None
     if 'file="karty/' in zprava.rstrip().rsplit("\n", 1)[-1]:  # řádek karty bez souboru: napsaný ručně, ne skriptem
-        return {"decision": "block", "reason": DUVOD}
+        return vrat(DUVOD, zprava)
     if len(zprava) < LIMIT:  # krátká odpověď tabulku nepotřebuje, ale má-li ji, žádost o posouzení se kontroluje i tak
         duvod = chybi_podklad(zprava) if any(r.strip().startswith("|") for r in zprava.splitlines()[-KONEC - 3:]) else None
         return {"decision": "block", "reason": duvod} if duvod else None
     if not ma_ramecek(zprava):
-        return {"decision": "block", "reason": DUVOD}
+        return vrat(DUVOD, zprava)
     if dlouha_bunka(zprava):
-        return {"decision": "block", "reason": DUVOD_DELKA}
+        return vrat(DUVOD_DELKA, zprava)
     ma_tabulku = any(r.strip().startswith("|") for r in zprava.splitlines()[-KONEC - 3:])
     if ma_tabulku and text_nad(zprava) > NAD:
-        return {"decision": "block", "reason": DUVOD_NAD}
+        return vrat(DUVOD_NAD, zprava)
     duvod = chybi_podklad(zprava) if ma_tabulku else None
     return {"decision": "block", "reason": duvod} if duvod else None
 
