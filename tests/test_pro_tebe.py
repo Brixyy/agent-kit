@@ -77,6 +77,15 @@ def pusti(vstup, config=None, uloziste=None):
     return kod == 0 and out == ""
 
 
+def duvod(vstup):
+    """Text zpětné vazby, kterou hook vrátil (prázdný, když zprávu pustil)."""
+    kod, out = spust(vstup)
+    return json.loads(out)["reason"] if kod == 0 and out else ""
+
+
+TAB_DAT = "| Projekt | Tokeny |\n|---|---|\n| Elyon | 120 |\n| Hub | 80 |"  # tabulka s daty, ne karta
+HINT = "převeď na vizuál"
+
 pripady = [
     ("dlouhá zpráva bez tabulky se vrátí", blokuje({"last_assistant_message": DLOUHY})),
     ("tabulka na konci projde", pusti({"last_assistant_message": KOD + "\n\n" + TABULKA})),
@@ -125,6 +134,15 @@ pripady = [
     ("odkazy na vlákna nad kartou se nepočítají (#262)", pusti({"last_assistant_message": "Hotovo.\n" + "\n".join(
         f"↗ @thread:thr_abcdefgh{i}" for i in range(12)) + "\n" + KARTA})),
     ("text za odkazem na vlákno se počítá", blokuje({"last_assistant_message": "↗ @thread:thr_a " + "Podrobnost. " * 25 + "\n" + KARTA})),
+    # Brixyy/asistent#614: tabulka s daty v textu zmizí ve sbaleném textu, hláška řekne, kam s ní
+    ("zpráva s tabulkou dat bez karty: hláška radí převést na vizuál", HINT in duvod({"last_assistant_message": DLOUHY + "\n\n" + TAB_DAT})),
+    ("zpráva bez tabulky: hláška o vizuálu není", duvod({"last_assistant_message": DLOUHY}) != "" and HINT not in duvod({"last_assistant_message": DLOUHY})),
+    ("tabulka dat a karta s textem nad ní: hláška radí převést na vizuál",
+     HINT in duvod({"last_assistant_message": DLOUHY + "\n\n" + TAB_DAT + "\n\n" + KARTA})),
+    ("závěrečná tabulka karty sama hlášku o vizuálu nevyvolá", duvod({"last_assistant_message": DLOUHY + "\n\n" + TABULKA}) != ""
+     and HINT not in duvod({"last_assistant_message": DLOUHY + "\n\n" + TABULKA})),
+    ("tabulka dat nad závěrečnou tabulkou karty: hláška radí převést na vizuál",
+     HINT in duvod({"last_assistant_message": DLOUHY + "\n\n" + TAB_DAT + "\n\n" + TABULKA})),
     # Brixyy/asistent#514: Na tobě žádá posouzení, ale nad kartou chybí věc k posouzení
     ("posouzení bez odkazu se vrátí", blokuje({"last_assistant_message": karta_s("Podívej se na PDF a napiš připomínky.")}, uloziste=ULOZISTE)),
     ("posouzení s odkazem na soubor projde", pusti({"last_assistant_message": "📄 [vystup.pdf](<C:/a/vystup.pdf>)\n\n"
