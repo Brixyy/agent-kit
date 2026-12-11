@@ -205,30 +205,42 @@ def pruh(zprava, jmeno, znak):
             bunky = [b.strip() for b in r.strip("|").split("|")]
             if r.startswith("|") and len(bunky) > 1 and bunky[0].lstrip("* ").startswith(znak):
                 hodnota = "|".join(bunky[1:])
-    return "" if hodnota.strip().lower() == "nic" else hodnota
+    holy = hodnota.strip().strip(".—–-").strip().lower()
+    return "" if not holy or re.match(r"(nic\b|žádn)", holy) else hodnota
+
+
+CTENI = 4 * 1024 * 1024  # z dlouhého zápisu vlákna se čtou jen poslední 4 MB
 
 
 def polozil_otazku(cesta):
-    """Položil agent od poslední zprávy uživatele klikací otázku (AskUserQuestion)? None, když zápis vlákna chybí."""
+    """Položil agent v tomto kole klikací otázku (AskUserQuestion)? None, když to ze zápisu vlákna nejde zjistit.
+    Kolo začíná i probuzením nebo zprávou jiného vlákna: otázka z dřívějšího kola je už zodpovězená (okno čeká na odpověď),
+    takže čekání na konci tohoto kola potřebuje novou (na skutečném zápisu Statiky by jinak jiná ranní otázka omluvila COO26).
+    Otázka položená dřív v tomtéž kole omluví i jiné čekání na konci (vědomě přijato). Meta záznamy (skill, obrázek) se přeskočí."""
     if not cesta or not os.path.isfile(cesta):
         return None
-    with open(cesta, encoding="utf-8", errors="replace") as f:
-        radky = f.readlines()
+    with open(cesta, "rb") as f:
+        f.seek(max(0, os.path.getsize(cesta) - CTENI))
+        cely = f.tell() == 0
+        radky = f.read().decode("utf-8", "replace").splitlines()
     for radek in reversed(radky):
         try:
             zaznam = json.loads(radek)
         except ValueError:
             continue
-        if not isinstance(zaznam, dict):
+        if not isinstance(zaznam, dict) or zaznam.get("isMeta") or zaznam.get("isCompactSummary"):
             continue
         obsah = (zaznam.get("message") or {}).get("content")
-        if zaznam.get("type") == "user" and (isinstance(obsah, str) or isinstance(obsah, list) and not any(
-                isinstance(b, dict) and b.get("type") == "tool_result" for b in obsah)):
-            return False  # skutečná zpráva uživatele: tady tato odpověď začala
+        if zaznam.get("type") == "user":
+            texty = [obsah] if isinstance(obsah, str) else [b.get("text", "") for b in obsah or []
+                                                           if isinstance(b, dict) and b.get("type") == "text"]
+            vysledek_nastroje = isinstance(obsah, list) and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in obsah)
+            if texty and not vysledek_nastroje:
+                return False  # zpráva, která začala toto kolo (uživatel, probuzení, zpráva vlákna)
         if zaznam.get("type") == "assistant" and isinstance(obsah, list) and any(
                 isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") == "AskUserQuestion" for b in obsah):
             return True
-    return False
+    return False if cely else None
 
 
 def chybi_podklad(zprava, prepis=None):
@@ -246,6 +258,8 @@ def chybi_podklad(zprava, prepis=None):
         return None if OBRAZ.search(nad) else DUVOD_PISMENA
     if POSUDEK.search(pozadavek):  # na posouzení odpovídá uživatel zprávou; podklad musí být nad kartou
         return None if DOKAZ.search(nad) else DUVOD_ODKAZ
+    if re.search(r"koordinátor", pozadavek, re.I):  # pod-vlákno čeká na koordinátora, ne na uživatele
+        return None
     return DUVOD_OTAZKA if polozil_otazku(prepis) is False else None
 
 

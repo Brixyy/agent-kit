@@ -98,6 +98,12 @@ VYSLEDEK = {"type": "user", "message": {"content": [{"type": "tool_result", "con
 TEXT = {"type": "assistant", "message": {"content": [{"type": "text", "text": "Hotovo."}]}}
 BEZ_OTAZKY = prepis(OTAZKA, VYSLEDEK, UZIVATEL, TEXT)  # otázka padla jen v minulé odpovědi
 S_OTAZKOU = prepis(UZIVATEL, OTAZKA, VYSLEDEK, TEXT)
+META = {"type": "user", "isMeta": True, "message": {"content": [{"type": "text", "text": "Base directory for this skill: x"}]}}
+S_META = prepis(UZIVATEL, OTAZKA, VYSLEDEK, META, TEXT)  # po otázce agent zavolal skill
+PING = {"type": "user", "message": {"content": "[Director ping] jak to jde?"}}
+VLAKNO = {"type": "user", "message": {"content": "[message from thread:thr_abc] hotovo"}}
+PO_PROBUZENI = prepis(UZIVATEL, OTAZKA, VYSLEDEK, TEXT, PING, TEXT, VLAKNO, TEXT)  # otázka padla jen v dřívějším kole
+JEN_PROBUZENI = prepis(VLAKNO, TEXT, PING, TEXT)  # vlákno z Loopu bez uživatele, otázka nikdy nepadla
 
 
 def ceka(na_tobe, cesta, uvod=""):
@@ -232,6 +238,13 @@ pripady = [
     ("písmena s obrázkem bez klikací otázky projdou", pusti(ceka("Vyber variantu: napiš A, B nebo C", BEZ_OTAZKY,
                                                                  "![varianty](<C:/a/v.png>)\n\n"), uloziste=ULOZISTE)),
     ("náhradní tabulka s čekáním bez klikací otázky se vrátí", blokuje({"last_assistant_message": TABULKA, "transcript_path": BEZ_OTAZKY})),
+    ("meta záznam skillu po otázce ji neschová", pusti(ceka("Odpověz na otázku výše.", S_META), uloziste=ULOZISTE)),
+    ("čekání po probuzení potřebuje otázku v tomto kole", blokuje(ceka("Napiš, jestli je COO26 ukotvené.", PO_PROBUZENI), uloziste=ULOZISTE)),
+    ("jen probuzení bez otázky se vrátí", blokuje(ceka("Napiš, jestli je COO26 ukotvené.", JEN_PROBUZENI), uloziste=ULOZISTE)),
+    ("pod-vlákno čekající na koordinátora projde", pusti(ceka("Koordinátor rozhodne, kterou variantu.", BEZ_OTAZKY), uloziste=ULOZISTE)),
+    ("„Nic.“ a „žádné“ znamenají nic", pusti(ceka("Nic.", BEZ_OTAZKY), uloziste=ULOZISTE) and pusti(ceka("žádné", BEZ_OTAZKY), uloziste=ULOZISTE)
+     and pusti(ceka("—", BEZ_OTAZKY), uloziste=ULOZISTE)),
+    ("„Nicméně“ není nic", blokuje(ceka("Nicméně potvrď termín.", BEZ_OTAZKY), uloziste=ULOZISTE)),
     ("chybí zápis vlákna → čekání projde", pusti(ceka("Schval PR.", os.path.join(ULOZISTE, "neni.jsonl")), uloziste=ULOZISTE)),
     ("krátká věta nad kartou projde", pusti({"last_assistant_message": "Hotovo.\n\n" + KARTA})),
     ("prostý text nad kartou se vrátí i v kratší zprávě", blokuje({"last_assistant_message": "Podrobnost. " * 25 + "\n\n" + KARTA})),
@@ -248,6 +261,9 @@ pripady = [
     ("bez CLAUDE_CONFIG_DIR se čte ~/.claude (jiný styl)", pusti({"cwd": PRAZDNY, "last_assistant_message": DLOUHY})),
     ("projekt má přednost před CLAUDE_CONFIG_DIR", pusti({"cwd": VYPNUTO, "last_assistant_message": DLOUHY}, config=CONFIG)),
 ]
+
+for soubor in (BEZ_OTAZKY, S_OTAZKOU, S_META, PO_PROBUZENI, JEN_PROBUZENI):
+    os.remove(soubor)
 
 chyby = 0
 for nazev, ok in pripady:
