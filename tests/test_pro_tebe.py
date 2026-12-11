@@ -21,11 +21,11 @@ import karta  # noqa: E402  (skutečná šablona karty, aby test četl totéž, 
 os.environ["AGENT_KIT_LOG"] = os.path.join(tempfile.mkdtemp(prefix="hooky-log-"), "hooky.log")
 
 
-def karta_s(na_tobe):
-    """Řádek karty se souborem ve složce vlákna, jehož pruh Na tobě nese daný text (#514)."""
+def karta_s(na_tobe, archivace="ne: x"):
+    """Řádek karty se souborem ve složce vlákna, jehož pruh Na tobě nese daný text (#514) a Archivace daný text (#572)."""
     nazev = f"karty/karta-test-{len(os.listdir(os.path.join(ULOZISTE, 'karty')))}.html"
     with open(os.path.join(ULOZISTE, *nazev.split("/")), "w", encoding="utf-8") as f:
-        f.write(karta.karta_html({"vysledek": "x", "archivace": "ne: x", "na_tobe": na_tobe}))
+        f.write(karta.karta_html({"vysledek": "x", "archivace": archivace, "na_tobe": na_tobe}))
     return f'::inline-vis{{source="thread-storage" file="{nazev}"}}'
 
 
@@ -125,6 +125,20 @@ pripady = [
     ("odkazy na vlákna nad kartou se nepočítají (#262)", pusti({"last_assistant_message": "Hotovo.\n" + "\n".join(
         f"↗ @thread:thr_abcdefgh{i}" for i in range(12)) + "\n" + KARTA})),
     ("text za odkazem na vlákno se počítá", blokuje({"last_assistant_message": "↗ @thread:thr_a " + "Podrobnost. " * 25 + "\n" + KARTA})),
+    # Brixyy/asistent#572: Archivace „ne“ kvůli práci, která běží jinde
+    ("Archivace ne kvůli Loopu se vrátí", blokuje({"last_assistant_message": karta_s("", "ne: běží jako Loop")}, uloziste=ULOZISTE)),
+    ("Archivace ne kvůli ticketu se vrátí", blokuje({"last_assistant_message": karta_s("", "ne: zbývající měření v ticketu")}, uloziste=ULOZISTE)),
+    ("Archivace ne kvůli pilotu se vrátí", blokuje({"last_assistant_message": karta_s("", "ne: pilot běží na 50 %")}, uloziste=ULOZISTE)),
+    ("Archivace ne kvůli jinému vláknu se vrátí", blokuje({"last_assistant_message": karta_s("", "ne: práce v jiném vlákně")}, uloziste=ULOZISTE)),
+    ("Archivace ne kvůli vlastnímu CI projde", pusti({"last_assistant_message": karta_s("", "ne: čeká CI u PR #12")}, uloziste=ULOZISTE)),
+    ("Archivace ne kvůli budíku vlákna projde", pusti({"last_assistant_message": karta_s("", "ne: čeká budík na ověření po nasazení")}, uloziste=ULOZISTE)),
+    ("Archivace ne u vlákna, do kterého Loop píše (same-thread), projde", pusti({"last_assistant_message": karta_s("", "ne: běží Loop, který píše do tohoto vlákna (same-thread)")}, uloziste=ULOZISTE)),
+    ("Archivace ne kvůli budíku tohoto vlákna z Loopu projde", pusti({"last_assistant_message": karta_s("", "ne: čeká budík, běží Loop")}, uloziste=ULOZISTE)),
+    ("Archivace ne kvůli Loopu bez vazby na toto vlákno se vrátí", blokuje({"last_assistant_message": karta_s("", "ne: Loop běží opakovaně každý den")}, uloziste=ULOZISTE)),
+    ("Archivace ne kvůli práci jiného vlákna se vrátí", blokuje({"last_assistant_message": karta_s("", "ne: čeká na výsledek jiného vlákna")}, uloziste=ULOZISTE)),
+    ("Archivace ne kvůli budíku v jiném vlákně se vrátí", blokuje({"last_assistant_message": karta_s("", "ne: čeká budík v jiném vlákně")}, uloziste=ULOZISTE)),
+    ("Archivace ano s Loopem v důvodu projde", pusti({"last_assistant_message": karta_s("", "ano: běh Loopu je hotový, archivuji se")}, uloziste=ULOZISTE)),
+    ("Archivace ne kvůli Loopu v náhradní tabulce se vrátí", blokuje({"last_assistant_message": KOD + "\n\n" + TABULKA.replace("ne: čeká PR", "ne: běží Loop")})),
     # Brixyy/asistent#514: Na tobě žádá posouzení, ale nad kartou chybí věc k posouzení
     ("posouzení bez odkazu se vrátí", blokuje({"last_assistant_message": karta_s("Podívej se na PDF a napiš připomínky.")}, uloziste=ULOZISTE)),
     ("posouzení s odkazem na soubor projde", pusti({"last_assistant_message": "📄 [vystup.pdf](<C:/a/vystup.pdf>)\n\n"
