@@ -10,6 +10,10 @@ Uživatel 5.–8. 12. 2026 (Brixyy/asistent#514): agent čeká na připomínky, 
 Na tobě žádá posouzení, musí mít nad sebou obrázek, vizuál, odkaz na soubor nebo složku, adresu nebo blok draft.
 Uživatel 7. 12. 2026 (Brixyy/asistent#509: „Nikdy nevidím jako A, B nebo C. Nevím, co tím přesně myslíš.“): Na tobě s písmeny
 variant (A, B nebo C) smí být jen s obrázkem nebo vizuálem nad kartou; jinak patří volba do klikací otázky.
+Uživatel 9. 12. 2026 (Brixyy/asistent#572): Archivace „ne:“ s důvodem, že práce běží jinde (Loop, ticket, pilot, jiné vlákno),
+se vrátí; Archivace se týká jen tohoto vlákna.
+Uživatel 10. 12. 2026 (Brixyy/asistent#614: „Tabulku nikdy nevidím“): vrací-li hook zprávu s Markdown tabulkou mimo kartu, připíše,
+že ji má agent převést na vizuál (`inline-vis`) nad kartou ve stejné zprávě.
 Podruhé (stop_hook_active) už pustí, aby se agent nezacyklil. Při jakékoli chybě pustí.
 Nastavení stylu se čte z CLAUDE_CONFIG_DIR (Cloudroom dává každému účtu vlastní složku), jinak z ~/.claude.
 Test: python -I tests/test_pro_tebe.py
@@ -39,9 +43,21 @@ DOKAZ = re.compile(r"!\[[^\]\n]*\]\(\s*[^)\s]|::inline-vis\{|(?:📄|📁)\s*\[[
 OBRAZ = re.compile(r"!\[[^\]\n]*\]\(\s*[^)\s]|::inline-vis\{")  # varianty se ukazují obrázkem nebo vizuálem (#509)
 PISMENA = re.compile(r"[Nn]apiš\s+[A-D]\b|(?<!\w)[A-D]\s*/\s*[A-D]\s*/\s*[A-D](?!\w)|(?<!\w)[A-D](?:\s*,\s*[A-D])*\s*(?:,|nebo|či)\s*[A-D](?!\w)")  # „A, B nebo C“
 POSUDEK = re.compile(r"posu[dď]|posou[dz]|připomín|kontrol|podívej|podívat|prohlédn|ohodno[ťt]|okomentuj|vyzkouš", re.I)
+# Archivace „ne:“ kvůli práci mimo toto vlákno (#572): běžící Loop, ticket, pilot, jiné vlákno. Vlastní čekání vlákna (CI, budík) projde.
+ARCHIVACE_JINE_VLAKNO = re.compile(r"\bjin\w+\s+vlákn", re.I)  # vždy práce jinde
+ARCHIVACE_JINDE = re.compile(r"běž\w*\s+(?:jako\s+)?(?:loop|rutin)|\bloop\w*\s+běž|v\s+ticketu|do\s+ticketu|\bpilot", re.I)
+# Vlákno, do kterého Loop píše opakovaně, nebo vlákno s vlastním budíkem se archivovat nesmí: „ne“ je správně (rutiny.md, uklid.md).
+# Výjimka platí jen pro Loop, ticket a pilot; zmínka jiného vlákna vždy vrací.
+ARCHIVACE_VLASTNI = re.compile(r"same-thread|(?:v|do)\s+tomto\s+vlákn|budík|wake", re.I)
 KARTA = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "scripts", "karta.py"))
 STYL = "agent-kit:Pro tebe"  # hodnota outputStyle; jinde (cloudové rutiny, jiný styl) hook nic nevynucuje
 
+DUVOD_ARCHIVACE = (
+    "Archivace říká „ne“ kvůli práci, která běží jinde (Loop, ticket, pilot, jiné vlákno). Archivace se týká jen tohoto vlákna; "
+    "Director archivuje podle karty a hotová vlákna by se hromadila (Brixyy/asistent#572). Napiš kartu znovu: je-li práce "
+    "tohoto vlákna hotová, dej „ano: archivuji se“ a samo se archivuj, jinak jmenuj, co chybí tomuto vláknu. `postup` jen za práci "
+    "tohoto vlákna. Nic dalšího nedělej."
+)
 POKYN_KARTA = (
     "Pošli data jako JSON na stdin skriptu `python -I \"" + KARTA.replace("\\", "/") + "\"` (pole vysledek, body, "
     "na_tobe, dela_dal, prilezitost, archivace, postup; popis v hlavičce skriptu) a celý jeho výstup (odkazy `↗ @thread:…` "
@@ -62,6 +78,10 @@ DUVOD_NAD = (
     "Obrázek nebo vizuál nad kartou nech. Nic dalšího nedělej."
 )
 
+DUVOD_TABULKA = (
+    "Ve zprávě je Markdown tabulka; Cloudroom text nad kartou sbalí a uživatel tabulku neuvidí (Brixyy/asistent#614). "
+    "Tabulku převeď na vizuál (`inline-vis`) a dej ji nad kartu ve stejné zprávě."
+)
 DUVOD_ODKAZ = (
     "Na tobě žádá uživatele o posouzení, ale nad kartou není věc, kterou má posoudit (uživatel ji jinak nevidí a neví, na co "
     "reagovat, Brixyy/asistent#514). Napiš odpověď znovu: nad kartu vlož obrázek, vizuál nebo odkaz na aktuální verzi "
@@ -154,7 +174,11 @@ def text_nad(text):
 
 
 def na_tobe(zprava):
-    """Text pruhu Na tobě z karty (soubor ve složce vlákna) nebo z náhradní tabulky; "" když ho nejde zjistit nebo je „nic“."""
+    return pruh(zprava, "Na tobě", "👉")
+
+
+def pruh(zprava, jmeno, znak):
+    """Text pruhu karty (soubor ve složce vlákna) nebo řádku náhradní tabulky; "" když ho nejde zjistit nebo je „nic“."""
     radky = [r.strip() for r in zprava.splitlines() if r.strip()]
     slozka = os.environ.get("ROOM_THREAD_STORAGE")
     hodnota = ""
@@ -163,20 +187,25 @@ def na_tobe(zprava):
             soubor = radky[-1].split('file="', 1)[1].split('"', 1)[0]
             try:
                 with open(os.path.join(slozka, *soubor.split("/")), encoding="utf-8") as f:
-                    nalez = re.search(r"<b>Na tobě</b> · (.*?)</div>", f.read(), re.S)
+                    nalez = re.search(r"<b>" + jmeno + r"</b> · (.*?)</div>", f.read(), re.S)
             except OSError:
                 nalez = None
             hodnota = html.unescape(nalez.group(1)) if nalez else ""
     else:
         for r in radky[-KONEC:]:
             bunky = [b.strip() for b in r.strip("|").split("|")]
-            if r.startswith("|") and len(bunky) > 1 and bunky[0].lstrip("* ").startswith("👉"):
+            if r.startswith("|") and len(bunky) > 1 and bunky[0].lstrip("* ").startswith(znak):
                 hodnota = "|".join(bunky[1:])
     return "" if hodnota.strip().lower() == "nic" else hodnota
 
 
 def chybi_podklad(zprava):
-    """Důvod vrácení, když Na tobě žádá posouzení nebo písmeno varianty a nad kartou chybí, co uživatel posoudí (#514, #509)."""
+    """Důvod vrácení: Archivace „ne“ kvůli práci jinde (#572), nebo Na tobě žádá posouzení či písmeno varianty a nad kartou
+    chybí, co uživatel posoudí (#514, #509)."""
+    archivace = pruh(zprava, "Archivace", "📦").strip().lower()
+    if archivace.startswith("ne") and (ARCHIVACE_JINE_VLAKNO.search(archivace)
+                                       or ARCHIVACE_JINDE.search(archivace) and not ARCHIVACE_VLASTNI.search(archivace)):
+        return DUVOD_ARCHIVACE
     pozadavek = na_tobe(zprava)
     if not pozadavek:
         return None
@@ -188,6 +217,31 @@ def chybi_podklad(zprava):
     return None if DOKAZ.search(nad) else DUVOD_ODKAZ
 
 
+def ma_cizi_tabulku(zprava):
+    """Je ve zprávě Markdown tabulka (řádky `|` s oddělovačem `|---|`), která není závěrečná tabulka karty (✅ 👉 💡 ⏳ 📦)?"""
+    bloky, blok, plot = [], [], False
+    for r in zprava.splitlines() + [""]:
+        r = r.strip()
+        if r.startswith(("```", "~~~")):  # tabulka v bloku kódu se vykreslí jako kód, nezmizí
+            plot = not plot
+        if not plot and r.startswith("|"):
+            blok.append(r)
+        else:
+            if blok:
+                bloky.append(blok)
+            blok = []
+    def radek_karty(r):  # první sloupec řádku závěrečné tabulky: ✅ Výsledek, 👉 Na tobě, …
+        return r.strip("|").strip().lstrip("* ").startswith(ZNAKY)
+    return any(any(re.fullmatch(r"\|[\s|:-]*-[\s|:-]*", r) for r in b) and not any(radek_karty(r) for r in b) for b in bloky)
+
+
+def vrat(duvod, zprava):
+    """Zpětná vazba hooku; obsahuje-li zpráva tabulku mimo kartu, připíše, kam s ní (Brixyy/asistent#614)."""
+    if ma_cizi_tabulku(zprava):
+        duvod += " " + DUVOD_TABULKA
+    return {"decision": "block", "reason": duvod}
+
+
 def rozhodni(vstup, styl=None):
     if vstup.get("stop_hook_active") or styl != STYL:
         return None
@@ -196,21 +250,21 @@ def rozhodni(vstup, styl=None):
         return None
     if ma_kartu(zprava):
         if text_nad(zprava) > NAD:
-            return {"decision": "block", "reason": DUVOD_NAD}
+            return vrat(DUVOD_NAD, zprava)
         duvod = chybi_podklad(zprava)
         return {"decision": "block", "reason": duvod} if duvod else None
     if 'file="karty/' in zprava.rstrip().rsplit("\n", 1)[-1]:  # řádek karty bez souboru: napsaný ručně, ne skriptem
-        return {"decision": "block", "reason": DUVOD}
+        return vrat(DUVOD, zprava)
     if len(zprava) < LIMIT:  # krátká odpověď tabulku nepotřebuje, ale má-li ji, žádost o posouzení se kontroluje i tak
         duvod = chybi_podklad(zprava) if any(r.strip().startswith("|") for r in zprava.splitlines()[-KONEC - 3:]) else None
         return {"decision": "block", "reason": duvod} if duvod else None
     if not ma_ramecek(zprava):
-        return {"decision": "block", "reason": DUVOD}
+        return vrat(DUVOD, zprava)
     if dlouha_bunka(zprava):
-        return {"decision": "block", "reason": DUVOD_DELKA}
+        return vrat(DUVOD_DELKA, zprava)
     ma_tabulku = any(r.strip().startswith("|") for r in zprava.splitlines()[-KONEC - 3:])
     if ma_tabulku and text_nad(zprava) > NAD:
-        return {"decision": "block", "reason": DUVOD_NAD}
+        return vrat(DUVOD_NAD, zprava)
     duvod = chybi_podklad(zprava) if ma_tabulku else None
     return {"decision": "block", "reason": duvod} if duvod else None
 
