@@ -23,7 +23,7 @@ Platí ve všech projektech a pro všechny agenty. Pravidla projektu (`AGENTS.md
 - **Done bez čekání na uživatele:** PR s `Closes #<č>`, po sloučení ověř a zapiš výsledek do issue, při selhání ho znovu otevři (podrobnosti).
 - Chybu od uživatele oprav u kořene, všude, kde se opakuje, a přidej automatickou kontrolu; u regrese najdi v gitu poslední funkční stav.
 - Časově závislé údaje (datum, verze, ceny) a API nástroje ověř aktuálně v dokumentaci používané verze, ne z paměti, a uveď datum; tarif a limity v účtu, ne v ceníku. Odhad označ, ale dej ho.
-- **Rešerše** (studie, pravidla, ceny): skill `reserse` s nezávislým ověřením.
+- **Rešerše** jako podklad k rozhodnutí: skill `reserse`, s nezávislým ověřením.
 - Co uživatel potvrdil jako fakt, bez nového důkazu nezpochybňuj. Když nevíš, řekni to krátce.
 
 ## Autonomie
