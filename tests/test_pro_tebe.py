@@ -132,8 +132,10 @@ pripady = [
     ("Archivace ne kvůli jinému vláknu se vrátí", blokuje({"last_assistant_message": karta_s("", "ne: práce v jiném vlákně")}, uloziste=ULOZISTE)),
     ("Archivace ne kvůli vlastnímu CI projde", pusti({"last_assistant_message": karta_s("", "ne: čeká CI u PR #12")}, uloziste=ULOZISTE)),
     ("Archivace ne kvůli budíku vlákna projde", pusti({"last_assistant_message": karta_s("", "ne: čeká budík na ověření po nasazení")}, uloziste=ULOZISTE)),
-    ("Archivace ne u vlákna, do kterého Loop píše opakovaně, projde", pusti({"last_assistant_message": karta_s("", "ne: Loop do něj píše opakovaně (same-thread)")}, uloziste=ULOZISTE)),
-    ("Archivace ne kvůli budíku vlákna běžícího z Loopu projde", pusti({"last_assistant_message": karta_s("", "ne: čeká budík, který nastavil Loop")}, uloziste=ULOZISTE)),
+    ("Archivace ne u vlákna, do kterého Loop píše (same-thread), projde", pusti({"last_assistant_message": karta_s("", "ne: běží Loop, který píše do tohoto vlákna (same-thread)")}, uloziste=ULOZISTE)),
+    ("Archivace ne kvůli budíku tohoto vlákna z Loopu projde", pusti({"last_assistant_message": karta_s("", "ne: čeká budík, běží Loop")}, uloziste=ULOZISTE)),
+    ("Archivace ne kvůli Loopu bez vazby na toto vlákno se vrátí", blokuje({"last_assistant_message": karta_s("", "ne: Loop běží opakovaně každý den")}, uloziste=ULOZISTE)),
+    ("Archivace ne kvůli budíku v jiném vlákně se vrátí", blokuje({"last_assistant_message": karta_s("", "ne: čeká budík v jiném vlákně")}, uloziste=ULOZISTE)),
     ("Archivace ano s Loopem v důvodu projde", pusti({"last_assistant_message": karta_s("", "ano: běh Loopu je hotový, archivuji se")}, uloziste=ULOZISTE)),
     ("Archivace ne kvůli Loopu v náhradní tabulce se vrátí", blokuje({"last_assistant_message": KOD + "\n\n" + TABULKA.replace("ne: čeká PR", "ne: běží Loop")})),
     # Brixyy/asistent#514: Na tobě žádá posouzení, ale nad kartou chybí věc k posouzení

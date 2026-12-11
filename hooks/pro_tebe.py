@@ -42,10 +42,11 @@ OBRAZ = re.compile(r"!\[[^\]\n]*\]\(\s*[^)\s]|::inline-vis\{")  # varianty se uk
 PISMENA = re.compile(r"[Nn]apiš\s+[A-D]\b|(?<!\w)[A-D]\s*/\s*[A-D]\s*/\s*[A-D](?!\w)|(?<!\w)[A-D](?:\s*,\s*[A-D])*\s*(?:,|nebo|či)\s*[A-D](?!\w)")  # „A, B nebo C“
 POSUDEK = re.compile(r"posu[dď]|posou[dz]|připomín|kontrol|podívej|podívat|prohlédn|ohodno[ťt]|okomentuj|vyzkouš", re.I)
 # Archivace „ne:“ kvůli práci mimo toto vlákno (#572): běžící Loop, ticket, pilot, jiné vlákno. Vlastní čekání vlákna (CI, budík) projde.
-ARCHIVACE_JINDE = re.compile(
-    r"běž\w*\s+(?:jako\s+)?(?:loop|rutin)|\bloop\w*\s+běž|v\s+ticketu|do\s+ticketu|\bpilot|jiném\s+vlákn|jiných\s+vlákn|jiné\s+vlákno", re.I)
+ARCHIVACE_JINE_VLAKNO = re.compile(r"jiném\s+vlákn|jiných\s+vlákn|jiné\s+vlákno|jiná\s+vlákna", re.I)  # vždy práce jinde
+ARCHIVACE_JINDE = re.compile(r"běž\w*\s+(?:jako\s+)?(?:loop|rutin)|\bloop\w*\s+běž|v\s+ticketu|do\s+ticketu|\bpilot", re.I)
 # Vlákno, do kterého Loop píše opakovaně, nebo vlákno s vlastním budíkem se archivovat nesmí: „ne“ je správně (rutiny.md, uklid.md).
-ARCHIVACE_VLASTNI = re.compile(r"same-thread|opakovaně|budík|wake", re.I)
+# Výjimka platí jen pro Loop, ticket a pilot; zmínka jiného vlákna vždy vrací.
+ARCHIVACE_VLASTNI = re.compile(r"same-thread|(?:v|do)\s+tomto\s+vlákn|budík|wake", re.I)
 KARTA = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "scripts", "karta.py"))
 STYL = "agent-kit:Pro tebe"  # hodnota outputStyle; jinde (cloudové rutiny, jiný styl) hook nic nevynucuje
 
@@ -196,7 +197,8 @@ def chybi_podklad(zprava):
     """Důvod vrácení: Archivace „ne“ kvůli práci jinde (#572), nebo Na tobě žádá posouzení či písmeno varianty a nad kartou
     chybí, co uživatel posoudí (#514, #509)."""
     archivace = pruh(zprava, "Archivace", "📦").strip().lower()
-    if archivace.startswith("ne") and ARCHIVACE_JINDE.search(archivace) and not ARCHIVACE_VLASTNI.search(archivace):
+    if archivace.startswith("ne") and (ARCHIVACE_JINE_VLAKNO.search(archivace)
+                                       or ARCHIVACE_JINDE.search(archivace) and not ARCHIVACE_VLASTNI.search(archivace)):
         return DUVOD_ARCHIVACE
     pozadavek = na_tobe(zprava)
     if not pozadavek:
