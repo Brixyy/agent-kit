@@ -92,6 +92,19 @@ PRIPADY = [
     ("if true; then room-cli wake 2m x; fi", False),
     # číslo bez jednotky není odklad (nález 3): zastaví, hláška mluví o neznámém formátu
     (W + "2 x", True),
+    # jednorázový Loop jen v novém vlákně (Brixyy/agent-kit#317)
+    ('room-cli loop create --project "$ROOM_PROJECT_ID" --name x --at 2026-12-18T09:00 --prompt-file p.md', True),
+    ("room-cli loop create --project P --name x --in 2h --target-thread thr_abc --prompt y", True),
+    ("room-cli loop create --project P --name x --new-thread --same-thread --at 09:00 --prompt y", True),
+    ("room-cli loop create --project P --name x --target-thread=thr_abc --new-thread --in=2h --prompt y", True),
+    ("& $env:ROOM_CLI_CMD loop create --project P --name x --in 2h --prompt y", True),
+    ("room-cli automation create --project P --name x --in 2h --prompt y", True),
+    ('room-cli loop create --project "$ROOM_PROJECT_ID" --name x --new-thread --at 2026-12-18T09:00 --prompt y', False),
+    ("room-cli loop create --project P --name x --new-thread --in 2h --prompt y", False),
+    ("room-cli loop create --project P --name x --cron '0 9 * * *' --timezone Europe/Prague --prompt y", False),
+    ("room-cli loop create --help --at 1h", False),
+    ("room-cli loop update L --project P --at 2026-12-18T09:00", False),
+    ('git commit -m "room-cli loop create --at 09:00"', False),
 ]
 
 chyby = []
