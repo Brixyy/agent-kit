@@ -1069,11 +1069,17 @@ GH_API_SKOK = re.compile(r"\.\.|%2e", re.I)
 GQL_VRATNE_MUTACE = {"addDiscussionComment"}
 
 
+def _gql_bez_textu(dotaz):
+    """Dotaz GraphQL bez řetězců a komentářů podle specifikace: v dlouhém řetězci (tři uvozovky) je jediná
+    dvojice se zpětným lomítkem lomítko + tři uvozovky, komentář končí i znakem CR (review PR #341)."""
+    return re.sub(r'"""(?:\\"""|(?!""")[\s\S])*"""|"(?:\\.|[^"\\\n\r])*"|#[^\n\r]*', " ", dotaz)
+
+
 def _gql_mutace(dotaz):
     """Názvy polí nejvyšší úrovně všech mutací v dotazu GraphQL (bez řetězců a komentářů), nebo None, když dotaz
     nejde spolehlivě rozebrat (fragment ve výběru mutace, nesedící závorky). Direktiva (@include) se počítá jako
     pole, takže dotaz s ní se ptá dál."""
-    dotaz = re.sub(r'"""(?:\\.|[^\\])*?"""|"(?:\\.|[^"\\\n])*"|#[^\n]*', " ", dotaz, flags=re.S)
+    dotaz = _gql_bez_textu(dotaz)
     nazvy, hloubka, zavorky, operace = [], 0, 0, None
     for m in re.finditer(r"\.\.\.|[A-Za-z_]\w*|[{}()]", dotaz):
         t = m.group()
@@ -1153,7 +1159,7 @@ def _gh_api_slova(slova):
                 continue
             mutace = None if prom or obsah.startswith("@") else _gql_mutace(obsah)
             if mutace is None or not set(mutace) <= GQL_VRATNE_MUTACE or (
-                    not mutace and re.search(r"\bmutation\b", obsah, re.I)):
+                    not mutace and re.search(r"\bmutation\b", _gql_bez_textu(obsah), re.I)):
                 return "změna přes GitHub GraphQL (mutation nebo dotaz, který nejde ověřit)"
         if vstup:
             return "změna přes GitHub GraphQL (dotaz ze souboru nebo vstupu nejde ověřit)"
