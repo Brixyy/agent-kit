@@ -42,7 +42,7 @@ OBRAZ = re.compile(r"!\[[^\]\n]*\]\(\s*[^)\s]|::inline-vis\{")  # varianty se uk
 PISMENA = re.compile(r"[Nn]apiš\s+[A-D]\b|(?<!\w)[A-D]\s*/\s*[A-D]\s*/\s*[A-D](?!\w)|(?<!\w)[A-D](?:\s*,\s*[A-D])*\s*(?:,|nebo|či)\s*[A-D](?!\w)")  # „A, B nebo C“
 POSUDEK = re.compile(r"posu[dď]|posou[dz]|připomín|kontrol|podívej|podívat|prohlédn|ohodno[ťt]|okomentuj|vyzkouš", re.I)
 # Archivace „ne:“ kvůli práci mimo toto vlákno (#572): běžící Loop, ticket, pilot, jiné vlákno. Vlastní čekání vlákna (CI, budík) projde.
-ARCHIVACE_JINE_VLAKNO = re.compile(r"jiném\s+vlákn|jiných\s+vlákn|jiné\s+vlákno|jiná\s+vlákna", re.I)  # vždy práce jinde
+ARCHIVACE_JINE_VLAKNO = re.compile(r"\bjin\w+\s+vlákn", re.I)  # vždy práce jinde
 ARCHIVACE_JINDE = re.compile(r"běž\w*\s+(?:jako\s+)?(?:loop|rutin)|\bloop\w*\s+běž|v\s+ticketu|do\s+ticketu|\bpilot", re.I)
 # Vlákno, do kterého Loop píše opakovaně, nebo vlákno s vlastním budíkem se archivovat nesmí: „ne“ je správně (rutiny.md, uklid.md).
 # Výjimka platí jen pro Loop, ticket a pilot; zmínka jiného vlákna vždy vrací.

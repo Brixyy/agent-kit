@@ -135,6 +135,7 @@ pripady = [
     ("Archivace ne u vlákna, do kterého Loop píše (same-thread), projde", pusti({"last_assistant_message": karta_s("", "ne: běží Loop, který píše do tohoto vlákna (same-thread)")}, uloziste=ULOZISTE)),
     ("Archivace ne kvůli budíku tohoto vlákna z Loopu projde", pusti({"last_assistant_message": karta_s("", "ne: čeká budík, běží Loop")}, uloziste=ULOZISTE)),
     ("Archivace ne kvůli Loopu bez vazby na toto vlákno se vrátí", blokuje({"last_assistant_message": karta_s("", "ne: Loop běží opakovaně každý den")}, uloziste=ULOZISTE)),
+    ("Archivace ne kvůli práci jiného vlákna se vrátí", blokuje({"last_assistant_message": karta_s("", "ne: čeká na výsledek jiného vlákna")}, uloziste=ULOZISTE)),
     ("Archivace ne kvůli budíku v jiném vlákně se vrátí", blokuje({"last_assistant_message": karta_s("", "ne: čeká budík v jiném vlákně")}, uloziste=ULOZISTE)),
     ("Archivace ano s Loopem v důvodu projde", pusti({"last_assistant_message": karta_s("", "ano: běh Loopu je hotový, archivuji se")}, uloziste=ULOZISTE)),
     ("Archivace ne kvůli Loopu v náhradní tabulce se vrátí", blokuje({"last_assistant_message": KOD + "\n\n" + TABULKA.replace("ne: čeká PR", "ne: běží Loop")})),
