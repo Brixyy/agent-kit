@@ -1,6 +1,6 @@
 ---
 name: reserse
-description: Rešerše na úrovni analytika – primární zdroje, celé studie, novější práce a protidůkazy, čísla s datem, jistota verdiktu a povinné nezávislé ověření jiným silnějším modelem. Použij, když máš něco zjistit nebo prověřit jako podklad k rozhodnutí (uživatel řekne „rešerše“, „prověř“, „zjisti, jestli to funguje“, „jak to řeší ostatní“, „najdi studie“). Rychlé ověření jednoho údaje (cena, verze, jedno pravidlo) rešerše není.
+description: Rešerše na úrovni analytika – primární zdroje, celé studie, novější práce a protidůkazy, čísla s datem, jistota verdiktu a povinné nezávislé ověření jiným a nejméně stejně silným modelem. Použij, když máš něco zjistit nebo prověřit jako podklad k rozhodnutí (uživatel řekne „rešerše“, „prověř“, „zjisti, jestli to funguje“, „jak to řeší ostatní“, „najdi studie“). Rychlé ověření jednoho údaje (cena, verze, jedno pravidlo) rešerše není.
 user-invocable: false
 ---
 
