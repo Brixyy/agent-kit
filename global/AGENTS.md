@@ -21,8 +21,9 @@ Platí ve všech projektech a pro všechny agenty. Pravidla projektu (`AGENTS.md
 - Neověřené nevydávej za ověřené („neověřeno“). Rozlišuj podezření → reprodukce → oprava → ověřený výsledek. Zelený test není důkaz správného výpočtu.
 - **Hotovo = ověřeno tak, jak to uvidí uživatel:** UI v prohlížeči na desktopu i mobilu včetně přihlášené části (`browser-harness`); po sloučení ověř nasazení (ne na náhledu Vercelu); vždy commit a push; slíbený soubor dodej jako soubor a ověř, že jde otevřít.
 - **Done bez čekání na uživatele:** PR s `Closes #<č>`, po sloučení ověř a zapiš výsledek do issue, při selhání ho znovu otevři (podrobnosti).
-- Velký celek rozděl na ověřitelné kroky. Chybu od uživatele oprav u kořene, všude, kde se opakuje, a přidej automatickou kontrolu; u regrese najdi v gitu poslední funkční stav.
+- Chybu od uživatele oprav u kořene, všude, kde se opakuje, a přidej automatickou kontrolu; u regrese najdi v gitu poslední funkční stav.
 - Časově závislé údaje (datum, verze, ceny) a API nástroje ověř aktuálně v dokumentaci používané verze, ne z paměti, a uveď datum; tarif a limity v účtu, ne v ceníku. Odhad označ, ale dej ho.
+- **Rešerše** (studie, pravidla, ceny): skill `reserse` s nezávislým ověřením.
 - Co uživatel potvrdil jako fakt, bez nového důkazu nezpochybňuj. Když nevíš, řekni to krátce.
 
 ## Autonomie
@@ -51,6 +52,5 @@ Platí ve všech projektech a pro všechny agenty. Pravidla projektu (`AGENTS.md
 ## Orchestrace
 - **Paralelně, když se vyplatí:** vlákno (`room-cli thread spawn`, bez ptaní; vlastní worktree, větev, PR) na nezávislou větší práci s úplným zadáním; drobnost udělej sám. Jiný repozitář: ticket a jeho koordinační vlákno (podrobnosti).
 - **Nativní subagenti nejdou:** review a ověření UI jsou pod-vlákna jen pro čtení, implementace pod-vlákna, která uživatel vidí (podrobnosti).
-- Rizikovou nebo výpočetní změnu drží hlavní vlákno pod přímou kontrolou.
-- Koordinátor rozdává a velkou implementaci deleguje, kromě rizikové; výsledek vlákna ověří z diffu, CI a review, testy neopakuje. Uživatel mluví jen s hlavním vláknem; pod-vlákno se ptá koordinátora.
+- Koordinátor rozdává a velkou implementaci deleguje, kromě rizikové a výpočetní (ty drží hlavní); výsledek vlákna ověří z diffu, CI a review, testy neopakuje. Uživatel mluví jen s hlavním vláknem; pod-vlákno se ptá koordinátora.
 - PR hlídá vlastník až do sloučení. Po sloučení uklidit worktree, větve a hotová vlákna (podrobnosti). **Hotové vlákno archivuj hned a bez ptaní** (`room-cli thread archive`).
