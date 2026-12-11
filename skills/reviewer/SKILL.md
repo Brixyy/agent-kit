@@ -9,7 +9,7 @@ user-invocable: false
 Cloudroom nativní subagenty nespouští. Review je proto samostatné vlákno, které dostane zadání ze sekce „Zadání“ níže. Spouští ho vlastník PR, i když je sám pod-vláknem koordinátora; koordinátor jen u PR, která drží sám.
 
 ## Spuštění
-0. **PR jen s texty** (nízké riziko, jen dokumentace, texty a pravidla v Markdownu; definice v `podrobnosti/riziko-a-slouceni.md`, Kontroly podle rizika) review nespouštěj; do PR napiš `Review: vynecháno, PR jen s texty (nízké riziko)`.
+0. **PR jen s texty** (nízké riziko, jen dokumentace, texty a pravidla v Markdownu; definice v `podrobnosti/riziko-a-slouceni.md`, Kontroly podle rizika) review nespouštěj; do PR napiš `Review: vynecháno (jen texty)`.
 1. Brána (`prace-workflow`, Kontrola a sloučení) musí být zelená: testy, lint a typy dotčené části prošly. Jinak review nespouštěj.
 2. Napiš soubor zadání do `$ROOM_THREAD_STORAGE`: nejdřív řádky `PR: <owner/repo#č>`, `Ticket: <owner/repo#č>` a `Kolo: 1` (u opakovaného kola `Kolo: 2` a nálezy z minula), pod ně celou sekci „Zadání“ (bez nadpisu). Do zadání nedávej svůj souhrn ani závěr, jen odkazy.
 3. Spusť:
