@@ -49,8 +49,11 @@ def room_cli(*argumenty):
     cesta = shutil.which("room-cli")
     if not cesta:
         return None
-    r = subprocess.run([cesta, *argumenty], capture_output=True, text=True, encoding="utf-8", timeout=60)
-    return json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else None
+    try:  # porucha room-cli nesmí zastavit review: bez údajů platí hlavní model
+        r = subprocess.run([cesta, *argumenty], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        return json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else None
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return None
 
 
 def limit_do(prov, cli=room_cli):
