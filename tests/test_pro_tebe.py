@@ -146,7 +146,8 @@ pripady = [
     ("stavová tabulka s ✅ ve sloupci se za kartu nepovažuje: hláška radí vizuál",
      HINT in duvod({"last_assistant_message": DLOUHY + "\n\n| Krok | Stav |\n|---|---|\n| Testy | ✅ |\n| Nasazení | ⏳ |"})),
     ("tabulka v bloku kódu hlášku o vizuálu nevyvolá",
-     HINT not in duvod({"last_assistant_message": DLOUHY + "\n\n```\n" + TAB_DAT + "\n```"}) and duvod({"last_assistant_message": DLOUHY}) != ""),
+     duvod({"last_assistant_message": DLOUHY + "\n\n```\n" + TAB_DAT + "\n```"}) != ""
+     and HINT not in duvod({"last_assistant_message": DLOUHY + "\n\n```\n" + TAB_DAT + "\n```"})),
     ("dlouhá buňka a tabulka dat: hláška radí převést na vizuál",
      HINT in duvod({"last_assistant_message": DLOUHY + "\n\n" + TAB_DAT + "\n\n" + TABULKA.replace("schval PR", "x" * 260)})),
     # Brixyy/asistent#514: Na tobě žádá posouzení, ale nad kartou chybí věc k posouzení
