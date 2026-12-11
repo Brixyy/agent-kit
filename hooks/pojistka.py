@@ -1520,8 +1520,9 @@ def tabulka_riziko(seznam, cwd=None):
 # a jednorázová kontrola loop create --at/--in (Brixyy/agent-kit#155).
 ROOM_VOLANI = _volani(r"(?P<nazev>room-cli|\$\{?(env:)?ROOM_CLI(_CMD)?\}?)(\.cmd|\.exe)?")
 ROOM_HODNOTA = {"--project", "--provider", "--model", "--name", "--cron", "--timezone", "--at", "--in", "--prompt",
-                "--prompt-file", "--priority", "--script", "--script-file", "--host", "--agent", "--reasoning"}
-LOOP_SE_SOUHLASEM = {"--cron", "--webhook", "--template", "--script", "--script-file", "--jev", "--act", "--act-file"}
+                "--prompt-file", "--priority", "--script", "--script-file", "--host", "--agent", "--reasoning",
+                "--every"}
+LOOP_SE_SOUHLASEM = {"--cron", "--every", "--webhook", "--template", "--script", "--script-file", "--jev", "--act", "--act-file"}
 CAS_ROOM_CLI_S = 2  # jeden dotaz na Cloudroom
 CAS_ROOM_CLI_CELKEM_S = 3  # všechny dotazy jednoho rozboru dohromady (rozbor má limit 6 s, vypršení by znamenalo zákaz)
 MRTVY_BUDIK_PO_MS = 60 * 60 * 1000  # mrtvý budík jde smazat bez potvrzení až hodinu po přeskočeném běhu (#199)

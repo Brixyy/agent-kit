@@ -1200,6 +1200,8 @@ PRIPADY += [
     ("room-cli loop create --project p --name x --in 5m --prompt y 2>&1 | tail -1", "PROJDE"),
     # loop update na opakovaný, webhook nebo skript chce souhlas, drobné úpravy projdou (review #176).
     ("room-cli loop update auto_1 --project p --cron '0 9 * * *' --timezone Europe/Prague", "deny"),
+    ("room-cli loop update auto_1 --project p --" + "every 1h", "deny"),  # opakovaný bez cronu (#317)
+    ("room-cli loop create --project p --name x --in 1h --" + "every=1h --prompt y", "deny"),
     ("room-cli automation update auto_1 --project p --webhook", "deny"),
     ("room-cli loop update auto_1 --project p --script-file s.sh", "deny"),
     ("room-cli loop update auto_1 --project p --$DRUH '0 9 * * *'", "deny"),
