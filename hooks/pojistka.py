@@ -1064,6 +1064,36 @@ GH_API_VRATNE = [  # (cesta, povolené metody; None = všechny)
 ]
 # „..“ nebo zakódovaná tečka v cestě: výjimka pro issues by šla obejít (repos/o/r/issues/5/../../../hooks/1).
 GH_API_SKOK = re.compile(r"\.\.|%2e", re.I)
+# Vratné mutace GraphQL bez souhlasu: komentář do Diskuzí (deníky rutin, uživatel 11. 12. 2026, Brixyy/agent-kit#326;
+# komentář jde smazat). Jiná mutace ve stejném dotazu se ptá dál.
+GQL_VRATNE_MUTACE = {"addDiscussionComment"}
+
+
+def _gql_mutace(dotaz):
+    """Názvy polí nejvyšší úrovně všech mutací v dotazu GraphQL (bez řetězců a komentářů), nebo None, když dotaz
+    nejde spolehlivě rozebrat (fragment ve výběru mutace, nesedící závorky). Direktiva (@include) se počítá jako
+    pole, takže dotaz s ní se ptá dál."""
+    dotaz = re.sub(r'"""(?:\\.|[^\\])*?"""|"(?:\\.|[^"\\\n])*"|#[^\n]*', " ", dotaz, flags=re.S)
+    nazvy, hloubka, zavorky, operace = [], 0, 0, None
+    for m in re.finditer(r"\.\.\.|[A-Za-z_]\w*|[{}()]", dotaz):
+        t = m.group()
+        if t in "()":
+            zavorky += 1 if t == "(" else -1
+        elif zavorky:
+            continue
+        elif t in "{}":
+            hloubka += 1 if t == "{" else -1
+            operace = operace if hloubka else None
+        elif hloubka == 0:
+            operace = operace or t  # první slovo definice: mutation, query, subscription, fragment
+        elif hloubka == 1 and operace == "mutation":
+            if t == "...":
+                return None
+            if not re.match(r"\s*:", dotaz[m.end():]):  # alias „x: pole“: počítá se pole za dvojtečkou
+                nazvy.append(t)
+        if hloubka < 0 or zavorky < 0:
+            return None
+    return nazvy if hloubka == 0 and zavorky == 0 else None
 
 
 def _gh_api_prikaz(slova):
@@ -1119,7 +1149,11 @@ def _gh_api_slova(slova):
     if cesta.lower() == "graphql":
         for hodnota, prom in pole:
             nazev, _, obsah = (hodnota or "").partition("=")
-            if nazev == "query" and (prom or obsah.startswith("@") or re.search(r"\bmutation\b", obsah, re.I)):
+            if nazev != "query":
+                continue
+            mutace = None if prom or obsah.startswith("@") else _gql_mutace(obsah)
+            if mutace is None or not set(mutace) <= GQL_VRATNE_MUTACE or (
+                    not mutace and re.search(r"\bmutation\b", obsah, re.I)):
                 return "změna přes GitHub GraphQL (mutation nebo dotaz, který nejde ověřit)"
         if vstup:
             return "změna přes GitHub GraphQL (dotaz ze souboru nebo vstupu nejde ověřit)"

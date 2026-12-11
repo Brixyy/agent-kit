@@ -423,6 +423,19 @@ PRIPADY = [
     ("gh api graphql -F query=@" + "zmena.graphql", "deny"),
     ("gh api graphql --input " + "dotaz.json", "deny"),
     ("gh api graphql -f query=\"$" + "DOTAZ\"", "deny"),
+    # Komentář do Diskuzí projde (Brixyy/agent-kit#326); jiná mutace vedle něj, alias nebo fragment ne.
+    ("gh api graphql -f query='mutation { addDiscussionComment(input: {discussionId: \"D\", body: \"x\"}) { comment "
+     "{ id } } " + "deleteRef(input: {refId: \"x\"}) { clientMutationId } }'", "deny"),
+    ("gh api graphql -f query='mutation { addDiscussionComment(input: {discussionId: \"D\", body: \"x\"}) { comment "
+     "{ id } } } mutation B { " + "deleteDiscussion(input: {id: \"D\"}) { clientMutationId } }'", "deny"),
+    ("gh api graphql -f query='mutation { a: " + "deleteDiscussion(input: {id: \"D\"}) { clientMutationId } }'", "deny"),
+    ("gh api graphql -f query='mutation { ..." + "F } fragment F on Mutation { deleteRef(input: {}) { x } }'", "deny"),
+    ("gh api graphql -f query='mutation { addDiscussionComment(input: {body: \"}\"}) { x } " + "deleteRef { x } }'",
+     "deny"),
+    ("gh api graphql -f query='mutation($id: ID!, $b: String!) { addDiscussionComment(input: {discussionId: $id, "
+     "body: $b}) { comment { url } } }' -f id=D_1 -f b=\"$TEXT\"", "PROJDE"),
+    ("gh api graphql -f query='mutation { c: addDiscussionComment(input: {discussionId: \"D\", body: \"deleteRef "
+     "mutation { x }\"}) { comment { url } } }'", "PROJDE"),
     ("gh api repos/o/r/issues/5 -f state=closed; gh api -X " + "DELETE repos/o/r", "deny"),
     ("gh api -X " + "DELETE repos/o/r && gh api repos/o/r/issues", "deny"),
     ("gh api repos/o/r \\\n  --method=" + "DELETE", "deny"),
