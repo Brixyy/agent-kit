@@ -1619,7 +1619,12 @@ SLOUCENI_PRIPADY = [
     ("gh pr view 2 --json state", "PROJDE"),
     ("gh api repos/o/r/pulls/2/merge", "PROJDE"),  # GET: jen zjistí, jestli je sloučené
     ("gh api -X PUT repos/o/r/pulls/1/merge -f merge_method=squash", "PROJDE"),
-    ("cd ../x && gh pr merge 1 --squash --delete-branch && git pull --rebase", "PROJDE"),
+    ("cd ../x && gh pr merge 1 -R o/r --squash --delete-branch && git pull --rebase", "PROJDE"),
+    ("cd ../x && gh pr merge https://github.com/o/r/pull/1 --squash", "PROJDE"),
+    ("cd ../x && gh pr merge 1 --squash --delete-branch", "deny"),  # review #349: CI by se ověřilo v jiném repu
+    ("pushd ../x; gh pr merge 1 --squash", "deny"),
+    ("GH_REPO=o/x gh pr merge 1 --squash", "deny"),
+    ("export GH_REPO=o/x; gh pr merge 1 --squash", "deny"),
     ("gh pr merge 2 --squash", "deny"),  # CI běží
     ("gh pr merge 3 --squash", "deny"),  # CI spadlo
     ("gh pr merge 7 --squash", "deny"),  # zrušený běh

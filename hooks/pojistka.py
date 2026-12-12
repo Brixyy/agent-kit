@@ -1987,9 +1987,16 @@ def slouceni_k_overeni(prikaz, ps=False, _hloubka=0):
     if not re.search(r"merge", prikaz, re.I):
         return []
     vysledek = []
+    # Složku příkazu mění cd, pushd, env -C, GIT_DIR=…: repo bez --repo by se ověřilo ve špatné složce (review #349).
+    jina_slozka = bool(CD_VOLANI.search(_maskuj(bez_heredocu(prikaz))) or PUSH_NEZNAMA.search(prikaz)
+                       or re.search(r"\bGH_REPO\b", prikaz))
     for p in prikazy(prikaz, ps):
         if p.slova and "gh" in _jmena(p.slova[0][0]):
             s = _gh_slouceni(p.argumenty)
+            if s and (jina_slozka or p.prirazeni) and not s.get("popis") and not s.get("repo") \
+                    and not ADRESA_PR.match(s.get("vyber") or ""):
+                s = {"popis": "sloučení PR po změně složky nebo repa (cd, GH_REPO) bez --repo: nejde ověřit, "
+                              "ve kterém repu je CI; přidej --repo owner/repo"}
             if s:
                 vysledek.append(s)
     if _hloubka < 2:
