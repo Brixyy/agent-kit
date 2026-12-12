@@ -176,6 +176,8 @@ with open(os.path.join(KOREN, "global", "podrobnosti", "stitky.md"), encoding="u
 over("podrobnosti o štítcích mají oddíl a odkaz na skript",
      "## Štítky issues" in podrobnosti and "scripts/stitky.py" in podrobnosti
      and all(f"`{j}`" in podrobnosti for j in stitky.STAVY))
+over("podrobnosti popisují všechny štítky náročnosti",
+     all(f"`{j}`" in podrobnosti for j in stitky.OSTATNI if j.startswith("náročnost:")))
 
 def gh_bug_i_chyba(*args):
     volani.append(args)
