@@ -2594,14 +2594,14 @@ def potvrzeno(tool_use_id):
 #   a while read jen se sleep (průchod seznamem PR jedním dotazem na položku hlídání není).
 # - Opus v pod-vlákně jen přes scripts/bez_1m.py: spawn s Opusem dostane 1M kontext (Brixyy/agent-kit#346).
 # - Tajemství v proměnné, která končí v prohlížeči (VITE_*, NEXT_PUBLIC_*), global/podrobnosti/pojistka-a-tajemstvi.md;
-#   veřejné klíče (ANON, PUBLISHABLE, token Mapboxu) projdou.
+#   veřejné klíče (ANON_KEY, PUBLISHABLE_KEY a veřejný MAPBOX_ACCESS_TOKEN) vzor nechytí.
 MIN_INTERVAL_S = 15
 GH_SLEDOVANI = {("run", "watch"), ("pr", "checks")}
 SMYCKA_WHILE = re.compile(r"(^|[;&|(){\n])\s*(while|until)\b(?!\s+(IFS=\S*\s+)?read\b)", re.I)
 SMYCKA_FOR = re.compile(r"(^|[;&|(){\n])\s*(for|foreach|while)\b|\bForEach-Object\b|%\s*\{", re.I)
 SPANI = {"sleep", "start-sleep"}
-TAJNE_V_PROHLIZECI = re.compile(r"(?<![A-Za-z0-9])(VITE_|NEXT_PUBLIC_)(?!\w*(ANON|PUBLISHABLE|MAPBOX))\w*"
-                                r"(SECRET|PRIVATE|SERVICE_ROLE|TOKEN|PASSWORD)\w*")
+TAJNE_V_PROHLIZECI = re.compile(r"(?<![A-Za-z0-9])(VITE_|NEXT_PUBLIC_)\w*"
+                                r"(SECRET|PRIVATE|SERVICE_ROLE|PASSWORD|(?<!MAPBOX_ACCESS_)TOKEN)\w*")
 ZAPISUJICI = {"tee", "set-content", "add-content", "out-file", "sc", "ac"}
 NAVOD_TAJNE = ("{nazev}: tajemství v proměnné VITE_*/NEXT_PUBLIC_* skončí v kódu pro prohlížeč, kde ho vidí kdokoli "
                "(global/podrobnosti/pojistka-a-tajemstvi.md). Dej ho do proměnné bez této předpony a čti ho jen na "

@@ -1840,6 +1840,8 @@ NAVOD_PRIKAZY = [
     (f"echo {VT}SUPABASE_ANON_KEY=x > .env.example", "PROJDE"),  # veřejný klíč
     (f"grep -rn '{NP}.*TOKEN' src", "PROJDE"),  # hledání, ne zápis
     (f"echo {NP}MAPBOX_ACCESS_TOKEN=pk.x >> .env.example", "PROJDE"),  # veřejný token Mapboxu (review #365)
+    (f"echo {NP}MAPBOX_SECRET_TOKEN=sk.x >> .env.example", "deny"),  # tajný token Mapboxu (review #365, kolo 2)
+    (f"echo {VT}ANON_SERVICE_ROLE_KEY=x >> .env.example", "deny"),
 ]
 NAVOD_SOUBORY = [
     ({"file_path": "C:/x/src/a.ts", "new_string": f"process.env.{NP}STRIPE_SECRET_KEY"}, "deny"),
