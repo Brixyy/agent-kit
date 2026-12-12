@@ -17,7 +17,9 @@ Výstup --json (stabilní; nové klíče se jen přidávají, „verze“ se zv�
    "mereni_s": 2.0}
 Návratový kód je vždy 0 (stav je ve výstupu); hodnota, kterou nejde změřit, stav nezhorší.
 
-Prahy jsou jen v PRAHY (jediné místo). Červená stačí jedna hodnota přes práh; žlutá stejně.
+Prahy jsou jen v PRAHY (jediné místo). Červenou dává naměřená zátěž: CPU nebo RAM přes červený práh, nebo
+sessions přes červený práh spolu s CPU či RAM přes žlutý. Počet sessions sám dá nejvýš žlutou (nečinná session
+skoro nic nežere). Žlutá: kterákoli hodnota přes žlutý práh.
 Sessions: claude.exe mimo aplikaci Claude (AnthropicClaude, WindowsApps), jejichž rodič není claude.exe,
 a codex.exe mimo aplikaci Codex (WindowsApps). Měření jde přímo přes Windows API (GetSystemTimes,
 GlobalMemoryStatusEx, Toolhelp32), bez PowerShellu a WMI: celé trvá vzorek + ~0,1 s, proto ho smí volat hook
@@ -42,16 +44,26 @@ GB = 1024 ** 3
 
 def vyhodnot(cpu, ram_volna_gb, sessions, prahy=PRAHY):
     """(stav, důvody) z naměřených hodnot; None = nezměřeno, stav nezhorší."""
-    for stav in ("cervena", "zluta"):
+    def zatez(stav):
         p, duvody = prahy[stav], []
         if cpu is not None and cpu >= p["cpu_procent"]:
             duvody.append(f"CPU {cpu:.0f} % ({NAZVY[stav]} od {p['cpu_procent']} %)")
         if ram_volna_gb is not None and ram_volna_gb < p["ram_volna_gb"]:
             duvody.append(f"volná RAM {ram_volna_gb:.1f} GB ({NAZVY[stav]} pod {p['ram_volna_gb']} GB)")
-        if sessions is not None and sessions >= p["sessions"]:
-            duvody.append(f"{sessions} sessions agentů ({NAZVY[stav]} od {p['sessions']})")
-        if duvody:
-            return stav, duvody
+        return duvody
+
+    def pocet(stav):
+        p = prahy[stav]["sessions"]
+        return [f"{sessions} sessions agentů ({NAZVY[stav]} od {p})"] if sessions is not None and sessions >= p else []
+
+    # Nečinná session skoro nic nežere: počet sessions sám dá nejvýš žlutou, červenou jen se zátěží
+    # aspoň na žluté úrovni (CPU nebo RAM).
+    if duvody := zatez("cervena"):
+        return "cervena", duvody + pocet("cervena")
+    if (zluta := zatez("zluta")) and pocet("cervena"):
+        return "cervena", zluta + pocet("cervena")
+    if duvody := zluta + pocet("zluta"):
+        return "zluta", duvody
     return "zelena", []
 
 
