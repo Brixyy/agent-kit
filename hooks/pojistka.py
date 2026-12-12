@@ -1591,9 +1591,21 @@ def _mrtvy_budik(loop, id_loopu):
             and time.time() * 1000 - konec >= MRTVY_BUDIK_PO_MS)
 
 
+def _pozastaveny_budik(loop):
+    """True, jen když místní jednorázový Loop Cloudroom pozastavil kvůli archivovanému vláknu dřív, než běžel
+    (`pause.reason` archived, žádný běh), a jeho čas spuštění je aspoň hodinu pryč (Brixyy/asistent#633, krok 6).
+    Tvar z živého room-cli loop show (auto_3bttwafezhm, 12. 12. 2026); co nesedí nebo chybí, je False."""
+    pauza, spustit = loop.get("pause"), loop.get("trigger", {}).get("runAt")
+    return (isinstance(pauza, dict) and pauza.get("reason") == "archived" and loop.get("enabled") is False
+            and type(loop.get("runCount")) is int and loop["runCount"] == 0 and "lastRunAt" in loop
+            and loop["lastRunAt"] is None and loop.get("lastRunStatus") is None and type(spustit) is int
+            and time.time() * 1000 - spustit >= MRTVY_BUDIK_PO_MS)
+
+
 def _probehly_jednorazovy_loop(id_loopu, projekt):
     """True, jen když Loop je jednorázový, už nepoběží a poslední běh uspěl (smazat ho je úklid), nebo je to místní
-    mrtvý budík (poslední běh přeskočen kvůli archivovanému cílovému vláknu, aspoň před hodinou, #199).
+    mrtvý budík (poslední běh přeskočen kvůli archivovanému cílovému vláknu, aspoň před hodinou, #199, nebo budík
+    pozastavený kvůli archivovanému vláknu bez jediného běhu, aspoň hodinu po plánovaném čase).
     Místní Loop (`trigger`, camelCase) i cloudový (plochý JSON, snake_case); co nejde zjistit, je False.
     Cloudový Loop stav ani důvod přeskočení běhu nehlásí, mrtvý budík proto platí jen pro místní."""
     loop = _loop_show(id_loopu, projekt)
@@ -1601,9 +1613,10 @@ def _probehly_jednorazovy_loop(id_loopu, projekt):
         return False
     spoust = loop.get("trigger")
     if isinstance(spoust, dict):  # místní
-        if not (spoust.get("triggerType") == "once" and loop.get("nextRunAt") is None
-                and loop.get("lastRunAt") is not None):
+        if not (spoust.get("triggerType") == "once" and loop.get("nextRunAt") is None):
             return False
+        if loop.get("lastRunAt") is None:
+            return _pozastaveny_budik(loop)
         if loop.get("lastRunStatus") == "succeeded":
             return not loop.get("lastError")
         return loop.get("lastRunStatus") == "skipped" and _mrtvy_budik(loop, id_loopu)

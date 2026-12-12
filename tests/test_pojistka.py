@@ -1426,6 +1426,37 @@ _beh["finishedAt"] = str(_beh["finishedAt"])
 _mrtvy("auto_mrtvy_konec_desetinny", 2 * HODINA_MS)
 _beh = ROOM_ODPOVEDI[("loop", "runs", "auto_mrtvy_konec_desetinny")]["runs"][0]
 _beh["finishedAt"] = float(_beh["finishedAt"])
+
+
+# Budík pozastavený kvůli archivovanému vláknu dřív, než běžel (Brixyy/asistent#633, krok 6).
+# Tvar z živého room-cli loop show (auto_3bttwafezhm, 12. 12. 2026).
+def _pozastaveny(id_loopu, pred_ms, **zmeny):
+    ROOM_ODPOVEDI[("loop", "show", id_loopu)] = {
+        "id": id_loopu, "projectId": "proj_test", "enabled": False,
+        "trigger": {"triggerType": "once", "runAt": int(time.time() * 1000) - pred_ms},
+        "execution": {"mode": "agent", "targetThreadId": "thr_archiv"}, "origin": "agent", "nextRunAt": None,
+        "lastRunAt": None, "runCount": 0, "lastRunStatus": None, "lastRunThreadId": None,
+        "lastError": "Paused because its thread is archived. Unarchive the thread to resume this loop.",
+        "pause": {"reason": "archived"}, **zmeny}
+
+
+_pozastaveny("auto_pauza", 2 * HODINA_MS)
+_pozastaveny("auto_pauza_cerstva", 10 * 60 * 1000)
+_pozastaveny("auto_pauza_budouci", -HODINA_MS)
+_pozastaveny("auto_pauza_uzivatel", 2 * HODINA_MS, pause={"reason": "user"})
+_pozastaveny("auto_pauza_bez_duvodu", 2 * HODINA_MS, pause=None)
+_pozastaveny("auto_pauza_zapnuta", 2 * HODINA_MS, enabled=True)
+_pozastaveny("auto_pauza_bezela", 2 * HODINA_MS, runCount=1)
+_pozastaveny("auto_pauza_bez_poctu", 2 * HODINA_MS, runCount=None)
+_pozastaveny("auto_pauza_stav", 2 * HODINA_MS, lastRunStatus="failed")
+_pozastaveny("auto_pauza_cron", 2 * HODINA_MS, trigger={"triggerType": "cron", "runAt": 1})
+_pozastaveny("auto_pauza_ceka", 2 * HODINA_MS, nextRunAt=int(time.time() * 1000) + HODINA_MS)
+_pozastaveny("auto_pauza_cas_text", 2 * HODINA_MS)
+_spoust = ROOM_ODPOVEDI[("loop", "show", "auto_pauza_cas_text")]["trigger"]
+_spoust["runAt"] = str(_spoust["runAt"])
+_pozastaveny("auto_pauza_bez_casu", 2 * HODINA_MS, trigger={"triggerType": "once"})
+_pozastaveny("auto_pauza_bez_behu_pole", 2 * HODINA_MS)
+del ROOM_ODPOVEDI[("loop", "show", "auto_pauza_bez_behu_pole")]["lastRunAt"]
 room_nedostupny = False
 
 
@@ -1468,6 +1499,22 @@ ROOM_PRIPADY = [
     ("room-cli loop delete auto_mrtvy_konec_text --project p --yes", False, "deny"),
     ("room-cli loop delete auto_mrtvy_konec_desetinny --project p --yes", False, "deny"),
     ("room-cli loop delete auto_mrtvy auto_mrtvy_cerstvy --project p --yes", False, "deny"),
+    # Budík pozastavený kvůli archivovanému vláknu bez běhu projde hodinu po plánovaném čase (asistent#633, krok 6).
+    ("room-cli loop delete auto_pauza --project p --yes", False, "PROJDE"),
+    ("room-cli loop delete auto_pauza --project p --yes", True, "deny"),
+    ("room-cli loop delete auto_pauza_cerstva --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_pauza_budouci --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_pauza_uzivatel --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_pauza_bez_duvodu --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_pauza_zapnuta --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_pauza_bezela --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_pauza_bez_poctu --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_pauza_stav --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_pauza_cron --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_pauza_ceka --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_pauza_cas_text --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_pauza_bez_casu --project p --yes", False, "deny"),
+    ("room-cli loop delete auto_pauza_bez_behu_pole --project p --yes", False, "deny"),
     ("room-cli loop delete cl_hotovy --yes", False, "PROJDE"),
     ("room-cli loop delete cl_selhal --yes", False, "deny"),
     ("room-cli loop delete cl_cron --yes", False, "deny"),
