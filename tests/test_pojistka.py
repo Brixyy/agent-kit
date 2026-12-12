@@ -137,7 +137,7 @@ PRIPADY = [
     ("gh issue comment 5 --body x", "PROJDE"),
     ("eval \"$PRIKAZ\"", "deny"),
     # Nálezy review #312
-    (f"gh pr merge 5 --admin=true", "deny"),
+    ("gh pr merge 5 --admin=true", "deny"),
     ("gh api -X DELETE repos/o/r/labels/bug", "deny"),
     ("gh api -X PATCH repos/o/r/labels/bug -f color=fff", "deny"),
     ("gh api -X DELETE repos/o/r/pulls/comments/1", "deny"),
@@ -1651,16 +1651,41 @@ GH_CHECKS = {
     None: (0, '[{"bucket":"pass","name":"testy"}]', ""),
 }
 gh_volani = []
+# Pravidla PR před sloučením (Brixyy/agent-kit#360): výběr PR → odpověď gh pr view (zelené CI jako PR 1);
+# výběr, který tu chybí, je PR se štítkem rizika a dokladem review. Repo o/cervena má červenou hlavní větev.
+REVIEW = [{"body": "**Review kolo 1** (thr_x, Claude Opus 5.5): OK, riziko nízké."}]
+NIZKE = [{"name": "riziko: nízké"}]
+GH_PR = {
+    "20": {"labels": [], "comments": REVIEW},
+    "21": {"labels": NIZKE + [{"name": "riziko: vysoké"}], "comments": REVIEW},
+    "22": {"labels": NIZKE, "comments": [{"body": "Díky, review udělám zítra."}]},
+    "23": {"labels": NIZKE, "comments": [], "body": "Oprava překlepu.\n\nReview: vynecháno (jen texty)"},
+    "24": {"labels": [{"name": "riziko: vysoké"}], "comments": REVIEW},
+    "25": {"labels": NIZKE + [{"name": "nesloučit"}], "comments": REVIEW},
+    "26": {"labels": [{"name": "riziko: střední"}], "comments": REVIEW, "files": [{"path": "supabase/migrations/1_x.sql"}]},
+    "27": {"labels": [{"name": "riziko: střední"}], "comments": REVIEW, "files": [{"path": "a.py"}], "changedFiles": 2},
+    "28": {"labels": NIZKE, "comments": [], "reviews": [{"body": "## Review (kolo 1)\n**Verdikt:** OK"}]},
+    "29": {"labels": NIZKE, "comments": [{"body": "Review: vynecháno (jen texty)"}]},
+    "30": {"labels": NIZKE, "comments": REVIEW, "body": "Opravuje hlavní větev: test závislý na datu."},
+    "31": {"labels": NIZKE, "comments": [{"body": "Před sloučením ještě review."}]},
+}
+CERVENA = '[{"workflowName":"Testy","event":"push","status":"completed","conclusion":"failure","url":"u"}]'
 
 
 def _gh(argumenty, cwd, repo=None):
     gh_volani.append((tuple(argumenty), repo))
     if repo == "o/vypadek":
         return None
+    vyber = argumenty[2] if len(argumenty) > 2 and not argumenty[2].startswith("-") else None
     if argumenty[:2] == ["pr", "checks"]:
-        return GH_CHECKS[argumenty[2] if argumenty[2] != "--json" else None]
+        return GH_CHECKS.get(vyber, GH_CHECKS["1"])
     if argumenty[:2] == ["pr", "view"]:
-        return 0, "main\n", ""
+        return 0, json.dumps(dict({"labels": NIZKE, "comments": REVIEW, "reviews": [], "body": "", "files": [],
+                                   "changedFiles": 0, "baseRefName": "main"}, **GH_PR.get(vyber, {}))), ""
+    if argumenty[:2] == ["pr", "diff"]:
+        return 0, "a.py\nmigrations/0002_x.sql\n", ""
+    if argumenty[:2] == ["run", "list"]:
+        return 0, CERVENA if repo == "o/cervena" else "[]", ""
     if argumenty[0] == "api" and "/actions/runs" in argumenty[1]:
         return 0, ("0" if repo == "o/bez-ci" else "12") + "\n", ""
     if argumenty[0] == "api" and "/rules/branches/main" in argumenty[1]:
@@ -1713,6 +1738,21 @@ SLOUCENI_PRIPADY = [
     ("gh api --method=PUT repos/o/r/pulls/3/merge", "deny"),
     ("gh api -X PUT repos/$R/pulls/1/merge", "deny"),
     ("gh pr merge 1 --squash; gh pr merge 3 --squash", "deny"),
+    # Pravidla PR (Brixyy/agent-kit#360)
+    ("gh pr merge 20 --squash", "deny"),  # bez štítku rizika
+    ("gh pr merge 21 --squash", "deny"),  # dva štítky rizika
+    ("gh pr merge 22 --squash", "deny"),  # bez dokladu review
+    ("gh pr merge 31 --squash", "deny"),  # „review“ jen uprostřed věty není doklad
+    ("gh pr merge 23 --squash", "PROJDE"),  # PR jen s texty
+    ("gh pr merge 29 --squash", "PROJDE"),
+    ("gh pr merge 28 --squash", "PROJDE"),  # doklad jako review v GitHubu
+    ("gh pr merge 24 --squash", "deny"),  # riziko: vysoké až po „ano“
+    ("gh pr merge 25 --squash", "deny"),  # nesloučit
+    ("gh pr merge 26 --squash", "deny"),  # migrace se středním rizikem
+    ("gh pr merge 27 --squash", "deny"),  # migrace až za stovkou souborů (gh pr diff)
+    ("gh pr merge 24 --auto --squash -R o/ruleset", "deny"),  # --auto pravidla PR neobejde
+    ("gh pr merge 1 --squash -R o/cervena", "deny"),  # červená cílová větev
+    ("gh pr merge 30 --squash -R o/cervena", "PROJDE"),  # PR, které ji opravuje
 ]
 SLOUCENI_MCP = [
     ("mcp__github__merge_pull_request", {"owner": "o", "repo": "r", "pullNumber": 1, "merge_method": "squash"}, "PROJDE"),
@@ -1741,7 +1781,15 @@ for vyber, text in [("2", "běží: testy"), ("3", "spadlo: testy"), ("7", "spad
     zapis(text in popis and "lint" not in popis, f"hláška pro PR {vyber}: {popis}")
 gh_volani.clear()
 pojistka.riziko_slouceni(pojistka.slouceni_k_overeni("gh pr merge 1 -R o/r --squash"), MIMO)
-zapis(gh_volani == [(("pr", "checks", "1", "--json", "bucket,name"), "o/r")], f"repo z -R jde do gh: {gh_volani}")
+zapis([v[0][:2] for v in gh_volani] == [("pr", "view"), ("pr", "checks"), ("run", "list")]
+      and {v[1] for v in gh_volani} == {"o/r"}, f"repo z -R jde do gh: {gh_volani}")
+for vyber, repo, text in [("20", None, "nemá štítek rizika"), ("21", None, "víc štítků rizika"),
+                          ("22", None, "nemá doklad review"), ("24", None, "„ano“ uživatele"),
+                          ("25", None, "„nesloučit“"), ("26", None, "supabase/migrations/1_x.sql"),
+                          ("27", None, "migrations/0002_x.sql"), ("1", "o/cervena", "Opravuje hlavní větev"),
+                          ("2", None, "gh run watch")]:
+    popis = pojistka.riziko_slouceni([{"vyber": vyber, "repo": repo, "auto": False}], MIMO) or ""
+    zapis(text in popis, f"hláška pro PR {vyber}: {popis[:80]}")
 for nastroj, vstup, ocekavano in MCP_PRIPADY:
     skutecne = v_procesu(mcp(nastroj, vstup))
     zapis(skutecne == ocekavano, skutecne.ljust(7) + nastroj + " " + json.dumps(vstup)[:40])
@@ -1847,11 +1895,11 @@ ulohy.append(("codex: push z main bez cíle", lambda: hook({"tool_input": {"comm
 
 
 def slouceni_bez_gh():
-    """Celá cesta hooku bez programu gh (výpadek): sloučení se zastaví s hláškou o čekání na CI (Brixyy/asistent#633)."""
+    """Celá cesta hooku bez programu gh (výpadek): sloučení se zastaví s odkazem na postup sloučení (Brixyy/asistent#633)."""
     v = subprocess.run([sys.executable, "-I", HOOK], input=json.dumps(bash("gh pr merge 12 --squash")), capture_output=True,
                        text=True, encoding="utf-8", env=dict(PROSTREDI, PATH=tempfile.mkdtemp()), cwd=MIMO)
     duvod = json.loads(v.stdout or "{}").get("hookSpecificOutput", {}).get("permissionDecisionReason", v.stderr)
-    return '"deny"' in v.stdout and "nejde ověřit" in duvod and "zeleném CI" in duvod, duvod
+    return '"deny"' in v.stdout and "nejde ověřit" in duvod and "Sloučení PR" in duvod, duvod
 
 
 ulohy.append(("hook: sloučení PR bez programu gh", slouceni_bez_gh, None))

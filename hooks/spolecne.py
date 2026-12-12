@@ -3,6 +3,7 @@
 Háček se spouští přes `python -I`, takže adresář skriptu není v sys.path; háček si ho přidá sám
 (`sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))`) a teprve pak importuje tento modul.
 """
+import json
 import os
 import re
 import shutil
@@ -101,6 +102,30 @@ def repozitar(cwd, spoust, s_korenem=True):
         if not koren:
             return None
     return shoda.group(1) + "/" + shoda.group(2), koren
+
+
+CERVENE = {"failure", "timed_out", "startup_failure"}
+ZELENE = {"success", "neutral"}
+UDALOSTI = {"push", "schedule"}  # běhy, které ukazují stav kódu na větvi
+
+
+def cervene_behy(vystup):
+    """Červená workflow větve z výstupu `gh run list --json workflowName,event,status,conclusion,url`
+    ([{"workflow", "url"}]), nebo None pro nečitelný výstup. Červené = poslední rozhodnutý běh z pushe nebo plánu
+    je červený; zrušené a přeskočené běhy stav nemění. Hlásí hooks/hlavni_vetev.py, sloučení hlídá pojistka."""
+    try:
+        behy = json.loads(vystup) if vystup else None
+    except ValueError:
+        return None
+    if not isinstance(behy, list):
+        return None
+    posledni = {}
+    for beh in behy:  # gh vrací od nejnovějšího
+        if (isinstance(beh, dict) and beh.get("status") == "completed" and beh.get("event") in UDALOSTI
+                and beh.get("conclusion") in CERVENE | ZELENE):
+            posledni.setdefault(beh.get("workflowName"), beh)
+    return [{"workflow": b.get("workflowName") or "CI", "url": b.get("url") or ""}
+            for b in posledni.values() if b.get("conclusion") in CERVENE]
 
 
 def ucet(cas=5):
