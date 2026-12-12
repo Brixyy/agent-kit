@@ -1,10 +1,13 @@
 """Úklid procesů a kontejnerů Dockeru, které po sobě nechaly sessions agentů (Windows).
 
 Použití (bez --provest jen vypíše, co by ukončil):
-  python -I scripts/uklid.py --sirotci [--provest]
-      osiřelé dev servery v ~/Dev a ve worktree Cloudroomu: nad procesem už není živá session ani okno uživatele
-      a jeho pracovní složka nepatří živé session (viz ZIVA_S); kontejnery se štítkem
-      agent-kit.slozka, jejichž složka neexistuje nebo nepatří živé session.
+  python -I scripts/uklid.py --sirotci [--provest] [--json]
+      zbytky po agentech: osiřelé dev servery v ~/Dev a ve worktree Cloudroomu (nad procesem už není živá
+      session ani okno uživatele a jeho pracovní složka nepatří živé session, viz ZIVA_S); shelly nástroje Bash
+      Claude Code bez živé session starší než MIN_STARI_ZBYTKU_S i se servery pod nimi, kdekoli (i v %TEMP%);
+      kontejnery se štítkem agent-kit.slozka, jejichž složka neexistuje nebo nepatří živé session.
+      Programy uživatele (Chrome, Spotify, aplikace, editory) nikdy: nejsou servery ani shelly agenta.
+      Tlačítko „Uklidit“ z Telegramu (rutina Brixyy/asistent) volá `--sirotci --provest --json`.
   python -I scripts/uklid.py --slozka <pracovní složka> [--provest]
       konec session: dev servery z dané složky, které patří této session (AGENT_KIT_UKLID_CLI),
       náhledu aplikace Claude nebo už nikomu; kontejnery se štítkem agent-kit.slozka=<složka>.
@@ -19,7 +22,11 @@ environment-git-worktree/host-data/worktrees; worktree je thr_*/<repozitář>).
 - přepis: v ~/.claude/projects je přepis změněný v posledních ZIVA_S sekundách od session spuštěné
   v té složce, v její podsložce nebo v nadřazené složce uvnitř ~/Dev (viz ziva_slozka).
   Server spuštěný na pozadí totiž přijde o rodiče (shell skončí), i když session dál běží.
-Pojistky: jen programy dev serverů (SERVERY), nic mimo kořen projektů, nikdy sebe a své předky;
+Výstup --json (stabilní; nové klíče se jen přidávají): {"verze": 1, "rezim": "sirotci" | "konec session <složka>",
+"provedeno": true/false, "polozky": [{"druh": "proces", "pid", "jmeno", "vlastnik": "sirotek" | "zbytek" | "nase" |
+"aplikace", "stari_h", "potomku", "prikaz", "stav": "ukončen" | … | null bez --provest},
+{"druh": "kontejner", "id", "jmeno", "slozka", "stav"}]}. Prázdné „polozky“ = nic k ukončení.
+Pojistky: jen programy dev serverů (SERVERY) a shelly agenta, dev servery jen v kořenech projektů, nikdy sebe a své předky;
 ukončuje se přesné PID s ověřeným časem vzniku (ne strom podle PID, které mohl dostat jiný proces).
 Záznam o každém ukončení jde do ~/.agents/logs/uklid.log. Hlavní volání: hooks/uklid_hook.py.
 """
@@ -38,7 +45,14 @@ SERVERY = {
     "uvicorn.exe", "gunicorn.exe", "hypercorn.exe", "celery.exe", "pytest.exe",
     "postgres.exe", "redis-server.exe",
 }
-SESSION = {"claude.exe"}
+SESSION = {"claude.exe", "codex.exe"}
+# Zbytek po agentovi: shell nástroje Bash Claude Code (příkaz začíná „source …\.claude\shell-snapshots\snapshot-…“),
+# nad kterým už neběží session (claude.exe skončil), starší než MIN_STARI_ZBYTKU_S. Ukončí se s potomky, kteří jsou
+# servery nebo shelly (POMOCNE); případ z praxe: python -m http.server 8765 v %TEMP% běžel 190 h (Brixyy/agent-kit#368).
+SHELL_AGENTA = {"bash.exe", "sh.exe"}
+ZNACKA_AGENTA = "\\shell-snapshots\\snapshot-"
+POMOCNE = {"bash.exe", "sh.exe", "cmd.exe", "conhost.exe", "sleep.exe", "timeout.exe", "tail.exe", "curl.exe"}
+MIN_STARI_ZBYTKU_S = 12 * 3600
 UZIVATEL = {"explorer.exe", "windowsterminal.exe", "code.exe", "cursor.exe",
             "services.exe", "wininit.exe", "svchost.exe"}
 TERMINAL = {"powershell.exe", "pwsh.exe"}  # terminál, který aplikace Claude otevírá uživateli
@@ -231,8 +245,24 @@ def stari_s(p, ted=None):
     return (ted or time.time()) - (p["vznik"] / 1e7 - 11644473600)
 
 
-def vyber(procesy, dev, slozka=None, cli=None, krome=None, ziva=ziva_slozka, min_stari=MIN_STARI_S, worktrees=None):
-    """Procesy k ukončení. Bez složky hledá sirotky v celém kořeni projektů a ve worktree Cloudroomu."""
+def je_shell_agenta(p, text=None):
+    """Shell, který spustil nástroj Bash Claude Code (bash -c "source …\\.claude\\shell-snapshots\\snapshot-…")."""
+    return (p["jmeno"] or "").lower() in SHELL_AGENTA and ZNACKA_AGENTA in (text or text_procesu(p))
+
+
+def strom_k_ukonceni(p, kdo, procesy):
+    """Potomci, kteří se ukončí s procesem. U zbytku po agentovi jen servery a shelly (POMOCNE): program
+    uživatele spuštěný z shellu agenta (start chrome) se stal jeho programem a zůstane."""
+    strom = potomci(p, procesy)
+    if kdo == "zbytek":
+        strom = [q for q in strom if je_server(q) or (q["jmeno"] or "").lower() in POMOCNE]
+    return strom
+
+
+def vyber(procesy, dev, slozka=None, cli=None, krome=None, ziva=ziva_slozka, min_stari=MIN_STARI_S, worktrees=None,
+          min_stari_zbytku=MIN_STARI_ZBYTKU_S):
+    """Procesy k ukončení. Bez složky hledá sirotky v celém kořeni projektů a ve worktree Cloudroomu
+    a zbytky po agentech (shell agenta bez živé session, starší než min_stari_zbytku) kdekoli."""
     slozka = normalizuj(slozka) if slozka else None
     ja = os.getpid()
     chranene = {ja} | ({a["pid"] for a in predkove(procesy[ja], procesy)} if ja in procesy else set())
@@ -240,19 +270,27 @@ def vyber(procesy, dev, slozka=None, cli=None, krome=None, ziva=ziva_slozka, min
     vzor = vzor_slozky(slozka) if slozka else vzor_dev
     vysledek = []
     for p in procesy.values():
-        if p["pid"] in chranene or not je_server(p):
+        if p["pid"] in chranene:
             continue
         text = text_procesu(p)
-        if not (vzor_dev.search(text) and vzor.search(text)):
+        zbytek = not slozka and je_shell_agenta(p, text)
+        if not zbytek and not (je_server(p) and vzor_dev.search(text) and vzor.search(text)):
             continue
         kdo = vlastnik(p, procesy, cli)
-        if kdo == "ziva" or (kdo == "aplikace" and not slozka):
+        if kdo == "ziva" or (kdo == "aplikace" and not slozka) or (zbytek and kdo != "sirotek"):
             continue
+        if zbytek:
+            if stari_s(p) < min_stari_zbytku:
+                continue
+            kdo = "zbytek"
         # Skript, který spustil session (claude -p), se neukončuje i s ní.
         if any((q["jmeno"] or "").lower() in SESSION for q in potomci(p, procesy)):
             continue
         if kdo != "nase":
             slozky = koreny(text, dev, worktrees)
+            if kdo == "zbytek":  # server pod shellem může dál používat živé vlákno (agent po restartu)
+                for q in strom_k_ukonceni(p, kdo, procesy):
+                    slozky |= koreny(text_procesu(q), dev, worktrees)
             # Worktree jiné session uvnitř složky (hlavní checkout → .claude\worktrees\…).
             if slozka and any(k.startswith(slozka + "\\") for k in slozky):
                 continue
@@ -370,9 +408,11 @@ def main(argv=None):
     ap.add_argument("--prepis", default=os.environ.get("AGENT_KIT_UKLID_PREPIS"), help="přepis končící session")
     ap.add_argument("--provest", action="store_true", help="opravdu ukončit (jinak jen výpis)")
     ap.add_argument("--min-stari", type=int, default=MIN_STARI_S, help="sirotci mladší než N sekund se nechají")
+    ap.add_argument("--json", action="store_true", help="výstup JSON pro skripty (tvar v hlavičce)")
     a = ap.parse_args(argv)
     if os.name != "nt":
-        print("Úklid procesů je jen pro Windows; cloudová session končí i se svým strojem.")
+        print(json.dumps({"verze": 1, "rezim": "nepodporovano", "provedeno": False, "polozky": []}) if a.json
+              else "Úklid procesů je jen pro Windows; cloudová session končí i se svým strojem.")
         return 0
     if bool(a.sirotci) == bool(a.slozka):
         ap.error("zadej právě jedno: --sirotci, nebo --slozka")
@@ -389,31 +429,44 @@ def main(argv=None):
     procesy = nacti_procesy()
     k_ukonceni = vyber(procesy, dev, slozka, cli, a.prepis, min_stari=a.min_stari, worktrees=worktrees)
     kontejnery = vyber_kontejnery(docker_kontejnery(), dev, slozka, a.prepis, worktrees=worktrees)
-    if not k_ukonceni and not kontejnery:
-        print(f"Úklid ({rezim}): nic k ukončení.")
-        return 0
+    zaznamy = []
     for p, kdo in k_ukonceni:
-        strom = potomci(p, procesy)
-        popis = (f"proces {p['pid']} {p['jmeno']} ({kdo}, potomků {len(strom)}): "
-                 f"{(p['prikaz'] or p['program'] or '')[:300]}")
+        strom = strom_k_ukonceni(p, kdo, procesy)
+        # U shellu agenta je jeho příkaz jen obal se snímkem prostředí; podstatné je, co pod ním běží.
+        prikaz = "; ".join((q["prikaz"] or q["jmeno"] or "")[:150] for q in strom) if kdo == "zbytek" else ""
+        prikaz = (prikaz or p["prikaz"] or p["program"] or "")[:300]
+        popis = f"proces {p['pid']} {p['jmeno']} ({kdo}, potomků {len(strom)}): {prikaz}"
+        stav = None
         if a.provest:
             stav = ukonci(p)
             for q in strom:
                 ukonci(q)
             zapis(f"[{rezim}] {popis} → {stav}")
-            print(f"{stav}: {popis}")
-        else:
-            print(f"ukončil bych: {popis}")
+        zaznamy.append(({"druh": "proces", "pid": p["pid"], "jmeno": p["jmeno"], "vlastnik": kdo,
+                         "stari_h": round(stari_s(p) / 3600, 1), "potomku": len(strom), "prikaz": prikaz,
+                         "stav": stav}, popis))
     for k in kontejnery:
         popis = f"kontejner {k['jmeno']} ({k['id']}, {STITEK}={k['slozka']})"
+        stav = None
         if a.provest:
             r = subprocess.run(["docker", "stop", k["id"]], capture_output=True, text=True, timeout=60,
                                creationflags=BEZ_OKNA)
             stav = "zastaven" if r.returncode == 0 else f"selhalo: {r.stderr.strip()}"
             zapis(f"[{rezim}] {popis} → {stav}")
-            print(f"{stav}: {popis}")
+        zaznamy.append(({"druh": "kontejner", "id": k["id"], "jmeno": k["jmeno"], "slozka": k["slozka"],
+                         "stav": stav}, popis))
+    if a.json:
+        print(json.dumps({"verze": 1, "rezim": rezim, "provedeno": a.provest, "polozky": [z for z, _ in zaznamy]},
+                         ensure_ascii=False))
+        return 0
+    if not zaznamy:
+        print(f"Úklid ({rezim}): nic k ukončení.")
+        return 0
+    for z, popis in zaznamy:
+        if a.provest:
+            print(f"{z['stav']}: {popis}")
         else:
-            print(f"zastavil bych: {popis}")
+            print(f"{'ukončil' if z['druh'] == 'proces' else 'zastavil'} bych: {popis}")
     if not a.provest:
         print("Jen výpis. Opravdu ukončit: přidej --provest.")
     return 0

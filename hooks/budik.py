@@ -16,6 +16,9 @@ Příkazy rozebere společný rozbor shellu (spolecne.prikazy, audit Brixyy/agen
 příkazu (i `& $env:ROOM_CLI_CMD wake`, `room-cli.cmd wake`, cesta k programu, `sh -c "…"`); text v uvozovkách,
 v těle heredocu, v PowerShell here-stringu nebo jako argument jiného příkazu (echo, git commit, gh pr create) se nehlídá.
 
+Stejný hook volá i semafor zátěže PC (hooks/semafor.py, Brixyy/agent-kit#368): `room-cli thread spawn` bez
+`--machine cloud` při červené zastaví, při žluté a u těžkého příkazu při červené jen upozorní.
+
 Výstup: Claude Code dostane JSON s permissionDecision. S argumentem --exit-code se zákaz hlásí kódem 2
 a důvodem na stderr. Test: python -I tests/test_budik.py
 """
@@ -25,6 +28,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from semafor import odpoved as semafor  # noqa: E402
 from spolecne import prikazy, spust  # noqa: E402
 
 EXIT_KOD = "--exit-code" in sys.argv
@@ -123,8 +127,17 @@ def main():
     prikaz = vstup.get("command") if isinstance(vstup, dict) else None
     if not isinstance(prikaz, str):
         sys.exit(0)
-    duvod = riziko(prikaz, data.get("tool_name") == "PowerShell")
+    ps = data.get("tool_name") == "PowerShell"
+    duvod = riziko(prikaz, ps)
     if duvod is None or vlakno_z_loopu():
+        stav = semafor(prikaz, ps)
+        if stav is None:
+            sys.exit(0)
+        vystup = stav["hookSpecificOutput"]
+        if EXIT_KOD:
+            print(vystup.get("permissionDecisionReason") or stav["systemMessage"], file=sys.stderr)
+            sys.exit(2 if vystup.get("permissionDecision") == "deny" else 0)
+        print(json.dumps(stav, ensure_ascii=False))
         sys.exit(0)
     if EXIT_KOD:
         print(duvod, file=sys.stderr)

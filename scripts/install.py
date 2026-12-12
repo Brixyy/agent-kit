@@ -1,14 +1,15 @@
 """Nainstaluje agent-kit na tento počítač pro agenty mimo Claude Code (Antigravity, Cursor, Pi a další).
 
 Použití (z kořene agent-kitu): python -I scripts/install.py [--cloud]
-Pouští se po sloučení PR, které mění global/, skills/, hooks/pojistka.py, hooks/spolecne.py, scripts/karta.py, scripts/uklid.py nebo scripts/uklid_lokalni.py:
-kopie se sama neobnovuje.
+Pouští se po sloučení PR, které mění global/, skills/, hooks/pojistka.py, hooks/spolecne.py, scripts/karta.py, scripts/uklid.py,
+scripts/zatez.py nebo scripts/uklid_lokalni.py: kopie se sama neobnovuje.
 - globální pravidla  global/AGENTS.md a složka global/podrobnosti/ → ~/.agents/
 - skills             skills/*         → ~/.agents/skills/ (sdílené umístění pro ostatní agenty);
                      skilly, které agent-kit dřív nainstaloval a v repu už nejsou, se smažou (seznam nainstalovaných je
                      v ~/.agents/.agent-kit-skilly.json, cizí skilly zůstanou)
 - pojistka           hooks/pojistka.py + spolecne.py → ~/.agents/hooks/ (kopie pro ostatní agenty)
 - úklid procesů      scripts/uklid.py  → ~/.agents/scripts/uklid.py (ruční úklid sirotků; hook úklidu má jen Claude Code)
+- semafor zátěže     scripts/zatez.py  → ~/.agents/scripts/zatez.py (rutina hlídání zátěže v Brixyy/asistent, ruční měření)
 - karta shrnutí     scripts/karta.py  → ~/.agents/scripts/karta.py (konec odpovědi ve stylu „Pro tebe“)
 - úklid větví a kopií scripts/uklid_lokalni.py → ~/.agents/scripts/uklid_lokalni.py (lokální větve a staré pracovní kopie)
 --cloud: cloud sandbox Cloudroomu (cloudroom/sandbox.sh). Nainstaluje jen pravidla, skills a kartu; pojistku, společný
@@ -118,8 +119,9 @@ def main():
     print("Pojistka:")
     kopiruj(os.path.join(KIT, "hooks", "pojistka.py"), os.path.join(AGENTS, "hooks", "pojistka.py"))
     kopiruj(os.path.join(KIT, "hooks", "spolecne.py"), os.path.join(AGENTS, "hooks", "spolecne.py"))
-    print("Úklid procesů:")
+    print("Úklid procesů a semafor zátěže:")
     kopiruj(os.path.join(KIT, "scripts", "uklid.py"), os.path.join(AGENTS, "scripts", "uklid.py"))
+    kopiruj(os.path.join(KIT, "scripts", "zatez.py"), os.path.join(AGENTS, "scripts", "zatez.py"))
     print("Úklid větví a pracovních kopií:")
     kopiruj(os.path.join(KIT, "scripts", "uklid_lokalni.py"), os.path.join(AGENTS, "scripts", "uklid_lokalni.py"))
     print("Hotovo. Claude Code: plugin agent-kit@agent-kit.")
