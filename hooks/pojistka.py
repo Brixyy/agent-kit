@@ -1988,8 +1988,8 @@ def slouceni_k_overeni(prikaz, ps=False, _hloubka=0):
         return []
     vysledek = []
     # Složku příkazu mění cd, pushd, env -C, GIT_DIR=…: repo bez --repo by se ověřilo ve špatné složce (review #349).
-    jina_slozka = bool(CD_VOLANI.search(_maskuj(bez_heredocu(prikaz))) or PUSH_NEZNAMA.search(prikaz)
-                       or re.search(r"\bGH_REPO\b", prikaz))
+    jina_slozka = bool(any(CD_VOLANI.search(_maskuj(t)) for t in (bez_heredocu(prikaz), *obsah_spusteni(prikaz)))
+                       or PUSH_NEZNAMA.search(prikaz) or re.search(r"\bGH_REPO\b", prikaz))
     for p in prikazy(prikaz, ps):
         if p.slova and "gh" in _jmena(p.slova[0][0]):
             s = _gh_slouceni(p.argumenty)

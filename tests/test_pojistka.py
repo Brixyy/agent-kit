@@ -1623,6 +1623,9 @@ SLOUCENI_PRIPADY = [
     ("cd ../x && gh pr merge https://github.com/o/r/pull/1 --squash", "PROJDE"),
     ("cd ../x && gh pr merge 1 --squash --delete-branch", "deny"),  # review #349: CI by se ověřilo v jiném repu
     ("pushd ../x; gh pr merge 1 --squash", "deny"),
+    ("sh -c 'cd ../x && gh pr merge 1 --squash'", "deny"),  # review #349, kolo 2
+    ("bash -lc \"cd ../x; gh pr merge 1 --squash\"", "deny"),
+    ("bash -c 'cd ../x && gh pr merge 1 -R o/r --squash'", "PROJDE"),
     ("GH_REPO=o/x gh pr merge 1 --squash", "deny"),
     ("export GH_REPO=o/x; gh pr merge 1 --squash", "deny"),
     ("gh pr merge 2 --squash", "deny"),  # CI běží
