@@ -2193,9 +2193,35 @@ def _riziko_ci(nazev, vyber, cwd, repo):
     if spadlo or ceka:
         casti = ([f"spadlo: {', '.join(spadlo)}"] if spadlo else []) + ([f"běží: {', '.join(ceka)}"] if ceka else [])
         return f"{nazev} nemá zelené CI ({'; '.join(casti)})"
-    if not skupiny.get("pass"):
+    if not skupiny.get("pass") and not _zelene_na_commitu(vyber, cwd, repo):
         return f"{nazev}: všechny kontroly jsou přeskočené (běh z konceptu; běh po gh pr ready ještě nezačal)"
     return None
+
+
+def _zelene_na_commitu(vyber, cwd, repo):
+    """True, když na posledním commitu PR doběhly kontroly zeleně, i když gh pr checks ukazuje jen přeskočený běh
+    z konceptu (Brixyy/agent-kit#356: zelený běh pro `labeled` po konceptu gh pr checks neukázal). Rozhoduje
+    nejnovější nepřeskočený běh každé kontroly; cokoli nejasného je False."""
+    v = _gh(["pr", "view", *([vyber] if vyber else []), "--json", "headRefOid", "--jq", ".headRefOid"], cwd, repo)
+    sha = v[1].strip() if v and v[0] == 0 else ""
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        return False
+    v = _gh(["api", f"repos/{{owner}}/{{repo}}/commits/{sha}/check-runs?per_page=100"], cwd, repo)
+    try:
+        behy = json.loads(v[1]).get("check_runs") if v and v[0] == 0 else None
+    except (ValueError, AttributeError):
+        behy = None
+    if not isinstance(behy, list):
+        return False
+    posledni = {}
+    for b in behy:
+        if not isinstance(b, dict) or b.get("conclusion") in ("skipped", "neutral"):
+            continue
+        jmeno, cas = str(b.get("name", "")), str(b.get("started_at") or "")
+        if jmeno not in posledni or cas >= str(posledni[jmeno].get("started_at") or ""):
+            posledni[jmeno] = b
+    return bool(posledni) and all(b.get("status") == "completed" and b.get("conclusion") == "success"
+                                  for b in posledni.values())
 
 
 def _cervena_vetev(nazev, zaklad, cwd, repo):
@@ -2537,6 +2563,16 @@ def jednotne(text):
     return re.sub(r"\s+", " ", text).strip().lower()
 
 
+def bez_uvozovek(text):
+    return jednotne(re.sub(r"[\"']", " ", text))
+
+
+def text_akce(nastroj, vstup):
+    """Akce k porovnání s kroky dávky: název nástroje a hodnoty vstupu tak, jak je agent napsal. Ne JSON, ten by
+    dvojité uvozovky v příkazu escapoval a krok by nikdy neseděl (Brixyy/agent-kit#354)."""
+    return " ".join([nastroj] + [v if isinstance(v, str) else json.dumps(v, ensure_ascii=False) for v in vstup.values()])
+
+
 def konkretni_krok(krok):
     """Krok dávky: aspoň 10 znaků a buď víc slov s písmeny (supabase db push, vercel --prod), nebo jedno slovo
     s cestou či názvem nástroje (execute_sql, hooks/pojistka.py). Odmítne jen zjevně obecné kroky (git, vercel.cmd,
@@ -2562,10 +2598,12 @@ def potvrzeno_davkou(akce):
             return False
     except OSError:
         return False
-    akce = jednotne(akce)
+    # Uvozovky se při porovnání nepočítají: krok `gh label delete "odloženo"` i `gh label delete odloženo` sedí na
+    # příkaz s uvozovkami i bez nich (Brixyy/agent-kit#354).
+    akce = bez_uvozovek(akce)
     # Celá slova: „krok: git push --force“ nepustí „legit push --forced“. Podtržítko je hranice slova, ať krok
     # execute_sql platí i pro nástroj mcp__plugin_supabase_supabase__execute_sql.
-    return any(re.search(r"(?<![^\W_])" + re.escape(jednotne(k)) + r"(?![^\W_])", akce)
+    return any(re.search(r"(?<![^\W_])" + re.escape(bez_uvozovek(k)) + r"(?![^\W_])", akce)
                for k in kroky if konkretni_krok(k))
 
 
@@ -2979,7 +3017,7 @@ def posud(data):
     duvod = potvrzeni_bez_odpovedi(data.get("transcript_path"))
     if duvod:
         vystup("deny", duvod)
-    davka = potvrzeno_davkou(nastroj + " " + json.dumps(vstup, ensure_ascii=False))
+    davka = potvrzeno_davkou(text_akce(nastroj, vstup))
     if davka:
         sys.exit(0)
     if davka is None and potvrzeno(data.get("tool_use_id", "")):

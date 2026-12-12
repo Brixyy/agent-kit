@@ -1647,6 +1647,10 @@ GH_CHECKS = {
     "7": (1, '[{"bucket":"cancel","name":"testy"}]', ""),
     "8": (0, '[{"bucket":"pass","name":"testy"},{"bucket":"skipping","name":"nasazeni"}]', ""),
     "9": (0, "[]", ""),
+    # Jen přeskočený běh z konceptu, ale na posledním commitu doběhl zelený běh (Brixyy/agent-kit#356).
+    "10": (0, '[{"bucket":"skipping","name":"testy"}]', ""),
+    "11": (0, '[{"bucket":"skipping","name":"testy"}]', ""),
+    "12": (0, '[{"bucket":"skipping","name":"testy"}]', ""),
     "https://github.com/o/r/pull/1": (0, '[{"bucket":"pass","name":"testy"}]', ""),
     None: (0, '[{"bucket":"pass","name":"testy"}]', ""),
 }
@@ -1703,6 +1707,13 @@ GH_PR = {
     "47": {"labels": NIZKE, "comments": [{"body": "**Review**\nVerdikt: viz níže\nTesty OK."}]},
     "48": {"labels": NIZKE, "comments": [{"body": "Review: NEPROCHAZI, chybi test. Lint OK."}]},
 }
+SKIP = {"name": "testy", "status": "completed", "conclusion": "skipped", "started_at": "2026-12-12T10:00:00Z"}
+BEHY_NA_COMMITU = {
+    "10": [SKIP, {"name": "testy", "status": "completed", "conclusion": "success", "started_at": "2026-12-12T10:01:00Z"}],
+    "11": [SKIP, {"name": "testy", "status": "completed", "conclusion": "success", "started_at": "2026-12-12T10:01:00Z"},
+           {"name": "testy", "status": "completed", "conclusion": "failure", "started_at": "2026-12-12T10:02:00Z"}],
+    "12": [SKIP, {"name": "testy", "status": "in_progress", "conclusion": None, "started_at": "2026-12-12T10:01:00Z"}],
+}
 CERVENA = '[{"workflowName":"Testy","event":"push","status":"completed","conclusion":"failure","url":"u"}]'
 
 
@@ -1713,6 +1724,11 @@ def _gh(argumenty, cwd, repo=None):
     vyber = argumenty[2] if len(argumenty) > 2 and not argumenty[2].startswith("-") else None
     if argumenty[:2] == ["pr", "checks"]:
         return GH_CHECKS.get(vyber, GH_CHECKS["1"])
+    if argumenty[:2] == ["pr", "view"] and "headRefOid" in argumenty:
+        return 0, (vyber.zfill(40) if vyber in BEHY_NA_COMMITU else "") + "\n", ""  # commit nese číslo PR
+    if argumenty[0] == "api" and "/check-runs" in argumenty[1]:
+        pr = str(int(argumenty[1].split("/commits/")[1].split("/")[0]))
+        return 0, json.dumps({"check_runs": BEHY_NA_COMMITU[pr]}), ""
     if argumenty[:2] == ["pr", "view"]:
         return 0, json.dumps(dict({"labels": NIZKE, "comments": REVIEW, "reviews": [], "body": "", "files": [],
                                    "changedFiles": 0, "baseRefName": "main"}, **GH_PR.get(vyber, {}))), ""
@@ -1755,6 +1771,9 @@ SLOUCENI_PRIPADY = [
     ("gh pr merge 3 --squash", "deny"),  # CI spadlo
     ("gh pr merge 7 --squash", "deny"),  # zrušený běh
     ("gh pr merge 4 --squash", "deny"),  # jen přeskočené (běh z konceptu)
+    ("gh pr merge 10 --squash", "PROJDE"),  # přeskočené, ale zelený běh na posledním commitu (#356)
+    ("gh pr merge 11 --squash", "deny"),  # nejnovější běh na commitu spadl
+    ("gh pr merge 12 --squash", "deny"),  # běh na commitu ještě běží
     ("gh pr merge 9 --squash", "deny"),
     ("gh pr merge 5 --squash", "deny"),  # žádná kontrola, repo CI má (Brixyy/asistent#604)
     ("gh pr merge 6 --squash", "deny"),  # chyba GitHubu
@@ -2141,6 +2160,9 @@ for nazev, obsah, prikazy, ocekavano, stari in [
     ("dávka: kousek slova nepustí", "krok: supabase db pus\n", [SUPA], ["deny"], 0),
     ("dávka: nekonkrétní krok vedle platného", "krok: git\nkrok: supabase db push\n", [PUSH, SUPA], ["deny", "PROJDE"], 0),
     ("dávka: krok git push je obecný", "krok: git push\n", [PUSH], ["deny"], 0),
+    # Uvozovky v příkazu ani v kroku shodu nemění (Brixyy/agent-kit#354).
+    ("dávka: krok s uvozovkami", 'krok: gh label delete "odloženo"\n', ['gh label delete "odloženo"', "gh label delete 'odloženo'"], ["PROJDE", "PROJDE"], 0),
+    ("dávka: krok bez uvozovek", "krok: gh label delete odloženo\n", ['gh label delete "odloženo"', "gh label delete jiny"], ["PROJDE", "deny"], 0),
     # Review PR #301: podtržítko je hranice slova, krok execute_sql platí pro nástroj MCP Supabase.
     ("dávka: execute_sql pro nástroj MCP", "krok: execute_sql\n",
      [mcp(SQL, {"query": "delete from users"}), mcp("mcp__plugin_supabase_supabase__execute_sql", {"query": "delete from users"})],
