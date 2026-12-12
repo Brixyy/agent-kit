@@ -3,7 +3,7 @@ Projektová část skillu `kritik` (`skills/kritik/SKILL.md`). Cíl projektu je 
 
 ## Rytmus
 - Denní dohled: ne (zapnout smí jen uživatel; agent-kit nemá produkci ani zákazníky, týdenní pohled stačí).
-- Týdenní pohled: v noci na pondělí (přesný čas v `portfolio/RUTINY.md` v Brixyy/asistent).
+- Týdenní pohled: v noci na pondělí (přesný čas v exportu rutin `portfolio/loops.json`, větev `loops-export` v Brixyy/asistent).
 
 ## Kam
 - Deník: issue „Deník kritika“ se štítkem `stálé` v Brixyy/agent-kit (repo nemá Diskuze). Když ještě neexistuje, založí ho první běh.
