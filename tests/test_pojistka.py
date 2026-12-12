@@ -1659,15 +1659,32 @@ GH_PR = {
     "20": {"labels": [], "comments": REVIEW},
     "21": {"labels": NIZKE + [{"name": "riziko: vysoké"}], "comments": REVIEW},
     "22": {"labels": NIZKE, "comments": [{"body": "Díky, review udělám zítra."}]},
-    "23": {"labels": NIZKE, "comments": [], "body": "Oprava překlepu.\n\nReview: vynecháno (jen texty)"},
+    "23": {"labels": NIZKE, "comments": [], "body": "Oprava překlepu.\n\nReview: vynecháno (jen texty)",
+           "files": [{"path": "docs/navod.md"}, {"path": "README.md"}]},
     "24": {"labels": [{"name": "riziko: vysoké"}], "comments": REVIEW},
     "25": {"labels": NIZKE + [{"name": "nesloučit"}], "comments": REVIEW},
     "26": {"labels": [{"name": "riziko: střední"}], "comments": REVIEW, "files": [{"path": "supabase/migrations/1_x.sql"}]},
     "27": {"labels": [{"name": "riziko: střední"}], "comments": REVIEW, "files": [{"path": "a.py"}], "changedFiles": 2},
     "28": {"labels": NIZKE, "comments": [], "reviews": [{"body": "## Review (kolo 1)\n**Verdikt:** OK"}]},
-    "29": {"labels": NIZKE, "comments": [{"body": "Review: vynecháno (jen texty)"}]},
+    "29": {"labels": NIZKE, "comments": [{"body": "Review: vynecháno (jen texty)"}], "files": [{"path": "a.txt"}]},
     "30": {"labels": NIZKE, "comments": REVIEW, "body": "Opravuje hlavní větev: test závislý na datu."},
     "31": {"labels": NIZKE, "comments": [{"body": "Před sloučením ještě review."}]},
+    # Review PR #364: doklad bez verdiktu, poslední verdikt NEPROCHÁZÍ a „jen texty“ u kódu neprojdou.
+    "32": {"labels": NIZKE, "comments": [{"body": "Review udělám zítra."}]},
+    "33": {"labels": NIZKE, "comments": [{"createdAt": "2026-12-12T10:00:00Z", "body": REVIEW[0]["body"]},
+                                         {"createdAt": "2026-12-12T11:00:00Z",
+                                          "body": "## Review (kolo 2)\n**Verdikt:** NEPROCHÁZÍ · **Riziko:** nízké"}]},
+    "34": {"labels": NIZKE, "comments": [{"createdAt": "2026-12-12T11:00:00Z", "body": "**Review kolo 2**: Verdikt: OK"},
+                                         {"createdAt": "2026-12-12T12:00:00Z", "body": "Doklad review (poznámka): jen testy."}],
+           "reviews": [{"submittedAt": "2026-12-12T10:00:00Z", "body": "**Review kolo 1**: NEPROCHÁZÍ"}]},
+    "35": {"labels": NIZKE, "comments": [], "body": "Review: vynecháno (jen texty)", "files": [{"path": "a.py"}]},
+    "36": {"labels": NIZKE, "comments": [], "body": "Review: vynecháno (jen texty)",
+           "files": [{"path": "skills/x/SKILL.md"}]},
+    "37": {"labels": NIZKE, "comments": [{"body": "## Review (kolo 1)\n**Verdikt:** změny nutné"}]},
+    "38": {"labels": NIZKE, "comments": [{"body": "**Review kolo 1** (thr_a): NEPROCHÁZÍ — chyba.\n"
+                                                  "**Review kolo 2** (thr_b): **OK s výhradami**, riziko nízké."}]},
+    "39": {"labels": NIZKE, "comments": [{"body": "**Doklad review (2 kola)**\n- Kolo 1: OK, riziko nízké.\n"
+                                                  "- Kolo 2: NEPROCHÁZÍ, oprava rozbila testy."}]},
 }
 CERVENA = '[{"workflowName":"Testy","event":"push","status":"completed","conclusion":"failure","url":"u"}]'
 
@@ -1753,6 +1770,14 @@ SLOUCENI_PRIPADY = [
     ("gh pr merge 24 --auto --squash -R o/ruleset", "deny"),  # --auto pravidla PR neobejde
     ("gh pr merge 1 --squash -R o/cervena", "deny"),  # červená cílová větev
     ("gh pr merge 30 --squash -R o/cervena", "PROJDE"),  # PR, které ji opravuje
+    ("gh pr merge 32 --squash", "deny"),  # „Review udělám zítra“ není doklad
+    ("gh pr merge 33 --squash", "deny"),  # poslední verdikt NEPROCHÁZÍ
+    ("gh pr merge 34 --squash", "PROJDE"),  # kolo 2 OK, pozdější poznámka bez verdiktu
+    ("gh pr merge 35 --squash", "deny"),  # „jen texty“ u kódu
+    ("gh pr merge 36 --squash", "deny"),  # „jen texty“ u pokynů pro agenty
+    ("gh pr merge 37 --squash", "deny"),  # verdikt „změny nutné“
+    ("gh pr merge 38 --squash", "PROJDE"),  # dvě kola v jednom komentáři, poslední OK (Brixyy/agent-kit#357)
+    ("gh pr merge 39 --squash", "deny"),  # dvě kola v jednom komentáři, poslední NEPROCHÁZÍ
 ]
 SLOUCENI_MCP = [
     ("mcp__github__merge_pull_request", {"owner": "o", "repo": "r", "pullNumber": 1, "merge_method": "squash"}, "PROJDE"),
@@ -1784,8 +1809,8 @@ pojistka.riziko_slouceni(pojistka.slouceni_k_overeni("gh pr merge 1 -R o/r --squ
 zapis([v[0][:2] for v in gh_volani] == [("pr", "view"), ("pr", "checks"), ("run", "list")]
       and {v[1] for v in gh_volani} == {"o/r"}, f"repo z -R jde do gh: {gh_volani}")
 for vyber, repo, text in [("20", None, "nemá štítek rizika"), ("21", None, "víc štítků rizika"),
-                          ("22", None, "nemá doklad review"), ("24", None, "„ano“ uživatele"),
-                          ("25", None, "„nesloučit“"), ("26", None, "supabase/migrations/1_x.sql"),
+                          ("22", None, "nemá doklad review"), ("33", None, "„NEPROCHÁZÍ“"), ("24", None, "„ano“ uživatele"),
+                          ("25", None, "„nesloučit“"), ("26", None, "zopakuj review"),
                           ("27", None, "migrations/0002_x.sql"), ("1", "o/cervena", "Opravuje hlavní větev"),
                           ("2", None, "gh run watch")]:
     popis = pojistka.riziko_slouceni([{"vyber": vyber, "repo": repo, "auto": False}], MIMO) or ""
