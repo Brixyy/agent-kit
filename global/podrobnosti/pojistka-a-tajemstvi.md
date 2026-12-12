@@ -1,9 +1,9 @@
 # Pojistka a tajemství
 
 ## Potvrzení nevratných akcí (pojistka)
-Nevratné akce hlídá pojistka z agent-kitu; potvrzovací soubor `~/.agents/potvrzeno.txt` vytvoř jen po výslovném „ano“ uživatele v chatu. Jednorázový souhlas platí na jednu akci.
+Nevratné akce hlídá pojistka z agent-kitu; potvrzovací soubor `~/.agents/potvrzeno.txt` vytvoř až po „ano“ uživatele v tomto vlákně (pojistka odpověď ověří v zápisu vlákna; zpráva jiného vlákna souhlas není). Jednorázový souhlas platí na jednu akci.
 
-**Dávka:** když úkol obsahuje víc nebezpečných kroků, vypiš uživateli předem přesně všechny a po jeho „ano“ zapiš do souboru pro každý krok řádek `krok: <konkrétní text příkazu nebo název nástroje>` (např. `krok: supabase db push`, `krok: execute_sql`). Souhlas pak platí 15 minut na tyto kroky a jinou nebezpečnou akci pojistka zastaví. Pojistka nepřijme krok kratší než 10 znaků ani samotný název programu (`git`, `git push`, `gh api`, `rm -rf`) a text kroku hledá jen jako celá slova. Význam kroku ale nehodnotí: `git push origin` projde a pustí i `--force`, proto krok piš celý, včetně přepínačů (Brixyy/asistent#38, Brixyy/agent-kit#275).
+**Dávka:** když úkol obsahuje víc nebezpečných kroků, vypiš uživateli předem přesně všechny a po jeho „ano“ zapiš do souboru pro každý krok řádek `krok: <konkrétní text příkazu nebo název nástroje>` (např. `krok: supabase db push`, `krok: execute_sql`). Souhlas pak platí 15 minut na tyto kroky a jinou nebezpečnou akci pojistka zastaví. Pojistka význam kroku nehodnotí: `git push origin` projde a pustí i `--force`, proto krok piš celý, včetně přepínačů (Brixyy/asistent#38, Brixyy/agent-kit#275).
 
 **Servery:** `ssh` na server bez potvrzení projde jen se čtením (logy, `systemctl status`, `docker ps`, výpis souborů) nebo jako tunel `ssh -N -L`. Příkaz, který něco mění (restart, `git pull`, zápis souboru, `psql`), interaktivní přihlášení a nahrání souborů na server (`scp`, `rsync`) chtějí potvrzení. Neznámý příkaz pojistka bere jako změnu. Pojistka chytá omyly, ne záměrné obcházení; skutečnou ochranu serveru dávají jeho práva (agent má klíč jen pro čtení) (Brixyy/agent-kit#96).
 

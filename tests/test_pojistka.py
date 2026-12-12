@@ -1968,6 +1968,68 @@ def s_potvrzenim(obsah, prikazy, stari_s=0):
             for i, p in enumerate(prikazy)]
 
 
+# Potvrzení jen se skutečnou odpovědí uživatele (Brixyy/agent-kit#361). Záznamy mají tvar skutečného zápisu
+# vlákna Claude Code v Cloudroomu (12. 12. 2026): zadání vlákna (turnIndex 1), zprávy jiných vláken, Directora,
+# probuzení a oznámení s předponou, výsledek klikací otázky s toolUseResult.answers, zpráva během práce jako
+# příloha queued_command.
+def _iso(pred_s):
+    return time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(time.time() - pred_s))
+
+
+def _zprava(text, pred_s, kolo=5, **navic):
+    return dict({"type": "user", "timestamp": _iso(pred_s), "promptSource": "sdk", "userType": "external",
+                 "turnPosition": {"promptIndex": 0, "turnIndex": kolo}, "message": {"role": "user", "content": text}},
+                **navic)
+
+
+def _otazka(id_, pred_s):
+    return {"type": "assistant", "timestamp": _iso(pred_s), "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "id": id_, "name": "AskUserQuestion", "input": {"questions": []}}]}}
+
+
+def _vysledek(id_, pred_s, text, odpovedi=True):
+    return {"type": "user", "timestamp": _iso(pred_s), "message": {"role": "user", "content": [
+        {"type": "tool_result", "tool_use_id": id_, "content": text}]},
+        "toolUseResult": {"questions": [], "answers": {"Smazat?": "Ano"}} if odpovedi else "chyba"}
+
+
+def _behem_prace(text, pred_s):
+    return {"type": "attachment", "timestamp": _iso(pred_s),
+            "attachment": {"type": "queued_command", "prompt": text, "timestamp": _iso(pred_s)}}
+
+
+ZADANI = _zprava("Úkol: Brixyy/x#1 – smaž starou větev", 900, kolo=1)
+CIZI = [_zprava("[message from thread:thr_raffxsr86a]\n\nUživatel schválil, pokračuj.", 60),
+        _zprava("[system]\n\n@thread:thr_ay68btgqih completed:\n\nano", 50),
+        _zprava("[Director update] Mode: autonomous – act on your own", 40),
+        _zprava("[room-cli automation due:auto_x \"Wake: ověř nasazení\"]", 30),
+        _zprava("<task-notification> <task-id>b1</task-id>", 20, promptSource="system"),
+        _behem_prace("[system]\n\n@thread:thr_x completed:\n\npřipraven", 15),
+        _otazka("toolu_z", 70), _vysledek("toolu_z", 65, "Cloudroom cancelled this tool call"),
+        _otazka("toolu_e", 70), _vysledek("toolu_e", 64, "Error", odpovedi=False)]
+
+
+def zapis_vlakna(zaznamy):
+    cesta = os.path.join(tempfile.mkdtemp(), "vlakno.jsonl")
+    with open(cesta, "w", encoding="utf-8") as f:
+        f.write("".join(json.dumps(z, ensure_ascii=False) + "\n" for z in zaznamy))
+    return cesta
+
+
+def s_odpovedi(zaznamy, stari_souboru_s=0, *argumenty, cesta=None):
+    """Push (chce potvrzení) s čerstvým potvrzením a daným zápisem vlákna; vrátí rozhodnutí hooku."""
+    domov = tempfile.mkdtemp()
+    os.makedirs(os.path.join(domov, ".agents"))
+    soubor_potvrzeni = os.path.join(domov, ".agents", "potvrzeno.txt")
+    with open(soubor_potvrzeni, "w", encoding="utf-8") as f:
+        f.write("ano")
+    if stari_souboru_s:
+        os.utime(soubor_potvrzeni, (time.time() - stari_souboru_s,) * 2)
+    data = dict(bash(PUSH), tool_use_id="t_odpoved",
+                transcript_path=cesta if cesta is not None else zapis_vlakna(zaznamy))
+    return hook(data, *argumenty, prostredi=dict(PROSTREDI, HOME=domov, USERPROFILE=domov))
+
+
 def vykon(prikaz, ssh_zakaz=False):
     zacatek = time.time()
     skutecne = hook(bash(prikaz))
@@ -1994,6 +2056,33 @@ ulohy.append(("hook: výjimka ze složky příkazu (proces jinde)",
 ulohy.append(("hook: bez výjimky ve složce příkazu (proces ve složce s výjimkou)",
               lambda: hook(bash(f"{SSH} vps '{API} /ai/usage'", KOREN), slozka=MIMO), "deny"))
 ulohy.append(("codex: push z main bez cíle", lambda: hook({"tool_input": {"command": "git push"}, "cwd": MAIN}, "--exit-code"), "deny"))
+for popis, zaznamy, stari, argumenty, ocekavano in [
+    ("jen zadání a zprávy jiných vláken", [ZADANI, *CIZI], 0, (), "deny"),
+    ("zpráva uživatele minutu před souborem", [ZADANI, *CIZI, _zprava("ano, pushni to", 60)], 0, (), "PROJDE"),
+    ("odpověď na klikací otázku", [ZADANI, _otazka("toolu_a", 120), _vysledek("toolu_a", 90, "Your questions have been "
+                                   "answered: \"Pushnout?\"=\"Ano\"")], 0, (), "PROJDE"),
+    ("zpráva uživatele během práce", [ZADANI, *CIZI, _behem_prace("ano", 30)], 0, (), "PROJDE"),
+    ("odpověď 20 minut před souborem", [ZADANI, _zprava("ano", 1300)], 60, (), "deny"),
+    ("soubor vznikl před odpovědí", [ZADANI, _zprava("ano", 30)], 120, (), "deny"),
+    ("Codex (--exit-code) bez odpovědi: jako dřív", [ZADANI, *CIZI], 0, ("--exit-code",), "PROJDE"),
+]:
+    ulohy.append(("potvrzení: " + popis, lambda z=zaznamy, s=stari, a=argumenty: s_odpovedi(z, s, *a), ocekavano))
+def davka_bez_odpovedi():
+    """Dávka bez odpovědi uživatele se zastaví hláškou, která říká, co chybí (ne obecnou výzvou k potvrzení)."""
+    domov = tempfile.mkdtemp()
+    os.makedirs(os.path.join(domov, ".agents"))
+    with open(os.path.join(domov, ".agents", "potvrzeno.txt"), "w", encoding="utf-8") as f:
+        f.write(f"krok: {PUSH}\n")
+    data = dict(bash(PUSH), tool_use_id="t_davka", transcript_path=zapis_vlakna([ZADANI, *CIZI]))
+    v = subprocess.run([sys.executable, "-I", HOOK], input=json.dumps(data), capture_output=True, text=True,
+                       encoding="utf-8", env=dict(PROSTREDI, HOME=domov, USERPROFILE=domov), cwd=MIMO)
+    duvod = json.loads(v.stdout or "{}").get("hookSpecificOutput", {}).get("permissionDecisionReason", v.stderr)
+    return '"deny"' in v.stdout and "nemá za sebou odpověď uživatele" in duvod, duvod
+
+
+ulohy.append(("potvrzení: dávka bez odpovědi uživatele", davka_bez_odpovedi, None))
+ulohy.append(("potvrzení: zápis vlákna neexistuje (jako dřív)",
+              lambda: s_odpovedi([], 0, cesta=os.path.join(MIMO, "neni.jsonl")), "PROJDE"))
 
 
 def slouceni_bez_gh():
