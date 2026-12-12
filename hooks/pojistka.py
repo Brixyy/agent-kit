@@ -2684,11 +2684,13 @@ def navod_souboru(vstup):
 # potvrzení vytvoří agent sám, takže dřív stačilo, aby ho napsal. Nově ho pojistka uzná, jen když v zápisu vlákna
 # Claude Code (transcript_path) je zpráva uživatele nebo jeho odpověď na klikací otázku (AskUserQuestion) nejvýš
 # 15 minut před vytvořením souboru a soubor vznikl až po ní. Nepočítá se první zpráva vlákna (zadání od rodiče nebo
-# Loopu), zprávy jiných vláken, probuzení, Director, oznámení Cloudroomu ani zrušená otázka. Bez zápisu vlákna
+# Loopu), zpráva začínající „[…]“ (jiná vlákna, probuzení, Director, oznámení a automatické zprávy Cloudroomu,
+# přerušení; review PR #366) ani zrušená otázka. Jedna odpověď odemkne jen jeden soubor potvrzení: čas použité
+# odpovědi si pojistka zapíše (POTVRZENI.odpoved) a další soubor chce novější odpověď. Bez zápisu vlákna
 # (Codex a jiní agenti s --exit-code, chybějící soubor) platí potvrzení jako dřív.
 CTENI_ZAPISU = 4 * 1024 * 1024  # z dlouhého zápisu vlákna stačí konec; odpověď je nejvýš 15 minut stará
-CIZI_ZPRAVA = re.compile(r"\s*(\[(system|Director\b[^\]\n]*|message from thread:[^\]\n]*|room-cli automation[^\]\n]*)\]"
-                         r"|<|This session is being continued)", re.I)
+CIZI_ZPRAVA = re.compile(r"\s*(\[[^\]\n]{1,200}\]|<|This session is being continued)", re.I)
+POUZITA_ODPOVED = POTVRZENI + ".odpoved"
 ZRUSENA_OTAZKA = "Cloudroom cancelled this tool call"
 ODPOVED_PRED_S = 2  # rezerva mezi časem v zápisu a časem souboru
 
@@ -2753,12 +2755,26 @@ def potvrzeni_bez_odpovedi(cesta_zapisu):
         casy = odpovedi_uzivatele(cesta_zapisu)
     except OSError as chyba:
         return f"Pojistka: zápis vlákna nejde přečíst ({chyba}), potvrzení nejde ověřit. {OPRAVA}"
-    if casy is None or any(vznik - PLATNOST_S <= c <= vznik + ODPOVED_PRED_S for c in casy):
+    if casy is None:
         return None
-    return (f"Pojistka: potvrzení {POTVRZENI} nemá za sebou odpověď uživatele v tomto vlákně (jeho zprávu nebo "
-            f"odpověď na klikací otázku nejvýš 15 minut před vytvořením souboru). Zprávy jiných vláken, koordinátora, "
-            f"Directora a probuzení souhlas nejsou. Zeptej se uživatele v tomto vlákně (klikací otázka, přesně co se "
-            f"stane) a soubor zapiš až po jeho odpovědi.")
+    try:
+        with open(POUZITA_ODPOVED, encoding="utf-8") as f:
+            pouzita = json.load(f)
+        if not isinstance(pouzita, dict):
+            pouzita = {}
+    except (OSError, ValueError):
+        pouzita = {}
+    # Odpověď použitá pro jiný soubor (jiný čas vzniku) neplatí; dávka a souběžný hook nad týmž souborem ano.
+    stara = pouzita.get("odpoved", 0) if pouzita.get("soubor") != vznik else 0
+    platne = [c for c in casy if vznik - PLATNOST_S <= c <= vznik + ODPOVED_PRED_S and c > stara]
+    if platne:
+        with open(POUZITA_ODPOVED, "w", encoding="utf-8") as f:
+            json.dump({"odpoved": max(platne), "soubor": vznik}, f)
+        return None
+    return (f"Pojistka: potvrzení {POTVRZENI} nemá za sebou novou odpověď uživatele v tomto vlákně (jeho zprávu nebo "
+            f"odpověď na klikací otázku nejvýš 15 minut před vytvořením souboru, kterou ještě neodemklo jiné "
+            f"potvrzení). Zprávy jiných vláken, koordinátora, Directora, probuzení a automatické zprávy souhlas nejsou. "
+            f"Zeptej se uživatele v tomto vlákně (klikací otázka, přesně co se stane) a soubor zapiš až po jeho odpovědi.")
 
 
 ENV = "čtení .env"
