@@ -1810,6 +1810,41 @@ SLOUCENI_MCP = [
     ("mcp__plugin_github_github__merge_pull_request", {"owner": "o", "repo": "r", "pullNumber": 2}, "deny"),
     ("mcp__github__merge_pull_request", {"owner": "o", "repo": "vypadek", "pullNumber": 1}, "deny"),
 ]
+# Návyky se zákazem a návodem (Brixyy/agent-kit#362). Názvy proměnných jsou složené, ať tento soubor jde upravit
+# nástrojem Edit (pojistka by zápis tajemství do VITE_*/NEXT_PUBLIC_* zastavila).
+NP, VT = "NEXT_PUBLIC_", "VITE_"
+NAVOD_PRIKAZY = [
+    ("gh run watch 5 --exit-status", "deny"),  # výchozí interval 3 s
+    ("gh run watch 5 -i 5 --exit-status", "deny"),
+    ("gh run watch 5 -i5", "deny"),
+    ("timeout 540 gh run watch 5 --exit-status -i 60", "PROJDE"),
+    ("gh run watch 5 --interval=20", "PROJDE"),
+    ("gh pr checks 3 --watch", "deny"),  # výchozí 10 s
+    ("gh pr checks 3 --watch -i 60", "PROJDE"),
+    ("gh pr checks 3", "PROJDE"),
+    ("gh run view 5 --log-failed", "PROJDE"),
+    ("while true; do gh pr checks 1; sleep 30; done", "deny"),
+    ("until gh pr view 1 --json state | grep -q MERGED; do sleep 30; done", "deny"),
+    ("for i in 1 2 3; do gh run list -L 1; sleep 60; done", "deny"),
+    ("for n in 1 2; do gh pr view $n --json title; done", "PROJDE"),  # průchod seznamem, ne hlídání
+    ("gh pr list --json number -q '.[].number' | while read n; do gh pr view $n; done", "PROJDE"),
+    ("while true; do date; sleep 1; done", "PROJDE"),
+    ("room-cli thread spawn --parent-self --model claude-opus-5-5 --prompt-file z.md", "deny"),
+    ("room-cli thread spawn --model=\"claude-opus-5-5\" --prompt x", "deny"),
+    ("room-cli thread spawn --model claude-sonnet-5-5 --prompt x", "PROJDE"),
+    ("python -I scripts/bez_1m.py z.md --parent-self --model claude-opus-5-5", "PROJDE"),
+    (f"echo {NP}SUPABASE_SERVICE_ROLE_KEY=x >> .env.example", "deny"),
+    (f"cat > cfg.ts <<'EOF'\nconst t = import.meta.env.{VT}GITHUB_TOKEN\nEOF", "deny"),
+    (f"echo {VT}SUPABASE_ANON_KEY=x > .env.example", "PROJDE"),  # veřejný klíč
+    (f"grep -rn '{NP}.*TOKEN' src", "PROJDE"),  # hledání, ne zápis
+]
+NAVOD_SOUBORY = [
+    ({"file_path": "C:/x/src/a.ts", "new_string": f"process.env.{NP}STRIPE_SECRET_KEY"}, "deny"),
+    ({"file_path": "C:/x/vite.env.d.ts", "content": f"readonly {VT}DB_PASSWORD: string"}, "deny"),
+    ({"file_path": "C:/x/src/a.ts", "new_string": f"process.env.{NP}SUPABASE_PUBLISHABLE_KEY"}, "PROJDE"),
+    ({"file_path": "C:/x/src/a.ts", "old_string": f"{NP}X_TOKEN // a", "new_string": f"{NP}X_TOKEN // b"}, "PROJDE"),
+    ({"file_path": "C:/x/src/a.ts", "old_string": f"{NP}X_TOKEN", "new_string": "X_TOKEN"}, "PROJDE"),
+]
 
 
 # 1. Rozbor v jednom procesu: všechny případy.
@@ -1826,6 +1861,12 @@ for prikaz, ocekavano in SLOUCENI_PRIPADY:
 for nastroj, vstup, ocekavano in SLOUCENI_MCP:
     skutecne = v_procesu(mcp(nastroj, vstup))
     zapis(skutecne == ocekavano, skutecne.ljust(7) + nastroj + " " + json.dumps(vstup))
+for prikaz, ocekavano in NAVOD_PRIKAZY:
+    skutecne = v_procesu(bash(prikaz))
+    zapis(skutecne == ocekavano, skutecne.ljust(7) + prikaz)
+for vstup, ocekavano in NAVOD_SOUBORY:
+    skutecne = v_procesu({"tool_name": "Edit" if "old_string" in vstup else "Write", "tool_input": vstup})
+    zapis(skutecne == ocekavano, skutecne.ljust(7) + json.dumps(vstup, ensure_ascii=False)[:90])
 for vyber, text in [("2", "běží: testy"), ("3", "spadlo: testy"), ("7", "spadlo: testy"), ("4", "přeskočené"),
                     ("5", "nenahlásilo žádnou kontrolu"), ("6", "HTTP 502")]:
     popis = pojistka.riziko_slouceni([{"vyber": vyber, "repo": None, "auto": False}], MIMO) or ""
@@ -1954,6 +1995,8 @@ def slouceni_bez_gh():
 
 
 ulohy.append(("hook: sloučení PR bez programu gh", slouceni_bez_gh, None))
+for prikaz, ocekavano in [NAVOD_PRIKAZY[0], NAVOD_PRIKAZY[3], NAVOD_PRIKAZY[15]]:
+    ulohy.append(("hook (návod): " + prikaz[:50], lambda p=prikaz: hook(bash(p)), ocekavano))
 VERCEL = "npx vercel --prod"
 SUPA = "supabase db push"
 for nazev, obsah, prikazy, ocekavano, stari in [
