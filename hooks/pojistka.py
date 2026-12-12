@@ -2,7 +2,8 @@
 
 Akci pustí jen tehdy, když existuje čerstvé potvrzení ~/.agents/potvrzeno.txt
 (max. 15 minut staré). Agent ho smí vytvořit jedině poté, co uživatel akci
-výslovně schválil v chatu. Dva druhy:
+výslovně schválil v chatu; v Claude Code pojistka v zápisu vlákna ověří, že odpověď uživatele opravdu přišla
+(potvrzeni_bez_odpovedi, Brixyy/agent-kit#361). Dva druhy:
 - jednorázové (bez řádků „krok:“): pustí jednu akci a smaže se;
 - dávka (řádky „krok: <text>“): 15 minut pustí každou akci, jejíž příkaz nebo volání
   nástroje obsahuje text některého kroku jako celá slova; jiná riziková akce se zastaví. Krok musí být
@@ -32,6 +33,7 @@ Výstup: Claude Code dostane JSON s permissionDecision. S argumentem --exit-code
 (Codex a další agenti) se zákaz hlásí kódem 2 a důvodem na stderr.
 """
 import bisect
+import datetime
 import json
 import os
 import re
@@ -2678,6 +2680,108 @@ def navod_souboru(vstup):
     return None
 
 
+# Potvrzení jen se skutečnou odpovědí uživatele (audit Brixyy/asistent#637, Brixyy/agent-kit#361): soubor
+# potvrzení vytvoří agent sám, takže dřív stačilo, aby ho napsal. Nově ho pojistka uzná, jen když v zápisu vlákna
+# Claude Code (transcript_path) je zpráva uživatele nebo jeho odpověď na klikací otázku (AskUserQuestion) nejvýš
+# 15 minut před vytvořením souboru a soubor vznikl až po ní. Nepočítá se první zpráva vlákna (zadání od rodiče nebo
+# Loopu), zpráva začínající „[…]“ (jiná vlákna, probuzení, Director, oznámení a automatické zprávy Cloudroomu,
+# přerušení; review PR #366), hromadné probuzení „keep working“ ani zrušená otázka. Jedna odpověď odemkne jen
+# jeden soubor potvrzení: čas použité odpovědi si pojistka zapíše (~/.agents/stav, mimo dosah úklidu
+# potvrzeno.txt*) a další soubor chce novější odpověď. Bez zápisu vlákna
+# (Codex a jiní agenti s --exit-code, chybějící soubor) platí potvrzení jako dřív.
+CTENI_ZAPISU = 4 * 1024 * 1024  # z dlouhého zápisu vlákna stačí konec; odpověď je nejvýš 15 minut stará
+CIZI_ZPRAVA = re.compile(r"\s*(\[[^\]\n]{1,200}\]|<|This session is being continued|keep working\s*$)", re.I)
+POUZITA_ODPOVED = os.path.join(os.path.expanduser("~"), ".agents", "stav", "potvrzeni_odpoved.json")
+ZRUSENA_OTAZKA = "Cloudroom cancelled this tool call"
+ODPOVED_PRED_S = 2  # rezerva mezi časem v zápisu a časem souboru
+
+
+def _cas(zaznam):
+    try:
+        return datetime.datetime.fromisoformat(str(zaznam.get("timestamp")).replace("Z", "+00:00")).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def odpovedi_uzivatele(cesta):
+    """Časy skutečných odpovědí uživatele v zápisu vlákna (epoch), nebo None, když zápis není (jiný agent)."""
+    if not cesta or not os.path.isfile(cesta):
+        return None
+    with open(cesta, "rb") as f:
+        f.seek(max(0, os.path.getsize(cesta) - CTENI_ZAPISU))
+        od_zacatku = f.tell() == 0
+        radky = f.read().decode("utf-8", "replace").splitlines()
+    casy, otazky, prvni = [], set(), od_zacatku
+    for radek in radky:
+        try:
+            z = json.loads(radek)
+        except ValueError:
+            continue
+        if not isinstance(z, dict) or z.get("isMeta") or z.get("isSidechain"):
+            continue
+        obsah = (z.get("message") or {}).get("content")
+        if z.get("type") == "assistant" and isinstance(obsah, list):
+            # Otázka s odpovědí předvyplněnou agentem (vstup answers) odpověď uživatele není.
+            otazky.update(b.get("id") for b in obsah if isinstance(b, dict) and b.get("type") == "tool_use"
+                          and b.get("name") == "AskUserQuestion" and not (b.get("input") or {}).get("answers"))
+        elif z.get("type") == "attachment" and isinstance(z.get("attachment"), dict):
+            a = z["attachment"]  # zpráva uživatele poslaná během práce agenta
+            if a.get("type") == "queued_command" and isinstance(a.get("prompt"), str) \
+                    and not CIZI_ZPRAVA.match(a["prompt"]):
+                casy.append(_cas(a) or _cas(z))
+        elif z.get("type") == "user":
+            if isinstance(obsah, list) and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in obsah):
+                if any(isinstance(b, dict) and b.get("type") == "tool_result" and b.get("tool_use_id") in otazky
+                       and not b.get("is_error") and ZRUSENA_OTAZKA not in json.dumps(b.get("content"), ensure_ascii=False)
+                       for b in obsah) and isinstance(z.get("toolUseResult"), dict) and z["toolUseResult"].get("answers"):
+                    casy.append(_cas(z))
+                continue
+            text = obsah if isinstance(obsah, str) else " ".join(
+                str(b.get("text", "")) for b in obsah or [] if isinstance(b, dict) and b.get("type") == "text")
+            if not text.strip():
+                continue
+            # První zpráva vlákna je zadání (spawn, Loop), ne odpověď; Cloudroom ji značí turnIndex 1.
+            zadani = prvni or (z.get("turnPosition") or {}).get("turnIndex") == 1
+            prvni = False
+            if not zadani and z.get("promptSource") != "system" and not CIZI_ZPRAVA.match(text):
+                casy.append(_cas(z))
+    return [c for c in casy if c is not None]
+
+
+def potvrzeni_bez_odpovedi(cesta_zapisu):
+    """Důvod zákazu, když soubor potvrzení nemá za sebou skutečnou odpověď uživatele, jinak None."""
+    if EXIT_KOD or not os.path.exists(POTVRZENI):
+        return None
+    try:
+        vznik = os.path.getmtime(POTVRZENI)
+        casy = odpovedi_uzivatele(cesta_zapisu)
+    except FileNotFoundError:  # potvrzení souběžně spotřebované (rozhodne potvrzeno()), nebo zápis smazaný = bez zápisu
+        return None
+    except OSError as chyba:
+        return f"Pojistka: zápis vlákna nejde přečíst ({chyba}), potvrzení nejde ověřit. {OPRAVA}"
+    if casy is None:
+        return None
+    try:
+        with open(POUZITA_ODPOVED, encoding="utf-8") as f:
+            pouzita = json.load(f)
+        if not isinstance(pouzita, dict):
+            pouzita = {}
+    except (OSError, ValueError):
+        pouzita = {}
+    # Odpověď použitá pro jiný soubor (jiný čas vzniku) neplatí; dávka a souběžný hook nad týmž souborem ano.
+    stara = pouzita.get("odpoved", 0) if pouzita.get("soubor") != vznik else 0
+    platne = [c for c in casy if vznik - PLATNOST_S <= c <= vznik + ODPOVED_PRED_S and c > stara]
+    if platne:
+        os.makedirs(os.path.dirname(POUZITA_ODPOVED), exist_ok=True)
+        with open(POUZITA_ODPOVED, "w", encoding="utf-8") as f:
+            json.dump({"odpoved": max(max(platne), pouzita.get("odpoved", 0)), "soubor": vznik}, f)
+        return None
+    return (f"Pojistka: potvrzení {POTVRZENI} nemá za sebou novou odpověď uživatele v tomto vlákně (jeho zprávu nebo "
+            f"odpověď na klikací otázku nejvýš 15 minut před vytvořením souboru, kterou ještě neodemklo jiné "
+            f"potvrzení). Zprávy jiných vláken, koordinátora, Directora, probuzení a automatické zprávy souhlas nejsou. "
+            f"Zeptej se uživatele v tomto vlákně (klikací otázka, přesně co se stane) a soubor zapiš až po jeho odpovědi.")
+
+
 ENV = "čtení .env"
 
 
@@ -2872,6 +2976,9 @@ def posud(data):
         sys.exit(0)
     vstup = data.get("tool_input") if isinstance(data.get("tool_input"), dict) else {}
     nastroj = str(data.get("tool_name") or ("Bash" if vstup.get("command") else ""))
+    duvod = potvrzeni_bez_odpovedi(data.get("transcript_path"))
+    if duvod:
+        vystup("deny", duvod)
     davka = potvrzeno_davkou(nastroj + " " + json.dumps(vstup, ensure_ascii=False))
     if davka:
         sys.exit(0)
