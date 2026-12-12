@@ -2073,16 +2073,17 @@ def _vynucene_kontroly(zaklad, cwd, repo):
 
 # Pravidla sloučení z global/podrobnosti/riziko-a-slouceni.md (audit Brixyy/asistent#637, Brixyy/agent-kit#360):
 # text je jen předepisoval a PR se slučovala bez štítku rizika a dokladu review. Doklad review je komentář nebo
-# review v PR, který začíná slovem „Review“ (nebo „Doklad review“). Rozhoduje poslední kolo s verdiktem (kolo začíná
-# řádkem „Review…“ nebo „Kolo…“; verdikt stojí hned za prvním „Verdikt“, jinak je to první verdikt v kole) a musí
-# být OK (i „OK s výhradami“; review PR #364). PR jen s texty má řádek „Review: vynecháno (jen texty)“ v popisu
+# review v PR, který začíná slovem „Review“ (nebo „Doklad review“). Rozhoduje poslední kolo s verdiktem a musí být OK
+# (i „OK s výhradami“; review PR #364). Kolo začíná řádkem „Review…“ nebo „Kolo <číslo>“ (i jako odrážka). Verdikt
+# je hodnota na prvním řádku kola, který začíná „Verdikt“ (nečitelná hodnota = neprošlo), bez takového řádku první
+# verdikt v kole. NEPROCHÁZÍ a „změny nutné“ v jakékoli velikosti písmen, i bez diakritiky. PR jen s texty má řádek „Review: vynecháno (jen texty)“ v popisu
 # nebo komentáři; platí jen s `riziko: nízké` a samými .md/.txt mimo pokyny pro agenty (skill reviewer, krok 0).
 # Červenou cílovou větev smí sloučit jen PR s řádkem „Opravuje hlavní větev“.
 STITEK_RIZIKA = re.compile(r"^riziko:", re.I)
 DOKLAD_REVIEW = re.compile(r"^[\s#*_>]*(doklad\s+)?review\b(?!:\s*vynecháno)", re.I)
-VERDIKT = re.compile(r"(?<!\w)(OK|NEPROCHÁZÍ|(?i:změny nutné))(?!\w)")
-VERDIKT_S_NAZVEM = re.compile(r"(?i:verdikt)\W*(OK|NEPROCHÁZÍ|(?i:změny nutné))(?!\w)")
-KOLO_REVIEW = re.compile(r"^(?=[\s#*_>-]*(doklad\s+)?(review|kolo)\b)", re.I | re.M)
+VERDIKT = re.compile(r"(?<!\w)(OK|(?i:neproch[aá]z[ií]|zm[eě]ny\s+nutn[eé]))(?!\w)")
+VERDIKT_RADEK = re.compile(r"^[\s#*_>-]*verdikt[\s:*_]*(.*)$", re.I | re.M)
+KOLO_REVIEW = re.compile(r"^(?=[\s#*_>]*(doklad\s+)?review\b|[\s#*_>-]*kolo\s*\d)", re.I | re.M)
 REVIEW_VYNECHANO = re.compile(r"^[\s*_>-]*Review:\s*vynecháno \(jen texty\)", re.I | re.M)
 JEN_TEXT = re.compile(r"\.(md|txt)$", re.I)
 POKYNY_AGENTUM = re.compile(r"(^|/)(AGENTS|CLAUDE|GEMINI|KOORDINACE|DESIGN|pro-agenty)\.md$|(^|/)(hooks|skills|"
@@ -2093,6 +2094,15 @@ SE_SOUHLASEM = ("riziko: vysoké", "nesloučit")
 CEKEJ_NA_CI = ("PR se slučuje až po zeleném CI. Počkej na doběhnutí: najdi běh (gh run list --commit <sha> "
                "--event pull_request) a sleduj ho `gh run watch <id> --exit-status -i 60`, nebo nastav room-cli wake; "
                "pak slučuj znovu. Spadlou kontrolu oprav v PR")
+
+
+def _verdikt_kola(kolo):
+    """„OK“, jiný verdikt kola review (i „nečitelný“), nebo None, když kolo verdikt nemá."""
+    radek = VERDIKT_RADEK.search(kolo)
+    m = VERDIKT.match(radek.group(1)) if radek else VERDIKT.search(kolo)
+    if radek and not m:
+        return "nečitelný: " + radek.group(1).strip()[:40]
+    return m and m.group(1)
 
 
 def _pravidla_pr(nazev, vyber, cwd, repo):
@@ -2129,8 +2139,7 @@ def _pravidla_pr(nazev, vyber, cwd, repo):
                       for k in (pr.get("comments") or []) + (pr.get("reviews") or []) if isinstance(k, dict)))
     ostatni = [t for _, t in zaznamy]
     kola = [k for t in ostatni if DOKLAD_REVIEW.match(t) for k in KOLO_REVIEW.split(t) if k]
-    verdikty = [VERDIKT_S_NAZVEM.search(k) or VERDIKT.search(k) for k in kola]
-    verdikty = [m.group(1) for m in verdikty if m]
+    verdikty = [v for v in map(_verdikt_kola, kola) if v]
     jen_texty = rizika[0].lower() == "riziko: nízké" and bool(soubory) and all(
         JEN_TEXT.search(f) and not POKYNY_AGENTUM.search(f.replace("\\", "/")) for f in soubory)
     vynechano = jen_texty and any(REVIEW_VYNECHANO.search(t) for t in [popis_pr, *ostatni])

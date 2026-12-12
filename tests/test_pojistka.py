@@ -1695,6 +1695,13 @@ GH_PR = {
            "files": [{"path": "docs/navod.md"}]},
     "43": {"labels": NIZKE, "comments": [{"body": "## Review (kolo 1) **Verdikt:** OK · **Riziko:** nízké\n"
                                                   "Nálezy: verdikt NEPROCHÁZÍ by tu znamenal zákaz."}]},
+    # Review PR #364, kolo 3: malá písmena, odrážka „- Review …“ v nálezech, verdikt v nadpisu, nečitelný verdikt.
+    "44": {"labels": NIZKE, "comments": [{"body": "**Review kolo 1**\n**Verdikt:** Neprochází\n- testy OK"}]},
+    "45": {"labels": NIZKE, "comments": [{"body": "**Review kolo 2**\n**Verdikt:** NEPROCHÁZÍ\nNálezy:\n"
+                                                  "- Review hooku: OK, ale chybí test"}]},
+    "46": {"labels": NIZKE, "comments": [{"body": "**Review kolo 2** (kolo 1: verdikt OK)\n**Verdikt:** NEPROCHÁZÍ"}]},
+    "47": {"labels": NIZKE, "comments": [{"body": "**Review**\nVerdikt: viz níže\nTesty OK."}]},
+    "48": {"labels": NIZKE, "comments": [{"body": "Review: NEPROCHAZI, chybi test. Lint OK."}]},
 }
 CERVENA = '[{"workflowName":"Testy","event":"push","status":"completed","conclusion":"failure","url":"u"}]'
 
@@ -1792,6 +1799,11 @@ SLOUCENI_PRIPADY = [
     ("gh pr merge 41 --squash", "deny"),  # „jen texty“ u instrukcí Cloudroomu
     ("gh pr merge 42 --squash", "deny"),  # „jen texty“ se středním rizikem
     ("gh pr merge 43 --squash", "PROJDE"),  # verdikt OK, „NEPROCHÁZÍ“ až v nálezech
+    ("gh pr merge 44 --squash", "deny"),  # „Neprochází“ malými písmeny
+    ("gh pr merge 45 --squash", "deny"),  # odrážka „- Review …: OK“ v nálezech nezaloží kolo
+    ("gh pr merge 46 --squash", "deny"),  # „verdikt OK“ v nadpisu nepřebije řádek Verdikt
+    ("gh pr merge 47 --squash", "deny"),  # nečitelný verdikt
+    ("gh pr merge 48 --squash", "deny"),  # NEPROCHAZI bez diakritiky
 ]
 SLOUCENI_MCP = [
     ("mcp__github__merge_pull_request", {"owner": "o", "repo": "r", "pullNumber": 1, "merge_method": "squash"}, "PROJDE"),
