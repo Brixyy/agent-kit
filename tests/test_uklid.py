@@ -124,6 +124,8 @@ zbytky = {p["pid"]: p for p in [
     proc(230, 999, "bash.exe", r'"C:\Program Files\Git\bin\bash.exe" --login -i', vznik=DAVNO),     # bash uživatele
     proc(240, 999, "bash.exe", SNIMEK.format(r"cd /c/Users/Admin/Dev/prove/.claude/worktrees/ziva && npm run dev"),
          vznik=DAVNO),                                                                               # složka živé session
+    proc(245, 999, "bash.exe", SNIMEK.format("npm run dev &"), vznik=DAVNO),                       # cd relativně
+    proc(246, 245, "node.exe", f"node {Z}\\node_modules\\vite\\bin\\vite.js", vznik=DAVNO + 1),     # server živého vlákna
     proc(250, 999, "Spotify.exe", r"C:\Users\Admin\AppData\Roaming\Spotify\Spotify.exe", vznik=DAVNO),
     proc(260, 999, "bash.exe", SNIMEK.format("python run_agents.py"), vznik=DAVNO),                   # skript se session
     proc(261, 260, "claude.exe", program=CLI, vznik=DAVNO + 1),
@@ -132,6 +134,8 @@ vyber_zbytky = {p["pid"]: kdo for p, kdo in uklid.vyber(zbytky, DEV, ziva=ziva)}
 over(f"zbytky: jen starý shell agenta bez session (vybráno {vyber_zbytky})", vyber_zbytky == {200: "zbytek"})
 over("zbytky: shell živé session, mladý shell, bash uživatele, složka živé session, Spotify a skript se session zůstanou",
      not {201, 210, 220, 221, 230, 240, 250, 260} & set(vyber_zbytky))
+over("zbytky: starý shell, pod kterým běží server ve složce živého vlákna, zůstane (review #370)",
+     not {245, 246} & set(vyber_zbytky))
 over("zbytky: s shellem skončí server pod ním, Chrome spuštěný z shellu ne",
      [q["pid"] for q in uklid.strom_k_ukonceni(zbytky[200], "zbytek", zbytky)] == [201])
 over("zbytky: konec session (--slozka) je nebere", not uklid.vyber(zbytky, DEV, W, ziva=ziva))

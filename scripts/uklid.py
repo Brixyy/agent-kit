@@ -288,6 +288,9 @@ def vyber(procesy, dev, slozka=None, cli=None, krome=None, ziva=ziva_slozka, min
             continue
         if kdo != "nase":
             slozky = koreny(text, dev, worktrees)
+            if kdo == "zbytek":  # server pod shellem může dál používat živé vlákno (agent po restartu)
+                for q in strom_k_ukonceni(p, kdo, procesy):
+                    slozky |= koreny(text_procesu(q), dev, worktrees)
             # Worktree jiné session uvnitř složky (hlavní checkout → .claude\worktrees\…).
             if slozka and any(k.startswith(slozka + "\\") for k in slozky):
                 continue
