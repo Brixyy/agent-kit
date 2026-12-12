@@ -87,7 +87,7 @@ _git(UKLID, "checkout", "-q", "squash", "--", "a.txt")
 _git(UKLID, "commit", "-q", "-m", "a (squash)")
 
 PUSH = "git push origin " + "main"
-MERGE = "gh pr " + "merge 5"
+MERGE = "gh pr " + "merge 1"  # PR 1 má v napodobeném gh zelené CI (SLOUCENI_PRIPADY)
 SSH = "ss" + "h"
 PSQL = "ps" + "ql"
 ENV = "cat " + ".env"
@@ -395,7 +395,6 @@ PRIPADY = [
     ("bash -c '" + SSH + " vps sudo reboot'", "deny"),
     ("gh api -X " + "PATCH repos/Brixyy/asistent -F allow_auto_merge=true", "deny"),
     ("gh api -X " + "DELETE repos/Brixyy/asistent/git/refs/heads/x", "deny"),
-    ("gh api -X " + "PUT repos/Brixyy/asistent/pulls/12/merge -f merge_method=squash", "PROJDE"),
     ("gh api -X " + "PUT repos/Brixyy/asistent/branches/main/protection", "deny"),
     # gh api jiným zápisem (audit Brixyy/agent-kit#275, nález 1): metoda s =, spojená, malými písmeny, pole bez
     # metody = POST na sloučení, větve, soubory a pravidla repa, GraphQL mutation, výjimka issues jen pro svůj příkaz.
@@ -470,7 +469,6 @@ PRIPADY = [
     ("gh api --method=PATCH repos/o/r/issues/5 -f state=closed", "PROJDE"),
     ("gh api repos/o/r/issues/5/comments -f body=x", "PROJDE"),
     ("gh api repos/$R/issues/5/labels -f 'labels[]=x'", "PROJDE"),
-    ("gh api --method=PUT repos/o/r/pulls/12/merge -f merge_method=squash", "PROJDE"),
     ("gh api repos/o/r/pulls -f title=x -f head=a -f base=main", "PROJDE"),
     ("gh api graphql -f query='query { viewer { login } }'", "PROJDE"),
     ("gh api graphql -f query='query { search(query: \"mutation\", type: ISSUE, first: 1) { issueCount } }'", "PROJDE"),
@@ -1043,7 +1041,7 @@ MCP_PRIPADY = [
                                "mcp__plugin_github_github__push_files", "mcp__gitlab__create_or_update_file")
       for v in ({"branch": "main"}, {"branch": "master"}, {"branch": "refs/heads/main"}, {})],
     *[(n, {"branch": "feat/x"}, "PROJDE") for n in ("mcp__github__push_files", "mcp__github__create_or_update_file")],
-    ("mcp__github__merge_pull_request", {"pullNumber": 5, "merge_method": "squash"}, "PROJDE"),
+    ("mcp__github__merge_pull_request", {"pullNumber": 5, "merge_method": "squash"}, "deny"),  # bez repa CI neověří
     *[(RAILWAY_MCP + n, {}, "deny") for n in (
         "delete-volume", "delete-service", "set-variables", "redeploy", "accept-deploy", "update-service",
         "create-deployment", "get-bucket-credentials", "railway-agent", "restart-service", "Delete-Volume")],
@@ -1573,6 +1571,84 @@ def zapis(ok, text):
     print(("OK    " if ok else "CHYBA ") + text.replace("\n", " ⏎ ")[:110])
 
 
+# Sloučení PR jen se zeleným CI (Brixyy/asistent#633, krok 4). gh je napodobený: výběr PR → odpověď gh pr checks,
+# repo → běhy CI na PR a pravidla větve. Repo o/vypadek znamená výpadek gh (žádná odpověď).
+GH_CHECKS = {
+    "1": (0, '[{"bucket":"pass","name":"testy"}]', ""),
+    "2": (8, '[{"bucket":"pending","name":"testy"},{"bucket":"pass","name":"lint"}]', ""),
+    "3": (1, '[{"bucket":"fail","name":"testy"},{"bucket":"pass","name":"lint"}]', ""),
+    "4": (0, '[{"bucket":"skipping","name":"testy"}]', ""),
+    "5": (1, "", "no checks reported on the 'x' branch\n"),
+    "6": (1, "", "HTTP 502: Bad Gateway (https://api.github.com/graphql)\n"),
+    "7": (1, '[{"bucket":"cancel","name":"testy"}]', ""),
+    "8": (0, '[{"bucket":"pass","name":"testy"},{"bucket":"skipping","name":"nasazeni"}]', ""),
+    "9": (0, "[]", ""),
+    "https://github.com/o/r/pull/1": (0, '[{"bucket":"pass","name":"testy"}]', ""),
+    None: (0, '[{"bucket":"pass","name":"testy"}]', ""),
+}
+gh_volani = []
+
+
+def _gh(argumenty, cwd, repo=None):
+    gh_volani.append((tuple(argumenty), repo))
+    if repo == "o/vypadek":
+        return None
+    if argumenty[:2] == ["pr", "checks"]:
+        return GH_CHECKS[argumenty[2] if argumenty[2] != "--json" else None]
+    if argumenty[:2] == ["pr", "view"]:
+        return 0, "main\n", ""
+    if argumenty[0] == "api" and "/actions/runs" in argumenty[1]:
+        return 0, ("0" if repo == "o/bez-ci" else "12") + "\n", ""
+    if argumenty[0] == "api" and "/rules/branches/main" in argumenty[1]:
+        return (0, '["required_status_checks","deletion"]\n', "") if repo == "o/ruleset" else (
+            1, "", "gh: Upgrade to GitHub Pro or make this repository public to enable this feature. (HTTP 403)\n")
+    raise AssertionError(argumenty)
+
+
+pojistka._gh = _gh
+SLOUCENI_PRIPADY = [
+    ("gh pr merge 1 --squash --delete-branch", "PROJDE"),
+    ("gh pr merge 1 --squash -R o/r", "PROJDE"),
+    ("gh pr merge --squash", "PROJDE"),  # PR aktuální větve
+    ("gh pr merge https://github.com/o/r/pull/1 --squash", "PROJDE"),
+    ("gh pr merge 8 --squash", "PROJDE"),  # pass a skipping
+    ("gh pr merge 5 --squash -R o/bez-ci", "PROJDE"),  # repo bez CI: po místním ověření
+    ("gh pr merge 2 --auto --squash -R o/ruleset", "PROJDE"),  # GitHub kontroly vynucuje, --auto počká sám
+    ("gh pr merge 1 --auto --squash", "PROJDE"),
+    ("gh pr merge --disable-auto 2", "PROJDE"),
+    ("gh pr view 2 --json state", "PROJDE"),
+    ("gh api repos/o/r/pulls/2/merge", "PROJDE"),  # GET: jen zjistí, jestli je sloučené
+    ("gh api -X PUT repos/o/r/pulls/1/merge -f merge_method=squash", "PROJDE"),
+    ("cd ../x && gh pr merge 1 --squash --delete-branch && git pull --rebase", "PROJDE"),
+    ("gh pr merge 2 --squash", "deny"),  # CI běží
+    ("gh pr merge 3 --squash", "deny"),  # CI spadlo
+    ("gh pr merge 7 --squash", "deny"),  # zrušený běh
+    ("gh pr merge 4 --squash", "deny"),  # jen přeskočené (běh z konceptu)
+    ("gh pr merge 9 --squash", "deny"),
+    ("gh pr merge 5 --squash", "deny"),  # žádná kontrola, repo CI má (Brixyy/asistent#604)
+    ("gh pr merge 6 --squash", "deny"),  # chyba GitHubu
+    ("gh pr merge 1 --squash -R o/vypadek", "deny"),  # výpadek gh nesmí sloučení pustit
+    ("gh pr merge 2 --auto --squash", "deny"),  # soukromé repo na Free: --auto by sloučil hned
+    ("gh pr merge 2 --auto --squash -R o/vypadek", "deny"),
+    ("gh pr merge $PR --squash", "deny"),
+    ("gh pr merge 1 --squash -R \"$REPO\"", "deny"),
+    ("gh pr merge 2 -b 'x' -t \"y\" --squash", "deny"),
+    ("git commit -m x && gh pr merge 3 --squash", "deny"),
+    ("bash -c 'gh pr merge 2 --squash'", "deny"),
+    ("echo $(gh pr merge 2 --squash)", "deny"),
+    ("python -c \"import subprocess; subprocess.run(['gh', 'pr', 'merge', '2', '--squash'])\"", "deny"),
+    ("gh api -X PUT repos/o/r/pulls/2/merge -f merge_method=squash", "deny"),
+    ("gh api --method=PUT repos/o/r/pulls/3/merge", "deny"),
+    ("gh api -X PUT repos/$R/pulls/1/merge", "deny"),
+    ("gh pr merge 1 --squash; gh pr merge 3 --squash", "deny"),
+]
+SLOUCENI_MCP = [
+    ("mcp__github__merge_pull_request", {"owner": "o", "repo": "r", "pullNumber": 1, "merge_method": "squash"}, "PROJDE"),
+    ("mcp__plugin_github_github__merge_pull_request", {"owner": "o", "repo": "r", "pullNumber": 2}, "deny"),
+    ("mcp__github__merge_pull_request", {"owner": "o", "repo": "vypadek", "pullNumber": 1}, "deny"),
+]
+
+
 # 1. Rozbor v jednom procesu: všechny případy.
 zacatek = time.time()
 for prikaz, ocekavano in PRIPADY:
@@ -1581,6 +1657,19 @@ for prikaz, ocekavano in PRIPADY:
 for prikaz, cwd, ocekavano in PUSH_PRIPADY:
     skutecne = v_procesu(bash(prikaz, cwd))
     zapis(skutecne == ocekavano, skutecne.ljust(7) + f"[{os.path.basename(cwd)}] " + prikaz.replace(KOREN.replace("\\", "/"), "…"))
+for prikaz, ocekavano in SLOUCENI_PRIPADY:
+    skutecne = v_procesu(bash(prikaz))
+    zapis(skutecne == ocekavano, skutecne.ljust(7) + prikaz)
+for nastroj, vstup, ocekavano in SLOUCENI_MCP:
+    skutecne = v_procesu(mcp(nastroj, vstup))
+    zapis(skutecne == ocekavano, skutecne.ljust(7) + nastroj + " " + json.dumps(vstup))
+for vyber, text in [("2", "běží: testy"), ("3", "spadlo: testy"), ("7", "spadlo: testy"), ("4", "přeskočené"),
+                    ("5", "nenahlásilo žádnou kontrolu"), ("6", "HTTP 502")]:
+    popis = pojistka.riziko_slouceni([{"vyber": vyber, "repo": None, "auto": False}], MIMO) or ""
+    zapis(text in popis and "lint" not in popis, f"hláška pro PR {vyber}: {popis}")
+gh_volani.clear()
+pojistka.riziko_slouceni(pojistka.slouceni_k_overeni("gh pr merge 1 -R o/r --squash"), MIMO)
+zapis(gh_volani == [(("pr", "checks", "1", "--json", "bucket,name"), "o/r")], f"repo z -R jde do gh: {gh_volani}")
 for nastroj, vstup, ocekavano in MCP_PRIPADY:
     skutecne = v_procesu(mcp(nastroj, vstup))
     zapis(skutecne == ocekavano, skutecne.ljust(7) + nastroj + " " + json.dumps(vstup)[:40])
@@ -1667,7 +1756,7 @@ def vykon(prikaz, ssh_zakaz=False):
 ulohy = []  # (popis, funkce, očekávání nebo None = funkce vrací (ok, text))
 # Vzorek bez příkazů room-cli: ve vlastním procesu se ptají skutečného Cloudroomu (v CI chybí, výsledek by závisel
 # na prostředí); v jednom procesu výše běží všechny s náhradou room-cli.
-for prikaz, ocekavano in [p for p in PRIPADY if "room-cli" not in p[0]][::15] + [p for p in PRIPADY if len(p[0]) > 1_000]:
+for prikaz, ocekavano in [p for p in PRIPADY if "room-cli" not in p[0] and "merge" not in p[0]][::15] + [p for p in PRIPADY if len(p[0]) > 1_000]:
     ulohy.append(("hook: " + prikaz[:60], lambda p=prikaz: hook(bash(p)), ocekavano))
 for prikaz, cwd, ocekavano in PUSH_PRIPADY[:3] + PUSH_PRIPADY[-6:]:
     ulohy.append((f"hook [{os.path.basename(cwd)}]: " + prikaz[-40:], lambda p=prikaz, c=cwd: hook(bash(p, c)), ocekavano))
@@ -1683,10 +1772,23 @@ ulohy.append(("hook: výjimka ze složky příkazu (proces jinde)",
 ulohy.append(("hook: bez výjimky ve složce příkazu (proces ve složce s výjimkou)",
               lambda: hook(bash(f"{SSH} vps '{API} /ai/usage'", KOREN), slozka=MIMO), "deny"))
 ulohy.append(("codex: push z main bez cíle", lambda: hook({"tool_input": {"command": "git push"}, "cwd": MAIN}, "--exit-code"), "deny"))
+
+
+def slouceni_bez_gh():
+    """Celá cesta hooku bez programu gh (výpadek): sloučení se zastaví s hláškou o čekání na CI (Brixyy/asistent#633)."""
+    v = subprocess.run([sys.executable, "-I", HOOK], input=json.dumps(bash("gh pr merge 12 --squash")), capture_output=True,
+                       text=True, encoding="utf-8", env=dict(PROSTREDI, PATH=tempfile.mkdtemp()), cwd=MIMO)
+    duvod = json.loads(v.stdout or "{}").get("hookSpecificOutput", {}).get("permissionDecisionReason", v.stderr)
+    return '"deny"' in v.stdout and "nejde ověřit" in duvod and "zeleném CI" in duvod, duvod
+
+
+ulohy.append(("hook: sloučení PR bez programu gh", slouceni_bez_gh, None))
 VERCEL = "npx vercel --prod"
 SUPA = "supabase db push"
 for nazev, obsah, prikazy, ocekavano, stari in [
     ("jednorázové: jen jednou", "ano", [PUSH, PUSH], ["PROJDE", "deny"], 0),
+    # Sloučení bez ověřeného CI (mimo repo gh stav nezjistí) pustí jen souhlas uživatele (Brixyy/asistent#633).
+    ("jednorázové: sloučení bez CI", "ano", ["gh pr merge 12 --squash"] * 2, ["PROJDE", "deny"], 0),
     ("dávka: všechny kroky, opakovaně", "krok: vercel --prod\nkrok: supabase db push\n", [VERCEL, SUPA, SUPA, VERCEL], ["PROJDE"] * 4, 0),
     ("dávka: jiný krok zastaví", "krok: supabase db push\n", [PUSH, SUPA], ["deny", "PROJDE"], 0),
     ("dávka: po 15 minutách neplatí", "krok: supabase db push\n", [SUPA], ["deny"], 16 * 60),

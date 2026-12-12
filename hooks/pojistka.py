@@ -16,6 +16,7 @@ nastavení cloudu a pluginů a archivace cizího vlákna. Bez potvrzení projde 
 (když je nejde rozlišit, i ostatní: je vratná), smazání proběhlého jednorázového Loopu (poslední běh uspěl,
 nebo místní mrtvý budík: přeskočený kvůli archivovanému cílovému vláknu aspoň před hodinou, #199)
 a `room-cli secret request`.
+Sloučení PR (gh pr merge, gh api …/merge, MCP merge_pull_request) pustí jen se zeleným CI (riziko_slouceni).
 Otevírání a vypisování souborů .env se blokuje vždy, bez možnosti potvrzení.
 Načíst je do procesu (source, --env-file) se smí; tajemství od uživatele přes `room-cli secret request`, záložně skriptem scripts/env_nastav.py.
 U produkce platí „čtení projde, ostatní chce souhlas“ (uživatel 1. 12. 2026, Brixyy/agent-kit#123, #124, #125):
@@ -34,6 +35,7 @@ import re
 import subprocess
 import sys
 import time
+import urllib.parse
 
 # Společný modul háčků (hooks/spolecne.py; install.py ho kopíruje vedle pojistky do ~/.agents/hooks).
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -689,7 +691,8 @@ MISTNI_MCP = re.compile(r"^ccd_")
 
 
 # Zápis souborů přes MCP GitHubu (i GitLabu) do hlavní větve obchází PR (audit Brixyy/agent-kit#275, nález 3).
-# Bez větve jde zápis do výchozí větve. Sloučení PR (merge_pull_request) je trvale povolené jako gh pr merge.
+# Bez větve jde zápis do výchozí větve. Sloučení PR (merge_pull_request) je trvale povolené jako gh pr merge,
+# po zeleném CI (riziko_slouceni).
 MCP_ZAPIS_SOUBORU = {"push_files", "create_or_update_file", "delete_file"}
 
 
@@ -1926,6 +1929,155 @@ def riziko_pushe(pushe, cwd):
                 return f"push do {cil} (nastavený cíl pushe aktuální větve)"
     return None
 
+# Sloučení PR jen se zeleným CI (Brixyy/asistent#633, krok 4): 12 ze 140 PR asistenta se sloučilo bez zeleného CI
+# (Brixyy/asistent#604 ve stejné sekundě, kdy CI startovalo; #551 po červeném). Ochranu větve tarif Free v soukromých
+# repech neumí, proto gh pr merge (i gh api …/pulls/N/merge a MCP merge_pull_request) pustí pojistka, jen když
+# gh pr checks vrací aspoň jednu kontrolu pass a žádnou jinou než pass nebo skipping (samé skipping je běh z konceptu,
+# global/podrobnosti/riziko-a-slouceni.md, Sloučení PR, bod 2). Repo bez CI (nikdy neběželo CI na PR) projde: tam se
+# slučuje po místním ověření. --auto projde bez dotazu na CI jen tam, kde GitHub kontroly vynucuje (pravidlo
+# required_status_checks cílové větve); v soukromém repu na Free by --auto sloučil hned. Výpadek gh je zákaz.
+GH_MERGE_HODNOTA = {"-R", "--repo", "-b", "--body", "-F", "--body-file", "-t", "--subject", "-A", "--author-email",
+                    "--match-head-commit", "--hostname"}
+CESTA_SLOUCENI = re.compile(r"^repos/(\S+)/pulls/([^/\s]+)/merge$", re.I)
+ADRESA_PR = re.compile(r"^https?://[^/]+/([^/\s]+/[^/\s]+)/pull/(\d+)", re.I)
+CAS_HOOKU_S = 9  # celý hook má limit 10 s (hooks/hooks.json); dotazy na GitHub ho nesmí přetáhnout
+CAS_GH_S = 4  # jeden dotaz gh
+ZACATEK = time.monotonic()
+
+
+def _gh_slouceni(slova):
+    """Sloučení PR v příkazu gh (slova za programem): {"vyber", "repo", "auto"}, {"popis"} pro tvar, který nejde
+    ověřit, nebo None (jiný příkaz než sloučení)."""
+    pozice, repo, i = [], None, 0
+    while i < len(slova):
+        s, prom = slova[i]
+        nazev, rovna, za = s.partition("=")
+        if nazev in ("-R", "--repo"):
+            repo = (za, prom) if rovna else (slova[i + 1] if i + 1 < len(slova) else ("", False))
+        if s.startswith("-"):
+            i += 2 if (s in GH_HODNOTA or len(pozice) > 1 and s in GH_MERGE_HODNOTA) else 1
+            continue
+        pozice.append((s.lower(), prom, i))
+        i += 1
+    if not pozice:
+        return None
+    if pozice[0][0] == "api":
+        metoda, _, pole, vstup, cesta, cesta_prom = _gh_api_prikaz(slova[pozice[0][2] + 1:])
+        cesta = re.sub(r"^https?://[^/]+/|^/|\?.*$|/+$", "", cesta or "")
+        m = CESTA_SLOUCENI.match(cesta)
+        if not m or (metoda or ("POST" if pole or vstup else "GET")).upper() in ("GET", "HEAD"):
+            return None
+        if cesta_prom or "$" in cesta or m.group(1).count("/") != 1:
+            return {"popis": "sloučení PR přes GitHub API s repem nebo číslem v proměnné (nejde ověřit CI)"}
+        repo_api = None if m.group(1).lower() == "{owner}/{repo}" else m.group(1)
+        return {"vyber": m.group(2), "repo": repo_api, "auto": False}
+    if pozice[0][0] != "pr" or len(pozice) < 2 or pozice[1][0] != "merge":
+        return None
+    nazvy = {s.split("=")[0] for s, _ in slova}
+    if "--disable-auto" in nazvy:
+        return None
+    vyber = slova[pozice[2][2]] if len(pozice) > 2 else (None, False)  # větev nebo adresa bez změny velikosti písmen
+    if vyber[1] or repo and repo[1]:
+        return {"popis": "sloučení PR s číslem nebo repem v proměnné (nejde ověřit CI)"}
+    return {"vyber": vyber[0], "repo": repo[0] if repo else None, "auto": "--auto" in nazvy}
+
+
+def slouceni_k_overeni(prikaz, ps=False, _hloubka=0):
+    """Sloučení PR v příkazu (i v sh -c, $( ) a v kódu interpretu); ověří je riziko_slouceni."""
+    if not re.search(r"merge", prikaz, re.I):
+        return []
+    vysledek = []
+    for p in prikazy(prikaz, ps):
+        if p.slova and "gh" in _jmena(p.slova[0][0]):
+            s = _gh_slouceni(p.argumenty)
+            if s:
+                vysledek.append(s)
+    if _hloubka < 2:
+        for kod in prikazy_v_kodu(prikaz):
+            vysledek += slouceni_k_overeni(kod, False, _hloubka + 1)
+    return vysledek
+
+
+def _gh(argumenty, cwd, repo=None):
+    """(kód, stdout, stderr) příkazu gh, nebo None: gh chybí nebo nestihl (strop CAS_GH_S a zbytek limitu hooku)."""
+    cas = min(CAS_GH_S, ZACATEK + CAS_HOOKU_S - time.monotonic())
+    if cas <= 0.2:
+        return None
+    prostredi = dict(os.environ, GH_PROMPT_DISABLED="1", NO_COLOR="1", GH_PAGER="")
+    if repo:
+        prostredi["GH_REPO"] = repo
+    try:
+        proces = subprocess.Popen(["gh", *argumenty], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, cwd=cwd if cwd and os.path.isdir(cwd) else None,
+                                  env=prostredi, start_new_session=(os.name != "nt"))
+    except (OSError, ValueError):
+        return None
+    try:
+        vystup, chyba = proces.communicate(timeout=cas)
+    except subprocess.TimeoutExpired:
+        zabij_strom(proces)
+        return None
+    return proces.returncode, vystup.decode("utf-8", "replace"), chyba.decode("utf-8", "replace")
+
+
+def _vynucene_kontroly(vyber, cwd, repo):
+    """True, když cílová větev PR má pravidlo povinných kontrol (--auto pak na CI počká sám)."""
+    v = _gh(["pr", "view", *([vyber] if vyber else []), "--json", "baseRefName", "--jq", ".baseRefName"], cwd, repo)
+    zaklad = v[1].strip() if v and v[0] == 0 else ""
+    if not zaklad:
+        return False
+    v = _gh(["api", "repos/{owner}/{repo}/rules/branches/" + urllib.parse.quote(zaklad, safe=""),
+             "--jq", "[.[].type]"], cwd, repo)
+    return bool(v and v[0] == 0 and "required_status_checks" in v[1])
+
+
+def riziko_slouceni(slouceni, cwd):
+    """Popis, proč sloučení PR čeká (CI nedoběhlo, spadlo, nejde ověřit), nebo None."""
+    for s in slouceni:
+        if s.get("popis"):
+            return s["popis"]
+        vyber, repo = s.get("vyber"), s.get("repo")
+        m = ADRESA_PR.match(vyber or "")
+        if m and not repo:
+            repo = m.group(1)
+        if s.get("auto") and _vynucene_kontroly(vyber, cwd, repo):
+            continue
+        nazev = f"PR {vyber}" if vyber else "PR aktuální větve"
+        v = _gh(["pr", "checks", *([vyber] if vyber else []), "--json", "bucket,name"], cwd, repo)
+        if v is None:
+            return f"{nazev}: stav CI nejde ověřit (gh chybí nebo nestihl odpovědět)"
+        kod, vystup, chyba = v
+        try:
+            kontroly = json.loads(vystup) if vystup.strip() else None
+        except ValueError:
+            kontroly = None
+        if not isinstance(kontroly, list) or not kontroly:
+            if not re.search(r"no checks reported", chyba, re.I) and kontroly != []:
+                radek = (chyba.strip().splitlines() or [f"kód {kod}"])[0][:200]
+                return f"{nazev}: stav CI nejde ověřit (gh pr checks: {radek})"
+            # Bez kontrol: repo, kde CI na PR nikdy neběželo, je repo bez CI (slučuje se po místním ověření).
+            b = _gh(["api", "repos/{owner}/{repo}/actions/runs?event=pull_request&per_page=1", "--jq", ".total_count"],
+                    cwd, repo)
+            if b is None or b[0] != 0 or not b[1].strip().isdigit():
+                return f"{nazev}: CI zatím nenahlásilo žádnou kontrolu a nejde ověřit, jestli repo CI má"
+            if int(b[1]) == 0:
+                continue
+            return f"{nazev}: CI zatím nenahlásilo žádnou kontrolu (běh ještě nezačal)"
+        skupiny = {}
+        for k in kontroly:
+            b = str(k.get("bucket", "")) if isinstance(k, dict) else ""
+            skupiny.setdefault(b, []).append(str(k.get("name", "?")) if isinstance(k, dict) else "?")
+        spadlo = skupiny.get("fail", []) + skupiny.get("cancel", [])
+        ceka = skupiny.get("pending", []) + [n for b, j in skupiny.items()
+                                             if b not in ("pass", "skipping", "fail", "cancel", "pending") for n in j]
+        if spadlo or ceka:
+            casti = ([f"spadlo: {', '.join(spadlo)}"] if spadlo else []) + ([f"běží: {', '.join(ceka)}"] if ceka else [])
+            return f"{nazev} nemá zelené CI ({'; '.join(casti)})"
+        if not skupiny.get("pass"):
+            return f"{nazev}: všechny kontroly jsou přeskočené (běh z konceptu; běh po gh pr ready ještě nezačal)"
+    return None
+
+
 # Každý soubor .env* kromě šablon (.env.example, .env.sample, .env.template) — i zálohy a .env.staging.
 ENV_SOUBOR = r"\.env(?!\.(example|sample|template)\b)[\w.-]*"
 ENV_CTENI = re.compile(
@@ -2326,7 +2478,7 @@ def rozbor_prikazu(prikaz, ps=False, cwd=None, _hloubka=0):
 
 
 def rozbor_v_podprocesu(prikaz, ps=False, cwd=None):
-    """Rozbor s časovým limitem. Vrátí (popis, pushe k ověření). Nestihnutý nebo selhaný rozbor je zákaz:
+    """Rozbor s časovým limitem. Vrátí (popis, pushe a sloučení PR k ověření). Nestihnutý nebo selhaný rozbor je zákaz:
     s .env v textu bez možnosti potvrzení."""
     # Bajty, ne text: textový režim by převedl konce řádků (\r) a podproces by viděl jiný příkaz než shell.
     duvod = f"příkaz, který pojistka nestihla rozebrat ({len(prikaz)} znaků); příkaz zjednoduš, dlouhý text zapiš do souboru nástrojem Write"
@@ -2337,17 +2489,17 @@ def rozbor_v_podprocesu(prikaz, ps=False, cwd=None):
                                   timeout=CAS_ROZBORU_S, cwd=cwd if cwd and os.path.isdir(cwd) else None)
         if vysledek.returncode == 0:
             data = json.loads(vysledek.stdout)
-            if not isinstance(data["pushe"], list):
+            if not isinstance(data["pushe"], list) or not isinstance(data["slouceni"], list):
                 raise TypeError
-            return data["vysledek"], data["pushe"]
+            return data["vysledek"], data["pushe"], data["slouceni"]
         duvod = "příkaz, jehož rozbor selhal (chyba pojistky)"
     except OSError:
         duvod = "příkaz, který pojistka nemohla rozebrat (nejde spustit podproces rozboru)"
     except (subprocess.TimeoutExpired, ValueError, KeyError, TypeError):
         pass
     if re.search(ENV_SOUBOR, prikaz, re.I):
-        return ENV, []
-    return duvod, []
+        return ENV, [], []
+    return duvod, [], []
 
 
 ENV_SHELL = ("Pojistka: vypisování souborů .env je zakázané. Hodnoty smíš jen načíst do procesu "
@@ -2356,7 +2508,7 @@ ENV_SHELL = ("Pojistka: vypisování souborů .env je zakázané. Hodnoty smíš
 
 def riziko_nastroje(data, v_podprocesu=True):
     """Posoudí volání nástroje. Vrátí (None, None), ("deny", důvod) pro zákaz bez možnosti potvrzení,
-    nebo ("potvrzeni", popis) pro akci, která chce souhlas uživatele. Testy volají v_podprocesu=False."""
+    ("potvrzeni", popis) pro akci, která chce souhlas uživatele, nebo ("ci", popis) pro sloučení PR bez zeleného CI. Testy volají v_podprocesu=False."""
     vstup = data.get("tool_input") or {}
     if not isinstance(vstup, dict):
         vstup = {}
@@ -2397,19 +2549,32 @@ def riziko_nastroje(data, v_podprocesu=True):
         ps = nastroj == "PowerShell"
         cwd = data.get("cwd") if isinstance(data.get("cwd"), str) and data.get("cwd") else os.getcwd()
         if v_podprocesu:
-            popis, pushe = rozbor_v_podprocesu(prikaz, ps, cwd)
+            popis, pushe, slouceni = rozbor_v_podprocesu(prikaz, ps, cwd)
         else:
-            popis, pushe = rozbor_prikazu(prikaz, ps, cwd), pushe_k_overeni(prikaz)
+            popis, pushe, slouceni = rozbor_prikazu(prikaz, ps, cwd), pushe_k_overeni(prikaz), slouceni_k_overeni(prikaz, ps)
         if popis == ENV:
             return "deny", ENV_SHELL
         # Push do main/master chce potvrzení v každém repu, i v agent-kitu a šabloně (Brixyy/agent-kit#95).
         # Push bez cílové větve jde do aktuální větve: tu zjistí git ve složce příkazu (Brixyy/agent-kit#123).
         popis = popis or riziko_pushe(pushe, cwd)
-        return ("potvrzeni", popis) if popis else (None, None)
+        if popis:
+            return "potvrzeni", popis
+        popis = riziko_slouceni(slouceni, cwd)
+        return ("ci", popis) if popis else (None, None)
 
     if nastroj.startswith("mcp__"):
         popis = mcp_riziko(nastroj, vstup)
-        return ("potvrzeni", popis) if popis else (None, None)
+        if popis:
+            return "potvrzeni", popis
+        casti = nastroj.lower().replace("-", "_").split("__", 2)
+        if len(casti) == 3 and "github" in casti[1] and casti[2] == "merge_pull_request":
+            vlastnik, repo, cislo = vstup.get("owner"), vstup.get("repo"), vstup.get("pullNumber", vstup.get("pull_number"))
+            if not (isinstance(vlastnik, str) and isinstance(repo, str) and str(cislo or "").isdigit()):
+                return "ci", "sloučení PR přes MCP bez vlastníka, repa nebo čísla PR (nejde ověřit CI)"
+            cwd = data.get("cwd") if isinstance(data.get("cwd"), str) and data.get("cwd") else os.getcwd()
+            popis = riziko_slouceni([{"vyber": str(cislo), "repo": f"{vlastnik}/{repo}", "auto": False}], cwd)
+            return ("ci", popis) if popis else (None, None)
+        return None, None
     return None, None
 
 
@@ -2419,7 +2584,8 @@ def main():
     if "--rozbor" in sys.argv:
         prikaz = sys.stdin.buffer.read().decode("utf-8", "surrogatepass")
         cwd = next((a[6:] for a in sys.argv if a.startswith("--cwd=")), None)
-        print(json.dumps({"vysledek": rozbor_prikazu(prikaz, "--ps" in sys.argv, cwd), "pushe": pushe_k_overeni(prikaz)}))
+        print(json.dumps({"vysledek": rozbor_prikazu(prikaz, "--ps" in sys.argv, cwd), "pushe": pushe_k_overeni(prikaz),
+                          "slouceni": slouceni_k_overeni(prikaz, "--ps" in sys.argv)}))
         sys.exit(0)
     # Pojistka při vlastní chybě zakazuje (audit Brixyy/agent-kit#275, krok 5): exit(0) při neplatném vstupu
     # akci pustil vždy, pád s kódem 1 tam, kde neplatí „onFailure: block“ (Codex, ~/.agents). V Claude Code
@@ -2457,6 +2623,13 @@ def posud(data):
         sys.exit(0)
     if davka is None and potvrzeno(data.get("tool_use_id", "")):
         sys.exit(0)
+    if druh == "ci":
+        vystup("deny", (
+            f"Pojistka: {popis}. PR se slučuje až po zeleném CI (global/podrobnosti/riziko-a-slouceni.md, Sloučení PR). "
+            f"Počkej na doběhnutí: najdi běh (gh run list --commit <sha> --event pull_request) a sleduj ho "
+            f"`gh run watch <id> --exit-status -i 60`, nebo nastav room-cli wake; pak slučuj znovu. Spadlou kontrolu "
+            f"oprav v PR. Sloučit bez zeleného CI smíš jen po výslovném souhlasu uživatele (potvrzení {POTVRZENI})."
+        ))
     vystup("deny", (
         f"Pojistka: {popis}. Tohle je nevratná nebo produkční akce. Nejdřív se zeptej uživatele v chatu "
         f"a řekni mu přesně, co se stane. Teprve po jeho výslovném souhlasu vytvoř soubor {POTVRZENI} "
