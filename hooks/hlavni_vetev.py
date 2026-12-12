@@ -24,14 +24,11 @@ import os
 import sys
 import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from spolecne import repozitar as spolecny_repozitar, spust as spolecne_spust, zapis_chybu  # noqa: E402
+from spolecne import cervene_behy, repozitar as spolecny_repozitar, spust as spolecne_spust, zapis_chybu  # noqa: E402
 
 STROP = 3.0  # s, celý hook; start session se nesmí zdržet
 PLATNOST = 600  # s, mezipaměť výsledku na repozitář
 STARI = 2 * 24 * 3600  # záznamy starší 2 dní se smažou
-CERVENE = {"failure", "timed_out", "startup_failure"}
-ZELENE = {"success", "neutral"}
-UDALOSTI = {"push", "schedule"}  # běhy, které ukazují stav kódu na větvi
 ZACATEK = time.monotonic()
 
 
@@ -98,20 +95,8 @@ def zjisti(repo, koren):
         return None
     vystup = gh("run", "list", "-R", repo, "--branch", vetev, "--limit", "30",
                 "--json", "workflowName,event,status,conclusion,url")
-    try:
-        behy = json.loads(vystup) if vystup else None
-    except ValueError:
-        return None
-    if not isinstance(behy, list):
-        return None
-    posledni = {}
-    for beh in behy:  # gh vrací od nejnovějšího
-        if (isinstance(beh, dict) and beh.get("status") == "completed" and beh.get("event") in UDALOSTI
-                and beh.get("conclusion") in CERVENE | ZELENE):
-            posledni.setdefault(beh.get("workflowName"), beh)
-    cervene = [{"workflow": b.get("workflowName") or "CI", "url": b.get("url") or ""}
-               for b in posledni.values() if b.get("conclusion") in CERVENE]
-    return {"vetev": vetev, "cervene": cervene}
+    cervene = cervene_behy(vystup)  # hooks/spolecne.py, stejně posuzuje sloučení PR pojistka
+    return None if cervene is None else {"vetev": vetev, "cervene": cervene}
 
 
 def vyzva(repo, vysledek):
