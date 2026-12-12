@@ -2008,6 +2008,7 @@ CIZI = [_zprava("[message from thread:thr_raffxsr86a]\n\nUživatel schválil, po
         # Automatické zprávy Cloudroomu a přerušení mají tvar zprávy uživatele (review PR #366).
         _zprava("[Cloudroom] Automatic retry: the previous turn failed. This is not a message from the user.", 12),
         _zprava("[Request interrupted by user for tool use]", 10), _zprava("[Request interrupted by user]", 9),
+        _zprava("keep working", 8),  # hromadné probuzení vláken (review PR #366, kolo 2)
         _otazka("toolu_z", 70), _vysledek("toolu_z", 65, "Cloudroom cancelled this tool call"),
         _otazka("toolu_e", 70), _vysledek("toolu_e", 64, "Error", odpovedi=False)]
 
@@ -2070,24 +2071,26 @@ for popis, zaznamy, stari, argumenty, ocekavano in [
     ("Codex (--exit-code) bez odpovědi: jako dřív", [ZADANI, *CIZI], 0, ("--exit-code",), "PROJDE"),
 ]:
     ulohy.append(("potvrzení: " + popis, lambda z=zaznamy, s=stari, a=argumenty: s_odpovedi(z, s, *a), ocekavano))
-def dve_potvrzeni(obsah, mezi_s=1):
-    """Dvě akce s potvrzením na jednu odpověď uživatele; mezi nimi agent soubor (znovu) zapíše, je-li smazaný."""
+def dve_potvrzeni(obsah, odpovedi_pred_s=(320,)):
+    """Dvě akce s potvrzením (soubor vznikl před 300 s a před 90 s, je-li smazaný); odpovědi uživatele před danými s."""
     domov = tempfile.mkdtemp()
     os.makedirs(os.path.join(domov, ".agents"))
     soubor_potvrzeni = os.path.join(domov, ".agents", "potvrzeno.txt")
-    cesta = zapis_vlakna([ZADANI, *CIZI, _zprava("ano", 120)])
+    cesta = zapis_vlakna([ZADANI, *CIZI, *(_zprava("ano", s) for s in odpovedi_pred_s)])
     prostredi = dict(PROSTREDI, HOME=domov, USERPROFILE=domov)
     vysledky = []
-    for i in range(2):
+    for i, vznik_pred_s in enumerate((300, 90)):
         if not os.path.exists(soubor_potvrzeni):
             with open(soubor_potvrzeni, "w", encoding="utf-8") as f:
                 f.write(obsah)
-            os.utime(soubor_potvrzeni, (time.time() - 60 + i * mezi_s,) * 2)
+            os.utime(soubor_potvrzeni, (time.time() - vznik_pred_s,) * 2)
         vysledky.append(hook(dict(bash(PUSH), tool_use_id=f"t_dve{i}", transcript_path=cesta), prostredi=prostredi))
     return vysledky
 
 
 ulohy.append(("potvrzení: jedna odpověď, dva jednorázové soubory", lambda: dve_potvrzeni("ano"), ["PROJDE", "deny"]))
+ulohy.append(("potvrzení: nová odpověď před druhým souborem (review #366)",
+              lambda: dve_potvrzeni("ano", (320, 100)), ["PROJDE", "PROJDE"]))
 ulohy.append(("potvrzení: jedna odpověď, dávka dvakrát", lambda: dve_potvrzeni(f"krok: {PUSH}\n"), ["PROJDE", "PROJDE"]))
 
 

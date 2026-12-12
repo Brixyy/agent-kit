@@ -2685,12 +2685,13 @@ def navod_souboru(vstup):
 # Claude Code (transcript_path) je zpráva uživatele nebo jeho odpověď na klikací otázku (AskUserQuestion) nejvýš
 # 15 minut před vytvořením souboru a soubor vznikl až po ní. Nepočítá se první zpráva vlákna (zadání od rodiče nebo
 # Loopu), zpráva začínající „[…]“ (jiná vlákna, probuzení, Director, oznámení a automatické zprávy Cloudroomu,
-# přerušení; review PR #366) ani zrušená otázka. Jedna odpověď odemkne jen jeden soubor potvrzení: čas použité
-# odpovědi si pojistka zapíše (POTVRZENI.odpoved) a další soubor chce novější odpověď. Bez zápisu vlákna
+# přerušení; review PR #366), hromadné probuzení „keep working“ ani zrušená otázka. Jedna odpověď odemkne jen
+# jeden soubor potvrzení: čas použité odpovědi si pojistka zapíše (~/.agents/stav, mimo dosah úklidu
+# potvrzeno.txt*) a další soubor chce novější odpověď. Bez zápisu vlákna
 # (Codex a jiní agenti s --exit-code, chybějící soubor) platí potvrzení jako dřív.
 CTENI_ZAPISU = 4 * 1024 * 1024  # z dlouhého zápisu vlákna stačí konec; odpověď je nejvýš 15 minut stará
-CIZI_ZPRAVA = re.compile(r"\s*(\[[^\]\n]{1,200}\]|<|This session is being continued)", re.I)
-POUZITA_ODPOVED = POTVRZENI + ".odpoved"
+CIZI_ZPRAVA = re.compile(r"\s*(\[[^\]\n]{1,200}\]|<|This session is being continued|keep working\s*$)", re.I)
+POUZITA_ODPOVED = os.path.join(os.path.expanduser("~"), ".agents", "stav", "potvrzeni_odpoved.json")
 ZRUSENA_OTAZKA = "Cloudroom cancelled this tool call"
 ODPOVED_PRED_S = 2  # rezerva mezi časem v zápisu a časem souboru
 
@@ -2753,6 +2754,8 @@ def potvrzeni_bez_odpovedi(cesta_zapisu):
     try:
         vznik = os.path.getmtime(POTVRZENI)
         casy = odpovedi_uzivatele(cesta_zapisu)
+    except FileNotFoundError:  # souběžná kontrola téhož volání potvrzení právě spotřebovala; rozhodne potvrzeno()
+        return None
     except OSError as chyba:
         return f"Pojistka: zápis vlákna nejde přečíst ({chyba}), potvrzení nejde ověřit. {OPRAVA}"
     if casy is None:
@@ -2768,6 +2771,7 @@ def potvrzeni_bez_odpovedi(cesta_zapisu):
     stara = pouzita.get("odpoved", 0) if pouzita.get("soubor") != vznik else 0
     platne = [c for c in casy if vznik - PLATNOST_S <= c <= vznik + ODPOVED_PRED_S and c > stara]
     if platne:
+        os.makedirs(os.path.dirname(POUZITA_ODPOVED), exist_ok=True)
         with open(POUZITA_ODPOVED, "w", encoding="utf-8") as f:
             json.dump({"odpoved": max(platne), "soubor": vznik}, f)
         return None
