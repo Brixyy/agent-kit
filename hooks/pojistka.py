@@ -1639,7 +1639,27 @@ def _cizi_vlakno(id_vlakna):
     if id_vlakna == os.environ.get("ROOM_THREAD_ID"):
         return False
     deti = _deti_vlakna()
-    return deti is not None and id_vlakna not in deti
+    return deti is not None and id_vlakna not in deti and not _predchudce_z_rutiny(id_vlakna)
+
+
+def _predchudce_z_rutiny(id_vlakna):
+    """True, jen když vlákno založil dřívější běh opakované rutiny, jejíž poslední běh je toto vlákno: koordinátor
+    dne archivuje včerejšího koordinátora (skill koordinator, Převzetí; Brixyy/asistent, 12. 12. 2026).
+    Tvar z živého room-cli loop list a loop runs (auto_hijpr_bwvro, 12. 12. 2026); co nesedí nebo chybí, je False."""
+    vlastni, projekt = os.environ.get("ROOM_THREAD_ID"), os.environ.get("ROOM_PROJECT_ID")
+    loopy = vlastni and projekt and _room_cli_json(["loop", "list", "--project", projekt])
+    if not isinstance(loopy, list):
+        return False
+    for loop in loopy:
+        if not (isinstance(loop, dict) and loop.get("lastRunThreadId") == vlastni and isinstance(loop.get("id"), str)
+                and isinstance(loop.get("trigger"), dict) and loop["trigger"].get("triggerType") != "once"):
+            continue
+        behy = _room_cli_json(["loop", "runs", loop["id"], "--project", projekt, "--limit", "3"])
+        behy = behy.get("runs") if isinstance(behy, dict) else None
+        vlakna = [b.get("threadId") for b in behy if isinstance(b, dict)] if isinstance(behy, list) else []
+        if vlastni in vlakna and id_vlakna in vlakna[vlakna.index(vlastni) + 1:]:
+            return True
+    return False
 
 
 def _budik_vlastniho_vlakna(id_loopu, projekt):
@@ -1730,7 +1750,8 @@ def room_riziko(text):
         if p[:2] == ["thread", "archive"]:
             # I při --self se kontrolují všechna výslovně uvedená ID; proměnnou nejde rozlišit, ta projde.
             if any(_cizi_vlakno(s) for s, prom in pozice[2:] if not prom):
-                return "archivace cizího vlákna (room-cli thread archive; --self a vlastní děti projdou)"
+                return ("archivace cizího vlákna (room-cli thread archive; --self, vlastní děti a předchůdce"
+                        " z téže rutiny projdou)")
     return None
 
 

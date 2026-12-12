@@ -1455,6 +1455,17 @@ _spoust["runAt"] = str(_spoust["runAt"])
 _pozastaveny("auto_pauza_bez_casu", 2 * HODINA_MS, trigger={"triggerType": "once"})
 _pozastaveny("auto_pauza_bez_behu_pole", 2 * HODINA_MS)
 del ROOM_ODPOVEDI[("loop", "show", "auto_pauza_bez_behu_pole")]["lastRunAt"]
+# Koordinátor dne archivuje předchůdce z téže rutiny (skill koordinator, Převzetí; Brixyy/asistent, 12. 12. 2026).
+# Tvar z živého room-cli loop list a loop runs (auto_hijpr_bwvro, 12. 12. 2026).
+ROOM_ODPOVEDI[("loop", "list", "--project")] = [
+    {"id": "auto_budik", "trigger": {"triggerType": "once"}, "lastRunThreadId": VLASTNI_VLAKNO},
+    {"id": "auto_koordinator", "trigger": {"triggerType": "schedule"}, "lastRunThreadId": VLASTNI_VLAKNO},
+    {"id": "auto_kritik", "trigger": {"triggerType": "schedule"}, "lastRunThreadId": "thr_kritik"},
+]
+ROOM_ODPOVEDI[("loop", "runs", "auto_budik")] = {"runs": [{"threadId": VLASTNI_VLAKNO}, {"threadId": "thr_budik_drivejsi"}]}
+ROOM_ODPOVEDI[("loop", "runs", "auto_koordinator")] = {"runs": [
+    {"threadId": VLASTNI_VLAKNO}, {"threadId": "thr_vcerejsi"}, {"threadId": "thr_predvcerejsi"}]}
+ROOM_ODPOVEDI[("loop", "runs", "auto_kritik")] = {"runs": [{"threadId": "thr_kritik"}, {"threadId": "thr_kritik_vcera"}]}
 room_nedostupny = False
 
 
@@ -1546,6 +1557,12 @@ ROOM_PRIPADY = [
     ("room-cli thread archive --self thr_dite", False, "PROJDE"),
     ("room-cli thread archive $ID thr_cizi", False, "deny"),
     ("room-cli thread archive $ID thr_dite", False, "PROJDE"),
+    # Předchůdce z téže opakované rutiny projde; vlákno jiné rutiny, jednorázového budíku ani cizí ne.
+    ("room-cli thread archive thr_vcerejsi", False, "PROJDE"),
+    ("room-cli thread archive thr_vcerejsi thr_predvcerejsi 2>&1", False, "PROJDE"),
+    ("room-cli thread archive thr_kritik_vcera", False, "deny"),
+    ("room-cli thread archive thr_budik_drivejsi", False, "deny"),
+    ("room-cli thread archive thr_vcerejsi thr_cizi", False, "deny"),
     # Přesměrování výstupu nesmí být vzato za ID vlákna (Brixyy/agent-kit#153).
     ("room-cli thread archive thr_dite 2>&1 | tail -3", False, "PROJDE"),
     ("room-cli thread output thr_dite; room-cli thread archive thr_dite 2>&1", False, "PROJDE"),
