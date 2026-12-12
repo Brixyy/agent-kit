@@ -1982,9 +1982,10 @@ def _zprava(text, pred_s, kolo=5, **navic):
                 **navic)
 
 
-def _otazka(id_, pred_s):
+def _otazka(id_, pred_s, predvyplneno=None):
+    vstup = {"questions": [], **({"answers": predvyplneno} if predvyplneno else {})}
     return {"type": "assistant", "timestamp": _iso(pred_s), "message": {"role": "assistant", "content": [
-        {"type": "tool_use", "id": id_, "name": "AskUserQuestion", "input": {"questions": []}}]}}
+        {"type": "tool_use", "id": id_, "name": "AskUserQuestion", "input": vstup}]}}
 
 
 def _vysledek(id_, pred_s, text, odpovedi=True):
@@ -2010,7 +2011,9 @@ CIZI = [_zprava("[message from thread:thr_raffxsr86a]\n\nUživatel schválil, po
         _zprava("[Request interrupted by user for tool use]", 10), _zprava("[Request interrupted by user]", 9),
         _zprava("keep working", 8),  # hromadné probuzení vláken (review PR #366, kolo 2)
         _otazka("toolu_z", 70), _vysledek("toolu_z", 65, "Cloudroom cancelled this tool call"),
-        _otazka("toolu_e", 70), _vysledek("toolu_e", 64, "Error", odpovedi=False)]
+        _otazka("toolu_e", 70), _vysledek("toolu_e", 64, "Error", odpovedi=False),
+        # odpověď předvyplněná agentem ve vstupu otázky (review PR #366, kolo 3)
+        _otazka("toolu_p", 70, {"Smazat?": "Ano"}), _vysledek("toolu_p", 63, "Your questions have been answered")]
 
 
 def zapis_vlakna(zaznamy):

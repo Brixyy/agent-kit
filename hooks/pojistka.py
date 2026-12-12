@@ -2721,8 +2721,9 @@ def odpovedi_uzivatele(cesta):
             continue
         obsah = (z.get("message") or {}).get("content")
         if z.get("type") == "assistant" and isinstance(obsah, list):
+            # Otázka s odpovědí předvyplněnou agentem (vstup answers) odpověď uživatele není.
             otazky.update(b.get("id") for b in obsah if isinstance(b, dict) and b.get("type") == "tool_use"
-                          and b.get("name") == "AskUserQuestion")
+                          and b.get("name") == "AskUserQuestion" and not (b.get("input") or {}).get("answers"))
         elif z.get("type") == "attachment" and isinstance(z.get("attachment"), dict):
             a = z["attachment"]  # zpráva uživatele poslaná během práce agenta
             if a.get("type") == "queued_command" and isinstance(a.get("prompt"), str) \
@@ -2754,7 +2755,7 @@ def potvrzeni_bez_odpovedi(cesta_zapisu):
     try:
         vznik = os.path.getmtime(POTVRZENI)
         casy = odpovedi_uzivatele(cesta_zapisu)
-    except FileNotFoundError:  # souběžná kontrola téhož volání potvrzení právě spotřebovala; rozhodne potvrzeno()
+    except FileNotFoundError:  # potvrzení souběžně spotřebované (rozhodne potvrzeno()), nebo zápis smazaný = bez zápisu
         return None
     except OSError as chyba:
         return f"Pojistka: zápis vlákna nejde přečíst ({chyba}), potvrzení nejde ověřit. {OPRAVA}"
@@ -2773,7 +2774,7 @@ def potvrzeni_bez_odpovedi(cesta_zapisu):
     if platne:
         os.makedirs(os.path.dirname(POUZITA_ODPOVED), exist_ok=True)
         with open(POUZITA_ODPOVED, "w", encoding="utf-8") as f:
-            json.dump({"odpoved": max(platne), "soubor": vznik}, f)
+            json.dump({"odpoved": max(max(platne), pouzita.get("odpoved", 0)), "soubor": vznik}, f)
         return None
     return (f"Pojistka: potvrzení {POTVRZENI} nemá za sebou novou odpověď uživatele v tomto vlákně (jeho zprávu nebo "
             f"odpověď na klikací otázku nejvýš 15 minut před vytvořením souboru, kterou ještě neodemklo jiné "
