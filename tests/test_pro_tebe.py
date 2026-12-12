@@ -262,6 +262,8 @@ pripady = [
     ("otázka zrušená v minulém kole: bez věty se vrátí", "zrušil" in duvod(ceka("Odpověz na otázku.", ZRUSENA_MINULE), uloziste=ULOZISTE)),
     ("otázka zrušená v minulém kole: věta s otazníkem projde", pusti(ceka("Odpověz na otázku.", ZRUSENA_MINULE,
                                                                           "Sloučit PR, nebo počkat?\n\n"), uloziste=ULOZISTE)),
+    ("tučná otázka větou projde", pusti(ceka("Odpověz na otázku.", ZRUSENA_MINULE, "**Sloučit PR, nebo počkat?**\n\n"),
+                                        uloziste=ULOZISTE)),
     ("adresa s otazníkem není otázka", "zrušil" in duvod(ceka("Odpověz na otázku.", ZRUSENA_MINULE,
                                                               "https://a.cz/x?y=1\n\n"), uloziste=ULOZISTE)),
     ("karta slibuje text k odeslání bez draftu se vrátí", "draft" in duvod(ceka("Pošli postup pro zákazníka k odeslání výše.",

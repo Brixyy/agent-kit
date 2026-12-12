@@ -319,7 +319,7 @@ def chybi_podklad(zprava, prepis=None):
         return None
     otazka = polozil_otazku(prepis)
     if otazka == "zrusena":  # otázka větou nad kartou: řádek končící otazníkem
-        return None if any(r.rstrip().endswith("?") for r in nad.splitlines()) else DUVOD_ZRUSENA
+        return None if any(r.rstrip(" *_").endswith("?") for r in nad.splitlines()) else DUVOD_ZRUSENA
     return DUVOD_OTAZKA if otazka is False else None
 
 
