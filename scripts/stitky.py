@@ -42,6 +42,11 @@ OSTATNI = {
     "audit-projektu": ("E6E8EB", "Souhrnné issue auditu projektu (skill audit, termín podle rizika projektu)"),
     "kritik": ("EAE7E1", "Návrh nebo chyba od kritika projektu (skill kritik)"),
     "závislosti": ("E1E7ED", "Aktualizace závislostí (PR od Dependabota)"),
+    # Náročnost: odhad práce agenta a tedy tokenů, každý ticket právě jedna (uživatel 12. 12. 2026).
+    "náročnost: malá": ("E6F4F4", "Drobnost na pár minut práce agenta"),
+    "náročnost: střední": ("CDEAEA", "Běžný úkol na jedno vlákno"),
+    "náročnost: velká": ("B3DEDE", "Víc vláken nebo hodiny práce"),
+    "náročnost: obří": ("99D2D2", "Dny práce a víc vláken; před startem souhlas uživatele (rozdělit, nebo pustit)"),
 }
 # Typ úkolu: nepovinný, vznikl přejmenováním výchozích anglických štítků.
 TYPY = {
