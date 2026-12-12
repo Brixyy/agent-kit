@@ -2208,10 +2208,12 @@ def _zelene_na_commitu(vyber, cwd, repo):
         return False
     v = _gh(["api", f"repos/{{owner}}/{{repo}}/commits/{sha}/check-runs?per_page=100"], cwd, repo)
     try:
-        behy = json.loads(v[1]).get("check_runs") if v and v[0] == 0 else None
+        odpoved = json.loads(v[1]) if v and v[0] == 0 else {}
+        behy, celkem = odpoved.get("check_runs"), odpoved.get("total_count")
     except (ValueError, AttributeError):
-        behy = None
-    if not isinstance(behy, list):
+        behy, celkem = None, None
+    # Víc běhů, než vrátila jedna stránka: nejnovější může chybět, proto raději zákaz.
+    if not isinstance(behy, list) or isinstance(celkem, int) and celkem > len(behy):
         return False
     posledni = {}
     for b in behy:
