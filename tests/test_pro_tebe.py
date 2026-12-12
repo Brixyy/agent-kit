@@ -77,9 +77,9 @@ def pusti(vstup, config=None, uloziste=None):
     return kod == 0 and out == ""
 
 
-def duvod(vstup):
+def duvod(vstup, uloziste=None):
     """Text zpětné vazby, kterou hook vrátil (prázdný, když zprávu pustil)."""
-    kod, out = spust(vstup)
+    kod, out = spust(vstup, uloziste=uloziste)
     return json.loads(out)["reason"] if kod == 0 and out else ""
 
 
@@ -104,6 +104,14 @@ PING = {"type": "user", "message": {"content": "[Director ping] jak to jde?"}}
 VLAKNO = {"type": "user", "message": {"content": "[message from thread:thr_abc] hotovo"}}
 PO_PROBUZENI = prepis(UZIVATEL, OTAZKA, VYSLEDEK, TEXT, PING, TEXT, VLAKNO, TEXT)  # otázka padla jen v dřívějším kole
 JEN_PROBUZENI = prepis(VLAKNO, TEXT, PING, TEXT)  # vlákno z Loopu bez uživatele, otázka nikdy nepadla
+# Brixyy/asistent#631: otázku zrušil Cloudroom (uživatel ji neviděl); draft jen v dřívější zprávě kola zapadne
+OTAZKA_Q1 = {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "q1", "name": "AskUserQuestion", "input": {}}]}}
+ZRUSENA = {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "q1", "is_error": True, "content":
+           "Cloudroom cancelled this tool call; the user did not reject it. Reason: Thread stopped while awaiting permission approval"}]}}
+S_ZRUSENOU = prepis(UZIVATEL, OTAZKA_Q1, ZRUSENA, TEXT)
+DRAFT = {"type": "assistant", "message": {"content": [{"type": "text", "text": "Postup:\n```draft\nDobrý den, …\n```"}]}}
+DRAFT_V_KOLE = prepis(UZIVATEL, DRAFT, VYSLEDEK, TEXT)
+DRAFT_DRIV = prepis(DRAFT, UZIVATEL, TEXT)  # draft byl v minulé odpovědi, uživatel ho viděl
 
 
 def ceka(na_tobe, cesta, uvod=""):
@@ -246,6 +254,14 @@ pripady = [
      and pusti(ceka("—", BEZ_OTAZKY), uloziste=ULOZISTE)),
     ("„Nicméně“ není nic", blokuje(ceka("Nicméně potvrď termín.", BEZ_OTAZKY), uloziste=ULOZISTE)),
     ("chybí zápis vlákna → čekání projde", pusti(ceka("Schval PR.", os.path.join(ULOZISTE, "neni.jsonl")), uloziste=ULOZISTE)),
+    ("zrušená otázka bez věty s otázkou se vrátí", "zrušil" in duvod(ceka("Odpověz na otázku výše.", S_ZRUSENOU), uloziste=ULOZISTE)),
+    ("zrušená otázka napsaná větou nad kartou projde", pusti(ceka("Odpověz na otázku výše.", S_ZRUSENOU,
+                                                                  "Sloučit PR, nebo počkat?\n\n"), uloziste=ULOZISTE)),
+    ("draft jen v dřívější zprávě kola se vrátí", "draft" in duvod({"last_assistant_message": "Hotovo.\n\n" + KARTA,
+                                                                  "transcript_path": DRAFT_V_KOLE})),
+    ("draft v poslední zprávě projde", pusti({"last_assistant_message": "```draft\nDobrý den\n```\n\n" + KARTA,
+                                             "transcript_path": DRAFT_V_KOLE})),
+    ("draft z minulé odpovědi nevadí", pusti({"last_assistant_message": "Hotovo.\n\n" + KARTA, "transcript_path": DRAFT_DRIV})),
     ("krátká věta nad kartou projde", pusti({"last_assistant_message": "Hotovo.\n\n" + KARTA})),
     ("prostý text nad kartou se vrátí i v kratší zprávě", blokuje({"last_assistant_message": "Podrobnost. " * 25 + "\n\n" + KARTA})),
     ("jiný vizuál než karta nenahradí tabulku", blokuje({"last_assistant_message": DLOUHY + "\n\n" + KARTA.replace("karty/", "navrhy/")})),
@@ -262,7 +278,7 @@ pripady = [
     ("projekt má přednost před CLAUDE_CONFIG_DIR", pusti({"cwd": VYPNUTO, "last_assistant_message": DLOUHY}, config=CONFIG)),
 ]
 
-for soubor in (BEZ_OTAZKY, S_OTAZKOU, S_META, PO_PROBUZENI, JEN_PROBUZENI):
+for soubor in (BEZ_OTAZKY, S_OTAZKOU, S_META, PO_PROBUZENI, JEN_PROBUZENI, S_ZRUSENOU, DRAFT_V_KOLE, DRAFT_DRIV):
     os.remove(soubor)
 
 chyby = 0

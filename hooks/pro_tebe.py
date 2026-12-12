@@ -17,6 +17,9 @@ Uživatel 10. 12. 2026 (Brixyy/asistent#614: „Tabulku nikdy nevidím“): vrac
 Uživatel 11. 12. 2026 (Brixyy/agent-kit#344: „jak mám odpovědět, když nevidím, že na mě čeká?“): Cloudroom ukáže štítek
 „Needs you“ jen u klikací otázky. Na tobě, které čeká na uživatele (mimo posouzení s podkladem a písmena variant s obrázkem),
 se vrátí, když agent v této odpovědi nepoložil AskUserQuestion (zápis vlákna transcript_path; bez zápisu pustí).
+Uživatel 11. 12. 2026 (Brixyy/asistent#631: „Ten postup pro zákazníka zmizel.“): blok draft napsaný v tomto kole jinde než
+v poslední zprávě Cloudroom sbalí, proto se odpověď vrátí, dokud není v poslední zprávě. Klikací otázku, kterou Cloudroom zrušil
+(„Cloudroom cancelled this tool call“), uživatel neviděl: Na tobě pak projde jen s otázkou napsanou větou nad kartou.
 Podruhé (stop_hook_active) už pustí, aby se agent nezacyklil. Při jakékoli chybě pustí.
 Nastavení stylu se čte z CLAUDE_CONFIG_DIR (Cloudroom dává každému účtu vlastní složku), jinak z ~/.claude.
 Test: python -I tests/test_pro_tebe.py
@@ -95,6 +98,15 @@ DUVOD_OTAZKA = (
     "u klikací otázky; text v kartě uživatel v seznamu vláken nevidí a nedozví se, že na něj čekáš (Brixyy/agent-kit#344). "
     "Polož teď otázku nástrojem AskUserQuestion (doporučená volba první, slovy, s kontextem) a po odpovědi pokračuj; "
     "u kroku mimo chat (platba, přihlášení) dej volbu „Hotovo“. Nic dalšího nedělej."
+)
+DUVOD_ZRUSENA = (
+    "Cloudroom klikací otázku zrušil, uživatel ji neviděl (Brixyy/asistent#631). Neopakuj ji oknem: napiš ji jednou krátkou "
+    "větou s volbami slovy nad kartu v této poslední zprávě a kartu vlož znovu. Nic dalšího nedělej."
+)
+DUVOD_DRAFT = (
+    "Blok draft (text k odeslání) je v dřívější zprávě tohoto kola; Cloudroom text mezi kroky sbalí a uživatel ho neuvidí "
+    "(Brixyy/asistent#631). Napiš odpověď znovu: blok draft dej nad kartu v této poslední zprávě a kartu vlož znovu. "
+    "Nic dalšího nedělej."
 )
 DUVOD_PISMENA = (
     "Na tobě žádá o písmeno varianty (A, B, C), ale nad kartou není obrázek ani vizuál s variantami; písmena bez obrázku nic "
@@ -212,17 +224,19 @@ def pruh(zprava, jmeno, znak):
 CTENI = 4 * 1024 * 1024  # z dlouhého zápisu vlákna se čtou jen poslední 4 MB
 
 
-def polozil_otazku(cesta):
-    """Položil agent v tomto kole klikací otázku (AskUserQuestion)? None, když to ze zápisu vlákna nejde zjistit.
-    Kolo začíná i probuzením nebo zprávou jiného vlákna: otázka z dřívějšího kola je už zodpovězená (okno čeká na odpověď),
-    takže čekání na konci tohoto kola potřebuje novou (na skutečném zápisu Statiky by jinak jiná ranní otázka omluvila COO26).
-    Otázka položená dřív v tomtéž kole omluví i jiné čekání na konci (vědomě přijato). Meta záznamy (skill, obrázek) se přeskočí."""
+ZRUSENO = "Cloudroom cancelled this tool call"  # výsledek nástroje, který Cloudroom zrušil (uživatel ho neviděl)
+
+
+def zaznamy_kola(cesta):
+    """Záznamy tohoto kola od nejnovějšího (druh, bloky obsahu; bez meta záznamů) a příznak, jestli je kolo celé;
+    (None, False) bez zápisu vlákna. Kolo začíná zprávou uživatele, probuzením nebo zprávou jiného vlákna (ne výsledkem nástroje)."""
     if not cesta or not os.path.isfile(cesta):
-        return None
+        return None, False
     with open(cesta, "rb") as f:
         f.seek(max(0, os.path.getsize(cesta) - CTENI))
         cely = f.tell() == 0
         radky = f.read().decode("utf-8", "replace").splitlines()
+    kolo = []
     for radek in reversed(radky):
         try:
             zaznam = json.loads(radek)
@@ -236,11 +250,38 @@ def polozil_otazku(cesta):
                                                            if isinstance(b, dict) and b.get("type") == "text"]
             vysledek_nastroje = isinstance(obsah, list) and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in obsah)
             if texty and not vysledek_nastroje:
-                return False  # zpráva, která začala toto kolo (uživatel, probuzení, zpráva vlákna)
-        if zaznam.get("type") == "assistant" and isinstance(obsah, list) and any(
-                isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") == "AskUserQuestion" for b in obsah):
-            return True
-    return False if cely else None
+                return kolo, True  # zpráva, která začala toto kolo (uživatel, probuzení, zpráva vlákna)
+        if isinstance(obsah, list):
+            kolo.append((zaznam.get("type"), [b for b in obsah if isinstance(b, dict)]))
+    return kolo, cely
+
+
+def polozil_otazku(cesta):
+    """Položil agent v tomto kole klikací otázku (AskUserQuestion)? None, když to ze zápisu vlákna nejde zjistit;
+    "zrusena", když ji Cloudroom zrušil a uživatel ji neviděl (#631).
+    Kolo začíná i probuzením nebo zprávou jiného vlákna: otázka z dřívějšího kola je už zodpovězená (okno čeká na odpověď),
+    takže čekání na konci tohoto kola potřebuje novou (na skutečném zápisu Statiky by jinak jiná ranní otázka omluvila COO26).
+    Otázka položená dřív v tomtéž kole omluví i jiné čekání na konci (vědomě přijato). Meta záznamy (skill, obrázek) se přeskočí."""
+    kolo, cele = zaznamy_kola(cesta)
+    if kolo is None:
+        return None
+    zrusene = set()
+    for druh, bloky in kolo:  # od nejnovějšího: výsledek nástroje přijde dřív než jeho volání
+        for b in bloky:
+            if druh == "user" and b.get("type") == "tool_result" and ZRUSENO in json.dumps(b.get("content"), ensure_ascii=False):
+                zrusene.add(b.get("tool_use_id"))
+            if druh == "assistant" and b.get("type") == "tool_use" and b.get("name") == "AskUserQuestion":
+                return "zrusena" if b.get("id") in zrusene else True
+    return False if cele else None
+
+
+def draft_jinde(cesta, zprava):
+    """Je v tomto kole blok draft v dřívější zprávě, ale ne v poslední (#631)?"""
+    if "```draft" in zprava:
+        return False
+    kolo, _ = zaznamy_kola(cesta)
+    return any(druh == "assistant" and b.get("type") == "text" and "```draft" in (b.get("text") or "")
+               for druh, bloky in kolo or [] for b in bloky)
 
 
 def chybi_podklad(zprava, prepis=None):
@@ -260,7 +301,10 @@ def chybi_podklad(zprava, prepis=None):
         return None if DOKAZ.search(nad) else DUVOD_ODKAZ
     if re.search(r"koordinátor", pozadavek, re.I):  # pod-vlákno čeká na koordinátora, ne na uživatele
         return None
-    return DUVOD_OTAZKA if polozil_otazku(prepis) is False else None
+    otazka = polozil_otazku(prepis)
+    if otazka == "zrusena":  # otázka větou nad kartou (řádek karty se nepočítá)
+        return None if "?" in "\n".join(r for r in nad.splitlines() if "::inline-vis" not in r) else DUVOD_ZRUSENA
+    return DUVOD_OTAZKA if otazka is False else None
 
 
 def ma_cizi_tabulku(zprava):
@@ -295,6 +339,8 @@ def rozhodni(vstup, styl=None):
     if not isinstance(zprava, str):
         return None
     prepis = vstup.get("transcript_path")
+    if draft_jinde(prepis, zprava):
+        return vrat(DUVOD_DRAFT, zprava)
     if ma_kartu(zprava):
         if text_nad(zprava) > NAD:
             return vrat(DUVOD_NAD, zprava)
