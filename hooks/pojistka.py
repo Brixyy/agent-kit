@@ -2594,13 +2594,13 @@ def potvrzeno(tool_use_id):
 #   a while read jen se sleep (průchod seznamem PR jedním dotazem na položku hlídání není).
 # - Opus v pod-vlákně jen přes scripts/bez_1m.py: spawn s Opusem dostane 1M kontext (Brixyy/agent-kit#346).
 # - Tajemství v proměnné, která končí v prohlížeči (VITE_*, NEXT_PUBLIC_*), global/podrobnosti/pojistka-a-tajemstvi.md;
-#   veřejné klíče (ANON, PUBLISHABLE) projdou.
+#   veřejné klíče (ANON, PUBLISHABLE, token Mapboxu) projdou.
 MIN_INTERVAL_S = 15
 GH_SLEDOVANI = {("run", "watch"), ("pr", "checks")}
 SMYCKA_WHILE = re.compile(r"(^|[;&|(){\n])\s*(while|until)\b(?!\s+(IFS=\S*\s+)?read\b)", re.I)
 SMYCKA_FOR = re.compile(r"(^|[;&|(){\n])\s*(for|foreach|while)\b|\bForEach-Object\b|%\s*\{", re.I)
 SPANI = {"sleep", "start-sleep"}
-TAJNE_V_PROHLIZECI = re.compile(r"(?<![A-Za-z0-9])(VITE_|NEXT_PUBLIC_)(?!\w*(ANON|PUBLISHABLE))\w*"
+TAJNE_V_PROHLIZECI = re.compile(r"(?<![A-Za-z0-9])(VITE_|NEXT_PUBLIC_)(?!\w*(ANON|PUBLISHABLE|MAPBOX))\w*"
                                 r"(SECRET|PRIVATE|SERVICE_ROLE|TOKEN|PASSWORD)\w*")
 ZAPISUJICI = {"tee", "set-content", "add-content", "out-file", "sc", "ac"}
 NAVOD_TAJNE = ("{nazev}: tajemství v proměnné VITE_*/NEXT_PUBLIC_* skončí v kódu pro prohlížeč, kde ho vidí kdokoli "
@@ -2654,7 +2654,9 @@ def navod_prikazu(prikaz, ps=False):
     for m in ROOM_VOLANI.finditer(_maskuj(prikaz)):
         slova = _slova(prikaz[m.end():_konec_prikazu(_maskuj(prikaz), m.end())])
         pozice = [s.lower() for s, _ in slova if not s.startswith("-")]
-        if pozice[:2] == ["thread", "spawn"] and any(re.search(r"claude-opus", s, re.I) for s, _ in slova):
+        modely = [s.partition("=")[2] if "=" in s else (slova[i + 1][0] if i + 1 < len(slova) else "")
+                  for i, (s, _) in enumerate(slova) if s.partition("=")[0] == "--model"]
+        if pozice[:2] == ["thread", "spawn"] and any("opus" in m.lower() for m in modely):
             return ("pod-vlákno na Opusu přímo přes room-cli thread spawn: Cloudroom mu dá 1M kontext (cena, "
                     "Brixyy/agent-kit#346; orchestrace.md, Volba modelů). Spusť ho `python -I <klon agent-kitu>/"
                     "scripts/bez_1m.py <soubor zadání> <tytéž argumenty bez --prompt/--prompt-file>`")
@@ -2802,15 +2804,16 @@ def riziko_nastroje(data, v_podprocesu=True):
                                              slouceni_k_overeni(prikaz, ps), navod_prikazu(prikaz, ps))
         if popis == ENV:
             return "deny", ENV_SHELL
-        if navod:
-            return "navod", navod
         # Push do main/master chce potvrzení v každém repu, i v agent-kitu a šabloně (Brixyy/agent-kit#95).
         # Push bez cílové větve jde do aktuální větve: tu zjistí git ve složce příkazu (Brixyy/agent-kit#123).
         popis = popis or riziko_pushe(pushe, cwd)
         if popis:
             return "potvrzeni", popis
         popis = riziko_slouceni(slouceni, cwd)
-        return ("ci", popis) if popis else (None, None)
+        if popis:
+            return "ci", popis
+        # Návod až nakonec: souhlas s návykem nesmí v témže příkazu pustit nasazení ani sloučení (review PR #365).
+        return ("navod", navod) if navod else (None, None)
 
     if nastroj.startswith("mcp__"):
         popis = mcp_riziko(nastroj, vstup)

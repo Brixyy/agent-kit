@@ -1832,11 +1832,14 @@ NAVOD_PRIKAZY = [
     ("room-cli thread spawn --parent-self --model claude-opus-5-5 --prompt-file z.md", "deny"),
     ("room-cli thread spawn --model=\"claude-opus-5-5\" --prompt x", "deny"),
     ("room-cli thread spawn --model claude-sonnet-5-5 --prompt x", "PROJDE"),
+    ("room-cli thread spawn --model claude-sonnet-5-5 --prompt 'záloha je claude-opus-5-5'", "PROJDE"),  # review #365
+    ("room-cli thread spawn --model opus --prompt x", "deny"),
     ("python -I scripts/bez_1m.py z.md --parent-self --model claude-opus-5-5", "PROJDE"),
     (f"echo {NP}SUPABASE_SERVICE_ROLE_KEY=x >> .env.example", "deny"),
     (f"cat > cfg.ts <<'EOF'\nconst t = import.meta.env.{VT}GITHUB_TOKEN\nEOF", "deny"),
     (f"echo {VT}SUPABASE_ANON_KEY=x > .env.example", "PROJDE"),  # veřejný klíč
     (f"grep -rn '{NP}.*TOKEN' src", "PROJDE"),  # hledání, ne zápis
+    (f"echo {NP}MAPBOX_ACCESS_TOKEN=pk.x >> .env.example", "PROJDE"),  # veřejný token Mapboxu (review #365)
 ]
 NAVOD_SOUBORY = [
     ({"file_path": "C:/x/src/a.ts", "new_string": f"process.env.{NP}STRIPE_SECRET_KEY"}, "deny"),
@@ -1864,6 +1867,11 @@ for nastroj, vstup, ocekavano in SLOUCENI_MCP:
 for prikaz, ocekavano in NAVOD_PRIKAZY:
     skutecne = v_procesu(bash(prikaz))
     zapis(skutecne == ocekavano, skutecne.ljust(7) + prikaz)
+# Návod nesmí v témže příkazu zakrýt nasazení ani sloučení (review #365): souhlas s návykem by je pustil.
+for prikaz, druh in [("gh pr checks 3 --watch; vercel --prod", "potvrzeni"),
+                     ("gh pr checks 3 --watch && gh pr merge 3 --squash", "ci"), ("gh pr checks 3 --watch", "navod")]:
+    skutecne = pojistka.riziko_nastroje(bash(prikaz), v_podprocesu=False)[0]
+    zapis(skutecne == druh, f"{skutecne}: {prikaz}")
 for vstup, ocekavano in NAVOD_SOUBORY:
     skutecne = v_procesu({"tool_name": "Edit" if "old_string" in vstup else "Write", "tool_input": vstup})
     zapis(skutecne == ocekavano, skutecne.ljust(7) + json.dumps(vstup, ensure_ascii=False)[:90])
