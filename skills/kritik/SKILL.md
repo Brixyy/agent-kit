@@ -80,7 +80,7 @@ Pevný tvar, aby šly zprávy porovnat týden po týdnu:
 - **Jedno issue = jedno rozhodnutí:** nesouvisející věci (třeba směr práce a úprava textu cíle) jsou samostatné návrhy, aby Schválit / Zamítnout znamenalo jen jedno.
 - **Proti rozhodnutí uživatele:** návrh, který jde proti jeho výslovnému rozhodnutí (i nedávnému), to řekne hned v Proč: „jde proti tvému rozhodnutí z <datum> (<co rozhodl>); nový důkaz: …“. Bez nového důkazu nevzniká.
 - **Pravidla, prahy a peníze projektu** mění jen uživatel: návrh, který je mění, je vždy návrh k rozhodnutí s důkazem, nikdy chyba k opravě. Kritik sám žádnou mez nemění.
-- **Ověřená technická chyba s reprodukcí** (díra ve čtecím přístupu, funkce hlášená jako hotová, která v datech nic nedělá) = běžný ticket se štítky `chyba`, `kritik` a `k práci`; koordinátor ho vezme bez schválení. Zkušební běh 7. 12. 2026 ukázal, že tyhle nálezy jsou nejcennější.
+- **Ověřená technická chyba s reprodukcí** (díra ve čtecím přístupu, funkce hlášená jako hotová, která v datech nic nedělá) = běžný ticket se štítky `chyba`, `kritik`, `k práci` a náročností (`podrobnosti/stitky.md`); koordinátor ho vezme bez schválení. Zkušební běh 7. 12. 2026 ukázal, že tyhle nálezy jsou nejcennější.
 - **Záměrné chování není chyba:** co kód nebo rozhodnutí projektu výslovně zamýšlí (komentář u kódu, zapsané rozhodnutí, pojistka), je i se škodlivým dopadem návrh k rozhodnutí, ne ticket `k práci`.
 - **Strop otevřených issues** projektu (z `KRITIK.md`): nad ním kritik technické tickety nezakládá a dá je jen do deníku; výjimkou je chyba ohrožující provoz, data nebo spotřebu AI.
 - Uživatel rozhodne: **schválí** (štítek `čeká na uživatele` pryč, stav `k práci`) nebo **zamítne** (zavřít jako „not planned“ s důvodem); z Telegramu tlačítky, jinak ve vlákně.
