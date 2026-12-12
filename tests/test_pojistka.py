@@ -1651,6 +1651,7 @@ GH_CHECKS = {
     "10": (0, '[{"bucket":"skipping","name":"testy"}]', ""),
     "11": (0, '[{"bucket":"skipping","name":"testy"}]', ""),
     "12": (0, '[{"bucket":"skipping","name":"testy"}]', ""),
+    "13": (0, '[{"bucket":"skipping","name":"testy"}]', ""),
     "https://github.com/o/r/pull/1": (0, '[{"bucket":"pass","name":"testy"}]', ""),
     None: (0, '[{"bucket":"pass","name":"testy"}]', ""),
 }
@@ -1712,6 +1713,7 @@ BEHY_NA_COMMITU = {
     "10": [SKIP, {"name": "testy", "status": "completed", "conclusion": "success", "started_at": "2026-12-12T10:01:00Z"}],
     "11": [SKIP, {"name": "testy", "status": "completed", "conclusion": "success", "started_at": "2026-12-12T10:01:00Z"},
            {"name": "testy", "status": "completed", "conclusion": "failure", "started_at": "2026-12-12T10:02:00Z"}],
+    "13": [],  # dotaz na běhy commitu selže (výpadek GitHubu)
     "12": [SKIP, {"name": "testy", "status": "in_progress", "conclusion": None, "started_at": "2026-12-12T10:01:00Z"}],
 }
 CERVENA = '[{"workflowName":"Testy","event":"push","status":"completed","conclusion":"failure","url":"u"}]'
@@ -1728,6 +1730,8 @@ def _gh(argumenty, cwd, repo=None):
         return 0, (vyber.zfill(40) if vyber in BEHY_NA_COMMITU else "") + "\n", ""  # commit nese číslo PR
     if argumenty[0] == "api" and "/check-runs" in argumenty[1]:
         pr = str(int(argumenty[1].split("/commits/")[1].split("/")[0]))
+        if pr == "13":
+            return 1, "", "HTTP 502: Bad Gateway\n"
         return 0, json.dumps({"check_runs": BEHY_NA_COMMITU[pr]}), ""
     if argumenty[:2] == ["pr", "view"]:
         return 0, json.dumps(dict({"labels": NIZKE, "comments": REVIEW, "reviews": [], "body": "", "files": [],
@@ -1774,6 +1778,7 @@ SLOUCENI_PRIPADY = [
     ("gh pr merge 10 --squash", "PROJDE"),  # přeskočené, ale zelený běh na posledním commitu (#356)
     ("gh pr merge 11 --squash", "deny"),  # nejnovější běh na commitu spadl
     ("gh pr merge 12 --squash", "deny"),  # běh na commitu ještě běží
+    ("gh pr merge 13 --squash", "deny"),  # dotaz na běhy commitu selhal
     ("gh pr merge 9 --squash", "deny"),
     ("gh pr merge 5 --squash", "deny"),  # žádná kontrola, repo CI má (Brixyy/asistent#604)
     ("gh pr merge 6 --squash", "deny"),  # chyba GitHubu
