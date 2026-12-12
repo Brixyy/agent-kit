@@ -54,7 +54,7 @@ cli, _ = podvrh("claude-opus-5-5[1m]", update_ok=False)
 over("selhání přepnutí se ohlásí, zadání odejde", "selhalo" in bez_1m.spust("z.md", ARG, cli)[1])
 
 cli, _ = podvrh("claude-opus-5-5[1m]", tell_ok=False)
-over("neodeslané zadání se ohlásí", "znovu" in bez_1m.spust("z.md", ARG, cli)[1])
+over("neodeslané zadání se ohlásí", "nedorazilo" in bez_1m.spust("z.md", ARG, cli)[1])
 
 cli, _ = podvrh("x", spawn_ok=False)
 over("nezaložené vlákno vrátí None", bez_1m.spust("z.md", ARG, cli)[0] is None)

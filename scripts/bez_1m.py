@@ -7,7 +7,8 @@ a změna modelu platí až od dalšího tahu. Skript proto založí vlákno s kr
 přepne model bez `[1m]` (`room-cli thread update --model`) a teprve pak pošle zadání (`thread tell --message-file`).
 Vypíše id vlákna a co se stalo. Po přepnutí modelu hlásí Cloudroom u zadání chybu „timed out: turn/start“
 (vlákno „failed“), ale zadání se přesto spustí asi o 45 s později (12. 12. 2026, 2 ze 2): znovu ho neposílej,
-běželo by dvakrát. Rodič dostane „failed“ a pak ještě „completed“ se skutečným výsledkem.
+běželo by dvakrát. Rodič dostane „completed: připraven“, možná „failed“, a teprve pak „completed“ s výsledkem;
+vlákno do té doby nečti jako hotové ani ho nearchivuj.
 Až Cloudroom chybu opraví (vlákno po spawnu nemá `[1m]`), skript i odkazy na něj smazat a vrátit běžný spawn.
 """
 import json
@@ -59,7 +60,7 @@ def spust(zadani, argumenty, cli=room_cli):
     cli("thread", "wait", vlakno, "--status", "idle", "--timeout", "300")
     model = oprav(vlakno, cli)
     if cli("thread", "tell", vlakno, "--message-file", zadani) is None:
-        return vlakno, f"{model}; zadání se nepodařilo poslat, pošli ho znovu (thread tell --message-file)"
+        return vlakno, f"{model}; odeslání zadání hlásí chybu: než ho pošleš znovu, ověř v room-cli thread log {vlakno}, že nedorazilo"
     return vlakno, f"{model}; zadání posláno"
 
 
