@@ -16,7 +16,8 @@ nastavení cloudu a pluginů a archivace cizího vlákna. Bez potvrzení projde 
 (když je nejde rozlišit, i ostatní: je vratná), smazání proběhlého jednorázového Loopu (poslední běh uspěl,
 nebo místní mrtvý budík: přeskočený kvůli archivovanému cílovému vláknu aspoň před hodinou, #199)
 a `room-cli secret request`.
-Sloučení PR (gh pr merge, gh api …/merge, MCP merge_pull_request) pustí jen se zeleným CI (riziko_slouceni).
+Sloučení PR (gh pr merge, gh api …/merge, MCP merge_pull_request) pustí jen se zeleným CI, jedním štítkem rizika,
+dokladem review, bez „riziko: vysoké“ a „nesloučit“ a se zelenou cílovou větví (riziko_slouceni).
 Otevírání a vypisování souborů .env se blokuje vždy, bez možnosti potvrzení.
 Načíst je do procesu (source, --env-file) se smí; tajemství od uživatele přes `room-cli secret request`, záložně skriptem scripts/env_nastav.py.
 U produkce platí „čtení projde, ostatní chce souhlas“ (uživatel 1. 12. 2026, Brixyy/agent-kit#123, #124, #125):
@@ -40,7 +41,7 @@ import urllib.parse
 # Společný modul háčků (hooks/spolecne.py; install.py ho kopíruje vedle pojistky do ~/.agents/hooks).
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
-    from spolecne import SHELLY, nazev_programu, prikazy, program_room_cli, spust, zabij_strom  # noqa: E402
+    from spolecne import SHELLY, cervene_behy, nazev_programu, prikazy, program_room_cli, spust, zabij_strom  # noqa: E402
     CHYBA_MODULU = None
 except BaseException as _chyba:  # noqa: BLE001 – chybějící, poškozený i ukončující modul: main akci zakáže, nespadne
     CHYBA_MODULU = f"{type(_chyba).__name__}: {_chyba}"
@@ -2061,10 +2062,8 @@ def _gh(argumenty, cwd, repo=None):
     return proces.returncode, vystup.decode("utf-8", "replace"), chyba.decode("utf-8", "replace")
 
 
-def _vynucene_kontroly(vyber, cwd, repo):
+def _vynucene_kontroly(zaklad, cwd, repo):
     """True, když cílová větev PR má pravidlo povinných kontrol (--auto pak na CI počká sám)."""
-    v = _gh(["pr", "view", *([vyber] if vyber else []), "--json", "baseRefName", "--jq", ".baseRefName"], cwd, repo)
-    zaklad = v[1].strip() if v and v[0] == 0 else ""
     if not zaklad:
         return False
     v = _gh(["api", "repos/{owner}/{repo}/rules/branches/" + urllib.parse.quote(zaklad, safe=""),
@@ -2072,8 +2071,145 @@ def _vynucene_kontroly(vyber, cwd, repo):
     return bool(v and v[0] == 0 and "required_status_checks" in v[1])
 
 
+# Pravidla sloučení z global/podrobnosti/riziko-a-slouceni.md (audit Brixyy/asistent#637, Brixyy/agent-kit#360):
+# text je jen předepisoval a PR se slučovala bez štítku rizika a dokladu review. Doklad review je komentář nebo
+# review v PR, který začíná slovem „Review“ (nebo „Doklad review“). Rozhoduje poslední kolo s verdiktem a musí být OK
+# (i „OK s výhradami“; review PR #364). Kolo začíná řádkem „Review…“ nebo „Kolo <číslo>“ (i jako odrážka). Verdikt
+# je hodnota na prvním řádku kola, který začíná „Verdikt“ (nečitelná hodnota = neprošlo), bez takového řádku první
+# verdikt v kole. NEPROCHÁZÍ a „změny nutné“ v jakékoli velikosti písmen, i bez diakritiky. PR jen s texty má řádek „Review: vynecháno (jen texty)“ v popisu
+# nebo komentáři; platí jen s `riziko: nízké` a samými .md/.txt mimo pokyny pro agenty (skill reviewer, krok 0).
+# Červenou cílovou větev smí sloučit jen PR s řádkem „Opravuje hlavní větev“.
+STITEK_RIZIKA = re.compile(r"^riziko:", re.I)
+DOKLAD_REVIEW = re.compile(r"^[\s#*_>]*(doklad\s+)?review\b(?!:\s*vynecháno)", re.I)
+VERDIKT = re.compile(r"(?<!\w)(OK|(?i:neproch[aá]z[ií]|zm[eě]ny\s+nutn[eé]))(?!\w)")
+VERDIKT_RADEK = re.compile(r"^[\s#*_>-]*verdikt[\s:*_]*(.*)$", re.I | re.M)
+KOLO_REVIEW = re.compile(r"^(?=[\s#*_>]*(doklad\s+)?review\b|[\s#*_>-]*kolo\s*\d)", re.I | re.M)
+REVIEW_VYNECHANO = re.compile(r"^[\s*_>-]*Review:\s*vynecháno \(jen texty\)", re.I | re.M)
+JEN_TEXT = re.compile(r"\.(md|txt)$", re.I)
+POKYNY_AGENTUM = re.compile(r"(^|/)(AGENTS|CLAUDE|GEMINI|KOORDINACE|DESIGN|pro-agenty)\.md$|(^|/)(hooks|skills|"
+                            r"global|output-styles|cloudroom|loops|\.claude|\.github|\.agents|\.codex|\.cursor)/", re.I)
+OPRAVA_VETVE = re.compile(r"^[\s*_>-]*Opravuje hlavní větev\b", re.I | re.M)
+MIGRACE = re.compile(r"(^|/)migrations/", re.I)
+SE_SOUHLASEM = ("riziko: vysoké", "nesloučit")
+CEKEJ_NA_CI = ("PR se slučuje až po zeleném CI. Počkej na doběhnutí: najdi běh (gh run list --commit <sha> "
+               "--event pull_request) a sleduj ho `gh run watch <id> --exit-status -i 60`, nebo nastav room-cli wake; "
+               "pak slučuj znovu. Spadlou kontrolu oprav v PR")
+
+
+def _verdikt_kola(kolo):
+    """„OK“, jiný verdikt kola review (i „nečitelný“), nebo None, když kolo verdikt nemá."""
+    radek = VERDIKT_RADEK.search(kolo)
+    m = VERDIKT.match(radek.group(1)) if radek else VERDIKT.search(kolo)
+    if radek and not m:
+        return "nečitelný: " + radek.group(1).strip()[:40]
+    return m and m.group(1)
+
+
+def _pravidla_pr(nazev, vyber, cwd, repo):
+    """(popis porušení pravidel nebo None, cílová větev, PR opravuje hlavní větev) z jednoho gh pr view."""
+    v = _gh(["pr", "view", *([vyber] if vyber else []), "--json",
+             "labels,comments,reviews,body,files,changedFiles,baseRefName"], cwd, repo)
+    try:
+        pr = json.loads(v[1]) if v and v[0] == 0 else None
+    except ValueError:
+        pr = None
+    if not isinstance(pr, dict):
+        return f"{nazev}: štítky a doklad review nejde ověřit (gh pr view selhal nebo nestihl odpovědět)", "", False
+    zaklad, popis_pr = str(pr.get("baseRefName") or ""), str(pr.get("body") or "")
+    oprava = bool(OPRAVA_VETVE.search(popis_pr))
+    stitky = [str(s.get("name", "")) for s in pr.get("labels") or [] if isinstance(s, dict)]
+    rizika = [s for s in stitky if STITEK_RIZIKA.match(s)]
+    if len(rizika) != 1:
+        stav = f"má víc štítků rizika ({', '.join(rizika)})" if rizika else "nemá štítek rizika"
+        return (f"{nazev} {stav}. Nech právě jeden podle global/podrobnosti/riziko-a-slouceni.md, Riziko úkolu "
+                f"(gh pr edit <č> --add-label 'riziko: …')"), zaklad, oprava
+    soubory = [str(f.get("path", "")) for f in pr.get("files") or [] if isinstance(f, dict)]
+    if isinstance(pr.get("changedFiles"), int) and pr["changedFiles"] > len(soubory):  # gh vrátí nejvýš 100
+        d = _gh(["pr", "diff", *([vyber] if vyber else []), "--name-only"], cwd, repo)
+        if not d or d[0] != 0:
+            return f"{nazev}: změněné soubory nejde ověřit (gh pr diff selhal nebo nestihl)", zaklad, oprava
+        soubory = d[1].splitlines()
+    migrace = [f for f in soubory if MIGRACE.search(f.replace("\\", "/"))]
+    if migrace and rizika[0].lower() != SE_SOUHLASEM[0]:
+        return (f"{nazev} mění migrace databáze ({', '.join(migrace[:3])}) a má štítek „{rizika[0]}“. Migrace "
+                f"zvedá riziko na vysoké (riziko-a-slouceni.md, Riziko podle obsahu PR): vyměň štítek v PR i issue "
+                f"za „riziko: vysoké“, v popisu PR uveď pořadí migrace a nasazení a zopakuj review v rozsahu "
+                f"pro vysoké riziko"), zaklad, oprava
+    zaznamy = sorted(((str(k.get("createdAt") or k.get("submittedAt") or ""), str(k.get("body") or ""))
+                      for k in (pr.get("comments") or []) + (pr.get("reviews") or []) if isinstance(k, dict)))
+    ostatni = [t for _, t in zaznamy]
+    kola = [k for t in ostatni if DOKLAD_REVIEW.match(t) for k in KOLO_REVIEW.split(t) if k]
+    verdikty = [v for v in map(_verdikt_kola, kola) if v]
+    jen_texty = rizika[0].lower() == "riziko: nízké" and bool(soubory) and all(
+        JEN_TEXT.search(f) and not POKYNY_AGENTUM.search(f.replace("\\", "/")) for f in soubory)
+    vynechano = jen_texty and any(REVIEW_VYNECHANO.search(t) for t in [popis_pr, *ostatni])
+    if not vynechano and (not verdikty or verdikty[-1] != "OK"):
+        stav = (f"má poslední verdikt review „{verdikty[-1]}“: nálezy oprav a nech udělat další kolo review"
+                if verdikty else "nemá doklad review s verdiktem")
+        return (f"{nazev} {stav}. Doklad je komentář v PR, který začíná „Review“ a nese řádek „Verdikt: OK“ "
+                f"(nebo OK s výhradami), riziko, vlákno a model a nálezy (skill reviewer, krok 5). Řádek „Review: "
+                f"vynecháno (jen texty)“ platí jen u PR s nízkým rizikem a samými .md/.txt mimo pokyny pro agenty"
+                ), zaklad, oprava
+    souhlas = [s for s in stitky if s.lower() in SE_SOUHLASEM]
+    if souhlas:
+        return (f"{nazev} má štítek „{souhlas[0]}“: sloučí se až po výslovném „ano“ uživatele. Napiš mu (pod-vlákno "
+                f"koordinátorovi) číslo PR a jednou větou, co mění, a počkej na souhlas"), zaklad, oprava
+    return None, zaklad, oprava
+
+
+def _riziko_ci(nazev, vyber, cwd, repo):
+    """Popis, proč CI PR není zelené (nedoběhlo, spadlo, nejde ověřit), nebo None."""
+    v = _gh(["pr", "checks", *([vyber] if vyber else []), "--json", "bucket,name"], cwd, repo)
+    if v is None:
+        return f"{nazev}: stav CI nejde ověřit (gh chybí nebo nestihl odpovědět)"
+    kod, vystup, chyba = v
+    try:
+        kontroly = json.loads(vystup) if vystup.strip() else None
+    except ValueError:
+        kontroly = None
+    if not isinstance(kontroly, list) or not kontroly:
+        if not re.search(r"no checks reported", chyba, re.I) and kontroly != []:
+            radek = (chyba.strip().splitlines() or [f"kód {kod}"])[0][:200]
+            return f"{nazev}: stav CI nejde ověřit (gh pr checks: {radek})"
+        # Bez kontrol: repo, kde CI na PR nikdy neběželo, je repo bez CI (slučuje se po místním ověření).
+        b = _gh(["api", "repos/{owner}/{repo}/actions/runs?event=pull_request&per_page=1", "--jq", ".total_count"],
+                cwd, repo)
+        if b is None or b[0] != 0 or not b[1].strip().isdigit():
+            return f"{nazev}: CI zatím nenahlásilo žádnou kontrolu a nejde ověřit, jestli repo CI má"
+        if int(b[1]) == 0:
+            return None
+        return f"{nazev}: CI zatím nenahlásilo žádnou kontrolu (běh ještě nezačal)"
+    skupiny = {}
+    for k in kontroly:
+        b = str(k.get("bucket", "")) if isinstance(k, dict) else ""
+        skupiny.setdefault(b, []).append(str(k.get("name", "?")) if isinstance(k, dict) else "?")
+    spadlo = skupiny.get("fail", []) + skupiny.get("cancel", [])
+    ceka = skupiny.get("pending", []) + [n for b, j in skupiny.items()
+                                         if b not in ("pass", "skipping", "fail", "cancel", "pending") for n in j]
+    if spadlo or ceka:
+        casti = ([f"spadlo: {', '.join(spadlo)}"] if spadlo else []) + ([f"běží: {', '.join(ceka)}"] if ceka else [])
+        return f"{nazev} nemá zelené CI ({'; '.join(casti)})"
+    if not skupiny.get("pass"):
+        return f"{nazev}: všechny kontroly jsou přeskočené (běh z konceptu; běh po gh pr ready ještě nezačal)"
+    return None
+
+
+def _cervena_vetev(nazev, zaklad, cwd, repo):
+    """Popis, když je cílová větev PR červená (stejně jako hooks/hlavni_vetev.py), nebo None."""
+    v = _gh(["run", "list", "--branch", zaklad, "--limit", "30", "--json",
+             "workflowName,event,status,conclusion,url"], cwd, repo)
+    cervene = cervene_behy(v[1]) if v and v[0] == 0 else None
+    if cervene is None:
+        return f"{nazev}: stav cílové větve {zaklad} nejde ověřit (gh run list selhal nebo nestihl)"
+    if not cervene:
+        return None
+    return (f"cílová větev {zaklad} je červená ({', '.join(b['workflow'] + ': ' + b['url'] for b in cervene)}). "
+            f"Na červeném základu zelené PR nic nedokazuje: nejdřív oprav větev; PR s opravou má v popisu řádek "
+            f"„Opravuje hlavní větev“ (cekani-a-rychlost.md, Zelená hlavní větev jako první)")
+
+
 def riziko_slouceni(slouceni, cwd):
-    """Popis, proč sloučení PR čeká (CI nedoběhlo, spadlo, nejde ověřit), nebo None."""
+    """Popis, proč sloučení PR čeká (pravidla PR, CI, červená cílová větev, nejde ověřit), nebo None."""
     for s in slouceni:
         if s.get("popis"):
             return s["popis"]
@@ -2081,41 +2217,17 @@ def riziko_slouceni(slouceni, cwd):
         m = ADRESA_PR.match(vyber or "")
         if m and not repo:
             repo = m.group(1)
-        if s.get("auto") and _vynucene_kontroly(vyber, cwd, repo):
-            continue
         nazev = f"PR {vyber}" if vyber else "PR aktuální větve"
-        v = _gh(["pr", "checks", *([vyber] if vyber else []), "--json", "bucket,name"], cwd, repo)
-        if v is None:
-            return f"{nazev}: stav CI nejde ověřit (gh chybí nebo nestihl odpovědět)"
-        kod, vystup, chyba = v
-        try:
-            kontroly = json.loads(vystup) if vystup.strip() else None
-        except ValueError:
-            kontroly = None
-        if not isinstance(kontroly, list) or not kontroly:
-            if not re.search(r"no checks reported", chyba, re.I) and kontroly != []:
-                radek = (chyba.strip().splitlines() or [f"kód {kod}"])[0][:200]
-                return f"{nazev}: stav CI nejde ověřit (gh pr checks: {radek})"
-            # Bez kontrol: repo, kde CI na PR nikdy neběželo, je repo bez CI (slučuje se po místním ověření).
-            b = _gh(["api", "repos/{owner}/{repo}/actions/runs?event=pull_request&per_page=1", "--jq", ".total_count"],
-                    cwd, repo)
-            if b is None or b[0] != 0 or not b[1].strip().isdigit():
-                return f"{nazev}: CI zatím nenahlásilo žádnou kontrolu a nejde ověřit, jestli repo CI má"
-            if int(b[1]) == 0:
-                continue
-            return f"{nazev}: CI zatím nenahlásilo žádnou kontrolu (běh ještě nezačal)"
-        skupiny = {}
-        for k in kontroly:
-            b = str(k.get("bucket", "")) if isinstance(k, dict) else ""
-            skupiny.setdefault(b, []).append(str(k.get("name", "?")) if isinstance(k, dict) else "?")
-        spadlo = skupiny.get("fail", []) + skupiny.get("cancel", [])
-        ceka = skupiny.get("pending", []) + [n for b, j in skupiny.items()
-                                             if b not in ("pass", "skipping", "fail", "cancel", "pending") for n in j]
-        if spadlo or ceka:
-            casti = ([f"spadlo: {', '.join(spadlo)}"] if spadlo else []) + ([f"běží: {', '.join(ceka)}"] if ceka else [])
-            return f"{nazev} nemá zelené CI ({'; '.join(casti)})"
-        if not skupiny.get("pass"):
-            return f"{nazev}: všechny kontroly jsou přeskočené (běh z konceptu; běh po gh pr ready ještě nezačal)"
+        popis, zaklad, oprava = _pravidla_pr(nazev, vyber, cwd, repo)
+        if popis:
+            return popis
+        if not (s.get("auto") and _vynucene_kontroly(zaklad, cwd, repo)):
+            popis = _riziko_ci(nazev, vyber, cwd, repo)
+            if popis:
+                return f"{popis}. {CEKEJ_NA_CI}"
+        popis = None if oprava or not zaklad else _cervena_vetev(nazev, zaklad, cwd, repo)
+        if popis:
+            return popis
     return None
 
 
@@ -2549,7 +2661,8 @@ ENV_SHELL = ("Pojistka: vypisování souborů .env je zakázané. Hodnoty smíš
 
 def riziko_nastroje(data, v_podprocesu=True):
     """Posoudí volání nástroje. Vrátí (None, None), ("deny", důvod) pro zákaz bez možnosti potvrzení,
-    ("potvrzeni", popis) pro akci, která chce souhlas uživatele, nebo ("ci", popis) pro sloučení PR bez zeleného CI. Testy volají v_podprocesu=False."""
+    ("potvrzeni", popis) pro akci, která chce souhlas uživatele, nebo ("ci", popis) pro sloučení PR, které nesplňuje
+    pravidla sloučení. Testy volají v_podprocesu=False."""
     vstup = data.get("tool_input") or {}
     if not isinstance(vstup, dict):
         vstup = {}
@@ -2666,10 +2779,8 @@ def posud(data):
         sys.exit(0)
     if druh == "ci":
         vystup("deny", (
-            f"Pojistka: {popis}. PR se slučuje až po zeleném CI (global/podrobnosti/riziko-a-slouceni.md, Sloučení PR). "
-            f"Počkej na doběhnutí: najdi běh (gh run list --commit <sha> --event pull_request) a sleduj ho "
-            f"`gh run watch <id> --exit-status -i 60`, nebo nastav room-cli wake; pak slučuj znovu. Spadlou kontrolu "
-            f"oprav v PR. Sloučit bez zeleného CI smíš jen po výslovném souhlasu uživatele (potvrzení {POTVRZENI})."
+            f"Pojistka: {popis}. Postup sloučení: global/podrobnosti/riziko-a-slouceni.md, Sloučení PR. Sloučit "
+            f"jinak smíš jen po výslovném souhlasu uživatele (potvrzení {POTVRZENI})."
         ))
     vystup("deny", (
         f"Pojistka: {popis}. Tohle je nevratná nebo produkční akce. Nejdřív se zeptej uživatele v chatu "
