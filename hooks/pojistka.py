@@ -2074,19 +2074,19 @@ def _vynucene_kontroly(zaklad, cwd, repo):
 # Pravidla sloučení z global/podrobnosti/riziko-a-slouceni.md (audit Brixyy/asistent#637, Brixyy/agent-kit#360):
 # text je jen předepisoval a PR se slučovala bez štítku rizika a dokladu review. Doklad review je komentář nebo
 # review v PR, který začíná slovem „Review“ (nebo „Doklad review“). Rozhoduje poslední kolo s verdiktem (kolo začíná
-# řádkem „Review…“ nebo „Kolo…“; verdikt je první za posledním „Verdikt“, jinak první v kole) a musí být OK
-# (i „OK s výhradami“; review PR #364).
-# PR jen s texty má řádek „Review: vynecháno (jen texty)“ v popisu nebo komentáři; platí, jen když mění samé
-# soubory .md/.txt mimo pokyny pro agenty (skill reviewer, krok 0). Červenou cílovou větev smí sloučit jen PR
-# s řádkem „Opravuje hlavní větev“.
+# řádkem „Review…“ nebo „Kolo…“; verdikt stojí hned za prvním „Verdikt“, jinak je to první verdikt v kole) a musí
+# být OK (i „OK s výhradami“; review PR #364). PR jen s texty má řádek „Review: vynecháno (jen texty)“ v popisu
+# nebo komentáři; platí jen s `riziko: nízké` a samými .md/.txt mimo pokyny pro agenty (skill reviewer, krok 0).
+# Červenou cílovou větev smí sloučit jen PR s řádkem „Opravuje hlavní větev“.
 STITEK_RIZIKA = re.compile(r"^riziko:", re.I)
 DOKLAD_REVIEW = re.compile(r"^[\s#*_>]*(doklad\s+)?review\b(?!:\s*vynecháno)", re.I)
 VERDIKT = re.compile(r"(?<!\w)(OK|NEPROCHÁZÍ|(?i:změny nutné))(?!\w)")
+VERDIKT_S_NAZVEM = re.compile(r"(?i:verdikt)\W*(OK|NEPROCHÁZÍ|(?i:změny nutné))(?!\w)")
 KOLO_REVIEW = re.compile(r"^(?=[\s#*_>-]*(doklad\s+)?(review|kolo)\b)", re.I | re.M)
 REVIEW_VYNECHANO = re.compile(r"^[\s*_>-]*Review:\s*vynecháno \(jen texty\)", re.I | re.M)
 JEN_TEXT = re.compile(r"\.(md|txt)$", re.I)
-POKYNY_AGENTUM = re.compile(r"(^|/)(AGENTS|CLAUDE|KOORDINACE|DESIGN)\.md$|(^|/)(hooks|skills|global|output-styles|"
-                            r"\.claude|\.github|\.agents|loops)/", re.I)
+POKYNY_AGENTUM = re.compile(r"(^|/)(AGENTS|CLAUDE|GEMINI|KOORDINACE|DESIGN|pro-agenty)\.md$|(^|/)(hooks|skills|"
+                            r"global|output-styles|cloudroom|loops|\.claude|\.github|\.agents|\.codex|\.cursor)/", re.I)
 OPRAVA_VETVE = re.compile(r"^[\s*_>-]*Opravuje hlavní větev\b", re.I | re.M)
 MIGRACE = re.compile(r"(^|/)migrations/", re.I)
 SE_SOUHLASEM = ("riziko: vysoké", "nesloučit")
@@ -2129,17 +2129,18 @@ def _pravidla_pr(nazev, vyber, cwd, repo):
                       for k in (pr.get("comments") or []) + (pr.get("reviews") or []) if isinstance(k, dict)))
     ostatni = [t for _, t in zaznamy]
     kola = [k for t in ostatni if DOKLAD_REVIEW.match(t) for k in KOLO_REVIEW.split(t) if k]
-    verdikty = [VERDIKT.search(k[k.lower().rfind("verdikt"):] if "verdikt" in k.lower() else k) for k in kola]
+    verdikty = [VERDIKT_S_NAZVEM.search(k) or VERDIKT.search(k) for k in kola]
     verdikty = [m.group(1) for m in verdikty if m]
-    jen_texty = bool(soubory) and all(JEN_TEXT.search(f) and not POKYNY_AGENTUM.search(f.replace("\\", "/"))
-                                      for f in soubory)
+    jen_texty = rizika[0].lower() == "riziko: nízké" and bool(soubory) and all(
+        JEN_TEXT.search(f) and not POKYNY_AGENTUM.search(f.replace("\\", "/")) for f in soubory)
     vynechano = jen_texty and any(REVIEW_VYNECHANO.search(t) for t in [popis_pr, *ostatni])
     if not vynechano and (not verdikty or verdikty[-1] != "OK"):
         stav = (f"má poslední verdikt review „{verdikty[-1]}“: nálezy oprav a nech udělat další kolo review"
                 if verdikty else "nemá doklad review s verdiktem")
         return (f"{nazev} {stav}. Doklad je komentář v PR, který začíná „Review“ a nese řádek „Verdikt: OK“ "
                 f"(nebo OK s výhradami), riziko, vlákno a model a nálezy (skill reviewer, krok 5). Řádek „Review: "
-                f"vynecháno (jen texty)“ platí jen u PR se samými .md/.txt mimo pokyny pro agenty"), zaklad, oprava
+                f"vynecháno (jen texty)“ platí jen u PR s nízkým rizikem a samými .md/.txt mimo pokyny pro agenty"
+                ), zaklad, oprava
     souhlas = [s for s in stitky if s.lower() in SE_SOUHLASEM]
     if souhlas:
         return (f"{nazev} má štítek „{souhlas[0]}“: sloučí se až po výslovném „ano“ uživatele. Napiš mu (pod-vlákno "

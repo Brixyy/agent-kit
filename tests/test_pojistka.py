@@ -1685,6 +1685,16 @@ GH_PR = {
                                                   "**Review kolo 2** (thr_b): **OK s výhradami**, riziko nízké."}]},
     "39": {"labels": NIZKE, "comments": [{"body": "**Doklad review (2 kola)**\n- Kolo 1: OK, riziko nízké.\n"
                                                   "- Kolo 2: NEPROCHÁZÍ, oprava rozbila testy."}]},
+    # Review PR #364, kolo 2: slova „verdikt“ a „OK“ v nálezech nepřebijí verdikt NEPROCHÁZÍ; „jen texty“
+    # neplatí pro pokyny agentů v Cloudroomu ani pro střední riziko.
+    "40": {"labels": NIZKE, "comments": [{"body": "**Review kolo 1**\n**Verdikt:** NEPROCHÁZÍ\n1. Doklad bez "
+                                                  "verdiktu projde; CI OK.\n2. Rozhoduje verdikt: OK nestačí."}]},
+    "41": {"labels": NIZKE, "comments": [], "body": "Review: vynecháno (jen texty)",
+           "files": [{"path": "cloudroom/instrukce.md"}]},
+    "42": {"labels": [{"name": "riziko: střední"}], "comments": [], "body": "Review: vynecháno (jen texty)",
+           "files": [{"path": "docs/navod.md"}]},
+    "43": {"labels": NIZKE, "comments": [{"body": "## Review (kolo 1) **Verdikt:** OK · **Riziko:** nízké\n"
+                                                  "Nálezy: verdikt NEPROCHÁZÍ by tu znamenal zákaz."}]},
 }
 CERVENA = '[{"workflowName":"Testy","event":"push","status":"completed","conclusion":"failure","url":"u"}]'
 
@@ -1778,6 +1788,10 @@ SLOUCENI_PRIPADY = [
     ("gh pr merge 37 --squash", "deny"),  # verdikt „změny nutné“
     ("gh pr merge 38 --squash", "PROJDE"),  # dvě kola v jednom komentáři, poslední OK (Brixyy/agent-kit#357)
     ("gh pr merge 39 --squash", "deny"),  # dvě kola v jednom komentáři, poslední NEPROCHÁZÍ
+    ("gh pr merge 40 --squash", "deny"),  # „verdikt“ a „OK“ v nálezech za verdiktem NEPROCHÁZÍ
+    ("gh pr merge 41 --squash", "deny"),  # „jen texty“ u instrukcí Cloudroomu
+    ("gh pr merge 42 --squash", "deny"),  # „jen texty“ se středním rizikem
+    ("gh pr merge 43 --squash", "PROJDE"),  # verdikt OK, „NEPROCHÁZÍ“ až v nálezech
 ]
 SLOUCENI_MCP = [
     ("mcp__github__merge_pull_request", {"owner": "o", "repo": "r", "pullNumber": 1, "merge_method": "squash"}, "PROJDE"),
