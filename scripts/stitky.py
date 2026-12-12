@@ -18,40 +18,42 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 from spolecne import ucet  # noqa: E402
 
 
+# Barvy podle konceptu „barva = co máš udělat ty“ (uživatel 12. 12. 2026): sytě jen žlutá (na tobě),
+# červená a oranžová (hoří) a modrá (běží); ostatní bledé nebo šedé. Pravidlo: global/podrobnosti/stitky.md.
 # Stav: každé otevřené issue má právě jeden.
 STAVY = {
-    "k práci": ("BFDADC", "Zadáno a připraveno, čeká ve frontě na zpracování"),
+    "k práci": ("B6D7FA", "Zadáno a připraveno, čeká ve frontě na zpracování"),
     "rozpracováno": ("1D76DB", "Agent na tom právě pracuje (session, PR)"),
     "čeká na uživatele": ("FBCA04", "Čeká na rozhodnutí nebo krok uživatele (otázka v komentáři)"),
-    "čeká na zákazníka": ("D93F0B", "Čeká na podklad od zákazníka nebo jiné třetí strany"),
-    "čeká na termín": ("C5DEF5", "Pokračuje až k danému datu"),
-    "stálé": ("5319E7", "Stálé issue, zůstává otevřené záměrně (přehledy)"),
-    "myšlenka": ("D4C5F9", "Nápad pro kontext, nic se nedělá bez zadání"),
-    "pozastaveno": ("BFBFBF", "Téma je pozastavené, nepracuje se na něm"),
+    "čeká na zákazníka": ("A371F7", "Čeká na podklad od zákazníka nebo jiné třetí strany"),
+    "čeká na termín": ("D8C7FB", "Pokračuje až k danému datu"),
+    "stálé": ("6E7781", "Stálé issue, zůstává otevřené záměrně (přehledy)"),
+    "myšlenka": ("E1E4E8", "Nápad pro kontext, nic se nedělá bez zadání"),
+    "pozastaveno": ("AFB8C1", "Téma je pozastavené, nepracuje se na něm"),
 }
 # Zvláštní štítky PR a issues, společné všem projektům.
 OSTATNI = {
-    "priorita": ("E4572E", "Další na řadě (pořadí práce)"),
-    "naléhavé": ("E11D48", "Má přednost před štítkem priorita"),
-    "nesloučit": ("B60205", "PR se nesmí sloučit, dokud podmínka v popisu neplatí"),
-    "riziko: nízké": ("C2E0C6", "Změna s nízkým rizikem"),
-    "riziko: střední": ("FEF2C0", "Změna se středním rizikem"),
-    "riziko: vysoké": ("F9D0C4", "Změna s vysokým rizikem"),
-    "audit-projektu": ("5D6B7A", "Souhrnné issue auditu projektu (skill audit, termín podle rizika projektu)"),
-    "kritik": ("6E5494", "Návrh nebo chyba od kritika projektu (skill kritik)"),
-    "závislosti": ("0366D6", "Aktualizace závislostí (PR od Dependabota)"),
+    "priorita": ("F0883E", "Další na řadě (pořadí práce)"),
+    "naléhavé": ("D1242F", "Má přednost před štítkem priorita"),
+    "nesloučit": ("24292F", "PR se nesmí sloučit, dokud podmínka v popisu neplatí"),
+    "riziko: nízké": ("EAF2EA", "Změna s nízkým rizikem"),
+    "riziko: střední": ("F5EFD9", "Změna se středním rizikem"),
+    "riziko: vysoké": ("F5DEDA", "Změna s vysokým rizikem"),
+    "audit-projektu": ("E6E8EB", "Souhrnné issue auditu projektu (skill audit, termín podle rizika projektu)"),
+    "kritik": ("EAE7E1", "Návrh nebo chyba od kritika projektu (skill kritik)"),
+    "závislosti": ("E1E7ED", "Aktualizace závislostí (PR od Dependabota)"),
 }
 # Typ úkolu: nepovinný, vznikl přejmenováním výchozích anglických štítků.
 TYPY = {
-    "chyba": ("D73A4A", "Něco nefunguje"),
-    "vylepšení": ("A2EEEF", "Nová funkce nebo vylepšení"),
-    "dokumentace": ("0075CA", "Dokumentace a návody"),
+    "chyba": ("F2DCDC", "Něco nefunguje"),
+    "vylepšení": ("DDEFE9", "Nová funkce nebo vylepšení"),
+    "dokumentace": ("E4E9F0", "Dokumentace a návody"),
 }
 STANDARD = {**STAVY, **OSTATNI, **TYPY}
 # Oblast: názvy si určuje projekt („oblast: …“), barva je společná.
 PREDPONA_OBLASTI = "oblast:"
-BARVA_OBLASTI = "0E8A16"
-VYHRAZENE_BARVY = {b for b, _p in STAVY.values()} | {BARVA_OBLASTI}
+BARVA_OBLASTI = "DFF0E1"
+VYHRAZENE_BARVY = {b for b, _p in STAVY.values()} | {OSTATNI["priorita"][0], OSTATNI["naléhavé"][0], BARVA_OBLASTI}
 # Výchozí anglické štítky GitHubu: nahrazuje je český základ, mažou se.
 # Přejmenováním zůstane štítek na všech issues a PR, které ho nesou.
 PREJMENOVAT = {"bug": "chyba", "enhancement": "vylepšení", "documentation": "dokumentace"}
