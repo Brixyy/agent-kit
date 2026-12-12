@@ -26,7 +26,7 @@ Kritik odpovídá na tři otázky: **Míříme k cíli z `CIL.md`? Děláme to d
 | Na zavolání | „zkritizuj“, „kritizuj“, „zkontroluj výstup“ | do vlákna, které volalo |
 
 - **Denní běh je volitelný:** jen projekty, kde se aktivně pracuje (rozhoduje uživatel, zápis v `KRITIK.md`, Rytmus). Týdenní mají všechny.
-- Každý projekt má vlastní Loops (Cloudroom je filtruje podle projektu, proto název bez projektu; týdenní se jmenuje „Kritik projektu“, uživatel 9. 12. 2026): Local loop s novým vláknem, model podle Volby modelů, priorita P3 (kontrolní). Název, prioritu a čas určuje `podrobnosti/rutiny-priorita-cas-nazev.md`: časy na čtvrthodiny a mezi projekty posunuté tak, aby dva kritici nikdy neběželi naráz; přesný čas drží rejstřík `portfolio/RUTINY.md` v Brixyy/asistent. **Loops zakládá asistent** (po „ano“ uživatele, `podrobnosti/rutiny.md`), ne tento skill. Vzor zadání je níže.
+- Každý projekt má vlastní Loops (Cloudroom je filtruje podle projektu, proto název bez projektu; týdenní se jmenuje „Kritik projektu“, uživatel 9. 12. 2026): Local loop s novým vláknem, model podle Volby modelů, priorita P3 (kontrolní). Název, prioritu a čas určuje `podrobnosti/rutiny-priorita-cas-nazev.md`: časy na čtvrthodiny a mezi projekty posunuté tak, aby dva kritici nikdy neběželi naráz; přesný čas je v exportu rutin `portfolio/loops.json` (větev `loops-export` v Brixyy/asistent). **Loops zakládá asistent** (po „ano“ uživatele, `podrobnosti/rutiny.md`), ne tento skill. Vzor zadání je níže.
 - Na zavolání vždy **samostatné vlákno** s jiným modelem, než má volající; nikdy kritika ve stejném vlákně, které výstup udělalo. Koordinátor kritika sám před stavbou nevolá, jen když o to uživatel řekne.
 
 ## Začátek každého běhu
@@ -179,7 +179,7 @@ Projektová část skillu `kritik` (agent-kit). Cíl projektu je v `CIL.md`, pra
 
 ## Rytmus
 - Denní dohled: <ano / ne> (jen projekty, kde se aktivně pracuje; rozhoduje uživatel)
-- Týdenní pohled: v noci na pondělí (přesný čas v `portfolio/RUTINY.md` asistenta)
+- Týdenní pohled: v noci na pondělí (přesný čas v exportu `portfolio/loops.json` asistenta)
 
 ## Kam
 - Deník: <Diskuze / issue a číslo>
