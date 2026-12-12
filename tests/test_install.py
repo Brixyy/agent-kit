@@ -50,6 +50,8 @@ with tempfile.TemporaryDirectory() as domov:
     over("kopie pojistky běží v ~/.agents/hooks", beh.returncode == 0 and "deny" not in beh.stdout)
     over("úklid procesů zkopírován",
          stejne(os.path.join(KIT, "scripts", "uklid.py"), os.path.join(agents, "scripts", "uklid.py")))
+    over("semafor zátěže zkopírován",
+         stejne(os.path.join(KIT, "scripts", "zatez.py"), os.path.join(agents, "scripts", "zatez.py")))
     over("úklid větví a kopií zkopírován",
          stejne(os.path.join(KIT, "scripts", "uklid_lokalni.py"), os.path.join(agents, "scripts", "uklid_lokalni.py")))
     r2 = spust(domov)
@@ -70,6 +72,7 @@ with tempfile.TemporaryDirectory() as domov:
          and os.path.isfile(os.path.join(domov, ".agents", "scripts", "karta.py"))
          and not os.path.exists(os.path.join(domov, ".agents", "hooks"))
          and not os.path.exists(os.path.join(domov, ".agents", "scripts", "uklid.py"))
+         and not os.path.exists(os.path.join(domov, ".agents", "scripts", "zatez.py"))
          and not os.path.exists(os.path.join(domov, ".agents", "scripts", "uklid_lokalni.py")))
 
 with tempfile.TemporaryDirectory() as domov:

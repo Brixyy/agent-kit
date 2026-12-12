@@ -108,6 +108,36 @@ orchestr.update({p["pid"]: p for p in [
 over("skript se session (claude.exe) mezi potomky se neukončí",
      90 not in {p["pid"] for p, _ in uklid.vyber(orchestr, DEV, ziva=ziva)})
 
+# Zbytky po agentech (Brixyy/agent-kit#368): shell nástroje Bash Claude Code bez živé session, starší než 12 h.
+SNIMEK = ('"C:\\Program Files\\Git\\usr\\bin\\bash.exe" -c "source /c/Users/Admin/.claude/shell-snapshots/'
+          'snapshot-bash-1796398590817-voccdw.sh 2>/dev/null || true && eval \'{}\'"')
+DAVNO = int((time.time() - 190 * 3600 + 11644473600) * 1e7)  # před 190 h
+NEDAVNO = int((time.time() - 3600 + 11644473600) * 1e7)       # před hodinou
+zbytky = {p["pid"]: p for p in [
+    proc(1, 0, "explorer.exe"),
+    proc(200, 999, "bash.exe", SNIMEK.format("cd $T && python -m http.server 8765 &"), vznik=DAVNO),  # zbytek
+    proc(201, 200, "python.exe", r"C:\Python314\python.exe -m http.server 8765", vznik=DAVNO + 1),
+    proc(202, 200, "chrome.exe", r"C:\Program Files\Google\Chrome\chrome.exe", vznik=DAVNO + 2),    # start chrome
+    proc(210, 999, "bash.exe", SNIMEK.format("sleep 999"), vznik=NEDAVNO),                           # mladý
+    proc(220, 1, "claude.exe", program=CLI, vznik=DAVNO),                                           # živá session
+    proc(221, 220, "bash.exe", SNIMEK.format("python -m http.server 9000"), vznik=DAVNO + 1),        # její shell
+    proc(230, 999, "bash.exe", r'"C:\Program Files\Git\bin\bash.exe" --login -i', vznik=DAVNO),     # bash uživatele
+    proc(240, 999, "bash.exe", SNIMEK.format(r"cd /c/Users/Admin/Dev/prove/.claude/worktrees/ziva && npm run dev"),
+         vznik=DAVNO),                                                                               # složka živé session
+    proc(250, 999, "Spotify.exe", r"C:\Users\Admin\AppData\Roaming\Spotify\Spotify.exe", vznik=DAVNO),
+    proc(260, 999, "bash.exe", SNIMEK.format("python run_agents.py"), vznik=DAVNO),                   # skript se session
+    proc(261, 260, "claude.exe", program=CLI, vznik=DAVNO + 1),
+]}
+vyber_zbytky = {p["pid"]: kdo for p, kdo in uklid.vyber(zbytky, DEV, ziva=ziva)}
+over(f"zbytky: jen starý shell agenta bez session (vybráno {vyber_zbytky})", vyber_zbytky == {200: "zbytek"})
+over("zbytky: shell živé session, mladý shell, bash uživatele, složka živé session, Spotify a skript se session zůstanou",
+     not {201, 210, 220, 221, 230, 240, 250, 260} & set(vyber_zbytky))
+over("zbytky: s shellem skončí server pod ním, Chrome spuštěný z shellu ne",
+     [q["pid"] for q in uklid.strom_k_ukonceni(zbytky[200], "zbytek", zbytky)] == [201])
+over("zbytky: konec session (--slozka) je nebere", not uklid.vyber(zbytky, DEV, W, ziva=ziva))
+over("zbytky: práh 12 h", uklid.MIN_STARI_ZBYTKU_S == 12 * 3600
+     and 210 in {p["pid"] for p, _ in uklid.vyber(zbytky, DEV, ziva=ziva, min_stari_zbytku=600)})
+
 # Worktree Cloudroomu: <data>\plugins\environment-git-worktree\host-data\worktrees\thr_*\<repozitář> (mimo ~/Dev).
 WT = r"C:\Users\Admin\.gui-cloudroom\plugins\environment-git-worktree\host-data\worktrees"
 CW = WT + r"\thr_konci-1\agent-kit"      # worktree končící session

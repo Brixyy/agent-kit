@@ -31,6 +31,8 @@ def over(nazev, ok):
 over("změna mimo plugin nevyžaduje verzi", k.posoudit(["README.md", "tests/test_x.py", "scripts/stitky.py"], "2.45.0", "2.45.0") is None)
 over("pravidla bez zvýšení → chyba", "nezvyšuje verzi" in (k.posoudit(["global/AGENTS.md"], "2.45.0", "2.45.0") or ""))
 over("hook úklidu (scripts/uklid.py) je obsah pluginu", k.posoudit(["scripts/uklid.py"], "2.45.0", "2.45.0") is not None)
+over("semafor zátěže (scripts/zatez.py, čte ho hook) je obsah pluginu",
+     k.posoudit(["scripts/zatez.py"], "2.45.0", "2.45.0") is not None)
 for cesta in ("hooks/verze.py", "skills/x/SKILL.md", "output-styles/pro-tebe.md", ".claude-plugin/marketplace.json"):
     over(f"{cesta} vyžaduje verzi", k.posoudit([cesta], "2.45.0", "2.45.0") is not None)
 over("smazaná složka agents/ plugin není", k.posoudit(["agents/reviewer.md"], "2.45.0", "2.45.0") is None)
