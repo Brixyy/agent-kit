@@ -16,6 +16,8 @@ nastavení cloudu a pluginů a archivace cizího vlákna. Bez potvrzení projde 
 (když je nejde rozlišit, i ostatní: je vratná), smazání proběhlého jednorázového Loopu (poslední běh uspěl,
 nebo místní mrtvý budík: přeskočený kvůli archivovanému cílovému vláknu aspoň před hodinou, #199)
 a `room-cli secret request`.
+Se zákazem a návodem (navod_prikazu, navod_souboru): sledování CI bez intervalu aspoň 15 s a smyčky s gh, pod-vlákno
+na Opusu mimo scripts/bez_1m.py a zápis tajemství do VITE_*/NEXT_PUBLIC_*.
 Sloučení PR (gh pr merge, gh api …/merge, MCP merge_pull_request) pustí jen se zeleným CI, jedním štítkem rizika,
 dokladem review, bez „riziko: vysoké“ a „nesloučit“ a se zelenou cílovou větví (riziko_slouceni).
 Otevírání a vypisování souborů .env se blokuje vždy, bez možnosti potvrzení.
@@ -2585,6 +2587,97 @@ def potvrzeno(tool_use_id):
     return cerstve
 
 
+# Návyky, které pravidla jen předepisovala (audit Brixyy/asistent#637, Brixyy/agent-kit#362). Zákaz s návodem;
+# potvrzení uživatele ho pustí jako ostatní.
+# - Sledování CI s intervalem aspoň 15 s a žádné smyčky s gh: limit GitHub API 5 000 dotazů/h sdílí celý účet
+#   (global/podrobnosti/ci-a-testy.md, Levné CI, bod 5). Smyčka while/until s gh je hlídání vždy; for/foreach
+#   a while read jen se sleep (průchod seznamem PR jedním dotazem na položku hlídání není).
+# - Opus v pod-vlákně jen přes scripts/bez_1m.py: spawn s Opusem dostane 1M kontext (Brixyy/agent-kit#346).
+# - Tajemství v proměnné, která končí v prohlížeči (VITE_*, NEXT_PUBLIC_*), global/podrobnosti/pojistka-a-tajemstvi.md;
+#   veřejné klíče (ANON_KEY, PUBLISHABLE_KEY a veřejný MAPBOX_ACCESS_TOKEN) vzor nechytí.
+MIN_INTERVAL_S = 15
+GH_SLEDOVANI = {("run", "watch"), ("pr", "checks")}
+SMYCKA_WHILE = re.compile(r"(^|[;&|(){\n])\s*(while|until)\b(?!\s+(IFS=\S*\s+)?read\b)", re.I)
+SMYCKA_FOR = re.compile(r"(^|[;&|(){\n])\s*(for|foreach|while)\b|\bForEach-Object\b|%\s*\{", re.I)
+SPANI = {"sleep", "start-sleep"}
+TAJNE_V_PROHLIZECI = re.compile(r"(?<![A-Za-z0-9])(VITE_|NEXT_PUBLIC_)\w*"
+                                r"(SECRET|PRIVATE|SERVICE_ROLE|PASSWORD|(?<!MAPBOX_ACCESS_)TOKEN)\w*")
+ZAPISUJICI = {"tee", "set-content", "add-content", "out-file", "sc", "ac"}
+NAVOD_TAJNE = ("{nazev}: tajemství v proměnné VITE_*/NEXT_PUBLIC_* skončí v kódu pro prohlížeč, kde ho vidí kdokoli "
+               "(global/podrobnosti/pojistka-a-tajemstvi.md). Dej ho do proměnné bez této předpony a čti ho jen na "
+               "serveru (API route, server action, edge funkce); do prohlížeče patří jen veřejné klíče (ANON, "
+               "PUBLISHABLE)")
+
+
+def _interval(slova):
+    """Interval -i/--interval v sekundách, nebo None, když chybí nebo není číslo."""
+    for i, (s, _) in enumerate(slova):
+        nazev, rovna, hodnota = s.partition("=")
+        if nazev in ("-i", "--interval"):
+            hodnota = hodnota if rovna else (slova[i + 1][0] if i + 1 < len(slova) else "")
+        elif s.startswith("-i") and s[2:].isdigit():
+            hodnota = s[2:]
+        else:
+            continue
+        return int(hodnota) if hodnota.isdigit() else None
+    return None
+
+
+def navod_prikazu(prikaz, ps=False):
+    """Popis návyku, který pojistka zakazuje s návodem (sledování CI, Opus, tajemství v prohlížeči), nebo None."""
+    seznam = prikazy(prikaz, ps)
+    maskovany = bez_textu(prikaz)
+    gh = [p for p in seznam if p.slova and p.program == "gh"]
+    for p in gh:
+        pozice = []
+        i = 0
+        while i < len(p.argumenty):
+            s = p.argumenty[i][0]
+            if s.startswith("-"):
+                i += 2 if s in GH_HODNOTA else 1
+                continue
+            pozice.append(s.lower())
+            i += 1
+        if tuple(pozice[:2]) in GH_SLEDOVANI and (pozice[:2] == ["run", "watch"]
+                                                  or any(s[0] == "--watch" for s in p.argumenty)):
+            interval = _interval(p.argumenty)
+            if interval is None or interval < MIN_INTERVAL_S:
+                return (f"sledování CI (gh {' '.join(pozice[:2])}) bez intervalu aspoň {MIN_INTERVAL_S} s: výchozí "
+                        f"3–10 s vyčerpává limit GitHub API celého účtu (ci-a-testy.md, Levné CI, bod 5). Přidej "
+                        f"`-i 60` (`gh run watch <id> --exit-status -i 60`, `gh pr checks <č> --watch -i 60`) "
+                        f"a strop `timeout`")
+    if gh and (SMYCKA_WHILE.search(maskovany) or SMYCKA_FOR.search(maskovany)
+               and any(p.program in SPANI for p in seznam if p.slova)):
+        return ("smyčka, která opakovaně volá gh: vyčerpává limit GitHub API celého účtu (ci-a-testy.md, Levné CI, "
+                "bod 5). Na CI čekej jedním `gh run watch <id> --exit-status -i 60` se stropem `timeout`, nebo nastav "
+                "`room-cli wake`")
+    for m in ROOM_VOLANI.finditer(_maskuj(prikaz)):
+        slova = _slova(prikaz[m.end():_konec_prikazu(_maskuj(prikaz), m.end())])
+        pozice = [s.lower() for s, _ in slova if not s.startswith("-")]
+        modely = [s.partition("=")[2] if "=" in s else (slova[i + 1][0] if i + 1 < len(slova) else "")
+                  for i, (s, _) in enumerate(slova) if s.partition("=")[0] == "--model"]
+        if pozice[:2] == ["thread", "spawn"] and any("opus" in m.lower() for m in modely):
+            return ("pod-vlákno na Opusu přímo přes room-cli thread spawn: Cloudroom mu dá 1M kontext (cena, "
+                    "Brixyy/agent-kit#346; orchestrace.md, Volba modelů). Spusť ho `python -I <klon agent-kitu>/"
+                    "scripts/bez_1m.py <soubor zadání> <tytéž argumenty bez --prompt/--prompt-file>`")
+    zapis = any(p.vystupy and any(not re.fullmatch(r"/dev/null|\$null|nul", str(v), re.I) for v in p.vystupy)
+                or p.program in ZAPISUJICI or p.program == "sed" and any(s.startswith("-i") for s, _ in p.argumenty)
+                for p in seznam if p.slova)
+    if zapis and TAJNE_V_PROHLIZECI.search(prikaz):
+        return NAVOD_TAJNE.format(nazev=f"zápis {TAJNE_V_PROHLIZECI.search(prikaz).group(0)}")
+    return None
+
+
+def navod_souboru(vstup):
+    """Popis, když zápis souboru (Edit/Write) přidává tajemství do VITE_*/NEXT_PUBLIC_*, nebo None."""
+    novy = " ".join(str(vstup.get(k) or "") for k in ("new_string", "content"))
+    stary = str(vstup.get("old_string") or "")
+    nove = TAJNE_V_PROHLIZECI.findall(novy)
+    if len(nove) > len(TAJNE_V_PROHLIZECI.findall(stary)):
+        return NAVOD_TAJNE.format(nazev=f"zápis {TAJNE_V_PROHLIZECI.search(novy).group(0)}")
+    return None
+
+
 ENV = "čtení .env"
 
 
@@ -2631,7 +2724,7 @@ def rozbor_prikazu(prikaz, ps=False, cwd=None, _hloubka=0):
 
 
 def rozbor_v_podprocesu(prikaz, ps=False, cwd=None):
-    """Rozbor s časovým limitem. Vrátí (popis, pushe a sloučení PR k ověření). Nestihnutý nebo selhaný rozbor je zákaz:
+    """Rozbor s časovým limitem. Vrátí (popis, pushe a sloučení PR k ověření, návod). Nestihnutý nebo selhaný rozbor je zákaz:
     s .env v textu bez možnosti potvrzení."""
     # Bajty, ne text: textový režim by převedl konce řádků (\r) a podproces by viděl jiný příkaz než shell.
     duvod = f"příkaz, který pojistka nestihla rozebrat ({len(prikaz)} znaků); příkaz zjednoduš, dlouhý text zapiš do souboru nástrojem Write"
@@ -2644,15 +2737,15 @@ def rozbor_v_podprocesu(prikaz, ps=False, cwd=None):
             data = json.loads(vysledek.stdout)
             if not isinstance(data["pushe"], list) or not isinstance(data["slouceni"], list):
                 raise TypeError
-            return data["vysledek"], data["pushe"], data["slouceni"]
+            return data["vysledek"], data["pushe"], data["slouceni"], data["navod"]
         duvod = "příkaz, jehož rozbor selhal (chyba pojistky)"
     except OSError:
         duvod = "příkaz, který pojistka nemohla rozebrat (nejde spustit podproces rozboru)"
     except (subprocess.TimeoutExpired, ValueError, KeyError, TypeError):
         pass
     if re.search(ENV_SOUBOR, prikaz, re.I):
-        return ENV, [], []
-    return duvod, [], []
+        return ENV, [], [], None
+    return duvod, [], [], None
 
 
 ENV_SHELL = ("Pojistka: vypisování souborů .env je zakázané. Hodnoty smíš jen načíst do procesu "
@@ -2661,8 +2754,9 @@ ENV_SHELL = ("Pojistka: vypisování souborů .env je zakázané. Hodnoty smíš
 
 def riziko_nastroje(data, v_podprocesu=True):
     """Posoudí volání nástroje. Vrátí (None, None), ("deny", důvod) pro zákaz bez možnosti potvrzení,
-    ("potvrzeni", popis) pro akci, která chce souhlas uživatele, nebo ("ci", popis) pro sloučení PR, které nesplňuje
-    pravidla sloučení. Testy volají v_podprocesu=False."""
+    ("potvrzeni", popis) pro akci, která chce souhlas uživatele, ("ci", popis) pro sloučení PR, které nesplňuje
+    pravidla sloučení, nebo ("navod", popis) pro návyk se zákazem a návodem (navod_prikazu). Testy volají
+    v_podprocesu=False."""
     vstup = data.get("tool_input") or {}
     if not isinstance(vstup, dict):
         vstup = {}
@@ -2696,16 +2790,18 @@ def riziko_nastroje(data, v_podprocesu=True):
         if re.search(vlastni + "$", cela, re.I) or (
                 je_nastaveni_agenta(cela) and re.search(r"\bhooks\b|disableAllHooks|PreToolUse|pojistka|agent-kit@", text)):
             return "potvrzeni", "úprava pojistky nebo hooků"
-        return None, None
+        popis = navod_souboru(vstup)
+        return ("navod", popis) if popis else (None, None)
 
     if nastroj in ("Bash", "PowerShell") or (vstup.get("command") and "__" not in nastroj):
         prikaz = str(vstup.get("command", ""))
         ps = nastroj == "PowerShell"
         cwd = data.get("cwd") if isinstance(data.get("cwd"), str) and data.get("cwd") else os.getcwd()
         if v_podprocesu:
-            popis, pushe, slouceni = rozbor_v_podprocesu(prikaz, ps, cwd)
+            popis, pushe, slouceni, navod = rozbor_v_podprocesu(prikaz, ps, cwd)
         else:
-            popis, pushe, slouceni = rozbor_prikazu(prikaz, ps, cwd), pushe_k_overeni(prikaz), slouceni_k_overeni(prikaz, ps)
+            popis, pushe, slouceni, navod = (rozbor_prikazu(prikaz, ps, cwd), pushe_k_overeni(prikaz),
+                                             slouceni_k_overeni(prikaz, ps), navod_prikazu(prikaz, ps))
         if popis == ENV:
             return "deny", ENV_SHELL
         # Push do main/master chce potvrzení v každém repu, i v agent-kitu a šabloně (Brixyy/agent-kit#95).
@@ -2714,7 +2810,10 @@ def riziko_nastroje(data, v_podprocesu=True):
         if popis:
             return "potvrzeni", popis
         popis = riziko_slouceni(slouceni, cwd)
-        return ("ci", popis) if popis else (None, None)
+        if popis:
+            return "ci", popis
+        # Návod až nakonec: souhlas s návykem nesmí v témže příkazu pustit nasazení ani sloučení (review PR #365).
+        return ("navod", navod) if navod else (None, None)
 
     if nastroj.startswith("mcp__"):
         popis = mcp_riziko(nastroj, vstup)
@@ -2739,7 +2838,8 @@ def main():
         prikaz = sys.stdin.buffer.read().decode("utf-8", "surrogatepass")
         cwd = next((a[6:] for a in sys.argv if a.startswith("--cwd=")), None)
         print(json.dumps({"vysledek": rozbor_prikazu(prikaz, "--ps" in sys.argv, cwd), "pushe": pushe_k_overeni(prikaz),
-                          "slouceni": slouceni_k_overeni(prikaz, "--ps" in sys.argv)}))
+                          "slouceni": slouceni_k_overeni(prikaz, "--ps" in sys.argv),
+                          "navod": navod_prikazu(prikaz, "--ps" in sys.argv)}))
         sys.exit(0)
     # Pojistka při vlastní chybě zakazuje (audit Brixyy/agent-kit#275, krok 5): exit(0) při neplatném vstupu
     # akci pustil vždy, pád s kódem 1 tam, kde neplatí „onFailure: block“ (Codex, ~/.agents). V Claude Code
@@ -2777,6 +2877,8 @@ def posud(data):
         sys.exit(0)
     if davka is None and potvrzeno(data.get("tool_use_id", "")):
         sys.exit(0)
+    if druh == "navod":
+        vystup("deny", f"Pojistka: {popis}. Jinak jen po výslovném souhlasu uživatele (potvrzení {POTVRZENI}).")
     if druh == "ci":
         vystup("deny", (
             f"Pojistka: {popis}. Postup sloučení: global/podrobnosti/riziko-a-slouceni.md, Sloučení PR. Sloučit "
