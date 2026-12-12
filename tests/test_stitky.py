@@ -147,7 +147,7 @@ over("nanečisto přejmenování nic nezapíše", all(v[:2] == ("label", "list")
 stitky.srovnej("a", nanecisto=False)
 zapisy = [v for v in volani if v[:2] != ("label", "list")]
 over("ostrý běh přejmenuje bug přes label edit --name a nic nemaže",
-     zapisy == [("label", "edit", "bug", "--name", "chyba", "--color", "D73A4A", "--description", "Něco nefunguje",
+     zapisy == [("label", "edit", "bug", "--name", "chyba", "--color", stitky.TYPY["chyba"][0], "--description", "Něco nefunguje",
                  "-R", "Brixyy/a")])
 
 
